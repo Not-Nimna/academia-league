@@ -1,0 +1,90 @@
+stages:
+  - install
+  - lint
+  - test
+  - build
+  - deploy
+
+variables:
+  APP_DIR: academia-league
+
+default:
+  image: node:20
+  cache:
+    key: ${CI_COMMIT_REF_SLUG}
+    paths:
+      - $APP_DIR/frontend/node_modules/
+      - $APP_DIR/backend/node_modules/
+
+install_dependencies:
+  stage: install
+  script:
+    - cd $APP_DIR/frontend
+    - npm ci
+    - cd ../backend
+    - npm ci
+  artifacts:
+    paths:
+      - $APP_DIR/frontend/node_modules/
+      - $APP_DIR/backend/node_modules/
+    expire_in: 1 day
+
+frontend_lint:
+  stage: lint
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/frontend
+    - npm run lint --if-present
+
+backend_lint:
+  stage: lint
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/backend
+    - npm run lint --if-present
+
+frontend_test:
+  stage: test
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/frontend
+    - npm test --if-present
+
+backend_test:
+  stage: test
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/backend
+    - npm test --if-present
+
+frontend_build:
+  stage: build
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/frontend
+    - npm run build --if-present
+  artifacts:
+    paths:
+      - $APP_DIR/frontend/dist/
+      - $APP_DIR/frontend/.next/
+    expire_in: 1 week
+    when: always
+
+backend_build:
+  stage: build
+  needs: ["install_dependencies"]
+  script:
+    - cd $APP_DIR/backend
+    - npm run build --if-present
+  artifacts:
+    paths:
+      - $APP_DIR/backend/dist/
+    expire_in: 1 week
+    when: always
+
+deploy_main:
+  stage: deploy
+  script:
+    - echo "Deploying from main branch..."
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
