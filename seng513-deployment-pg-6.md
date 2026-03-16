@@ -4,7 +4,7 @@
 
 - Team: PG-6
 - Project: Academia League
-- Repository: seng513-202601-pg-6
+- Repository: seng513-pg-6
 
 ## Purpose
 
