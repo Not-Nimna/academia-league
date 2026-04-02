@@ -7,66 +7,67 @@ stages:
 
 variables:
   APP_DIR: academia-league
+  FRONTEND_DIR: $APP_DIR/frontend/academia-league
+  BACKEND_DIR: $APP_DIR/backend
 
 default:
   image: node:20
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
-      - $APP_DIR/frontend/node_modules/
-      - $APP_DIR/backend/node_modules/
+      - $FRONTEND_DIR/node_modules/
+      - $BACKEND_DIR/node_modules/
 
 install_dependencies:
   stage: install
   script:
-    - cd $APP_DIR/frontend
+    - cd $FRONTEND_DIR
     - npm ci
-    - cd ../backend
+    - cd $CI_PROJECT_DIR/$BACKEND_DIR
     - npm ci
   artifacts:
     paths:
-      - $APP_DIR/frontend/node_modules/
-      - $APP_DIR/backend/node_modules/
+      - $FRONTEND_DIR/node_modules/
+      - $BACKEND_DIR/node_modules/
     expire_in: 1 day
 
 frontend_lint:
   stage: lint
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/frontend
+    - cd $FRONTEND_DIR
     - npm run lint --if-present
 
 backend_lint:
   stage: lint
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/backend
+    - cd $BACKEND_DIR
     - npm run lint --if-present
 
 frontend_test:
   stage: test
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/frontend
+    - cd $FRONTEND_DIR
     - npm test --if-present
 
 backend_test:
   stage: test
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/backend
+    - cd $BACKEND_DIR
     - npm test --if-present
 
 frontend_build:
   stage: build
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/frontend
-    - npm run build --if-present
+    - cd $FRONTEND_DIR
+    - npm run build --if-present -- --webpack
   artifacts:
     paths:
-      - $APP_DIR/frontend/dist/
-      - $APP_DIR/frontend/.next/
+      - $FRONTEND_DIR/.next/
     expire_in: 1 week
     when: always
 
@@ -74,11 +75,11 @@ backend_build:
   stage: build
   needs: ["install_dependencies"]
   script:
-    - cd $APP_DIR/backend
+    - cd $BACKEND_DIR
     - npm run build --if-present
   artifacts:
     paths:
-      - $APP_DIR/backend/dist/
+      - $BACKEND_DIR/dist/
     expire_in: 1 week
     when: always
 
