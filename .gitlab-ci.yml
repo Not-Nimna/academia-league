@@ -9,7 +9,7 @@ variables:
   NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
 
 default:
-  image: node:20-slim
+  image: node:20
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
@@ -18,11 +18,11 @@ default:
 verify_project:
   stage: verify
   script:
-    - cd $FRONTEND_DIR
+    - cd "$FRONTEND_DIR"
     - npm ci --prefer-offline
     - npm run lint --if-present
     - npm run build -- --webpack
-    - cd $CI_PROJECT_DIR/$BACKEND_DIR
+    - cd "$CI_PROJECT_DIR/$BACKEND_DIR"
     - npm ci --prefer-offline
 
 deploy_main:
