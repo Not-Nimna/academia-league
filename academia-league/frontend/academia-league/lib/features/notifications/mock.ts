@@ -1,6 +1,6 @@
-import type { ActivityNotification } from "@/lib/features/activity/types";
+import type { Notification } from "@/lib/features/notifications/types";
 
-export const mockActivityNotifications: ActivityNotification[] = [
+export const mockNotifications: Notification[] = [
   {
     id: "notif-1",
     userId: "user-1",
