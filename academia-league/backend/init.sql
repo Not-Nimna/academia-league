@@ -1,23 +1,26 @@
 DROP INDEX  IF EXISTS uix_player_one_team;
-DROP TABLE  IF EXISTS bonus_rules        CASCADE;
-DROP TABLE  IF EXISTS draft_order        CASCADE;
-DROP TABLE  IF EXISTS draft_sessions     CASCADE;
-DROP TABLE  IF EXISTS watchlist          CASCADE;
-DROP TABLE  IF EXISTS notifications      CASCADE;
-DROP TABLE  IF EXISTS activity_feed      CASCADE;
-DROP TABLE  IF EXISTS user_preferences   CASCADE;
-DROP TABLE  IF EXISTS invitations        CASCADE;
-DROP TABLE  IF EXISTS submissions        CASCADE;
-DROP TABLE  IF EXISTS files              CASCADE;
-DROP TABLE  IF EXISTS scoring_rules      CASCADE;
-DROP TABLE  IF EXISTS points             CASCADE;
-DROP TABLE  IF EXISTS team_picks         CASCADE;
-DROP TABLE  IF EXISTS assignments        CASCADE;
-DROP TABLE  IF EXISTS teams              CASCADE;
-DROP TABLE  IF EXISTS league_memberships CASCADE;
-DROP TABLE  IF EXISTS players            CASCADE;
-DROP TABLE  IF EXISTS leagues            CASCADE;
-DROP TABLE  IF EXISTS users              CASCADE;
+DROP TABLE  IF EXISTS password_reset_tokens CASCADE;
+DROP TABLE  IF EXISTS refresh_tokens        CASCADE;
+DROP TABLE  IF EXISTS scoring_categories    CASCADE;
+DROP TABLE  IF EXISTS bonus_rules           CASCADE;
+DROP TABLE  IF EXISTS draft_order           CASCADE;
+DROP TABLE  IF EXISTS draft_sessions        CASCADE;
+DROP TABLE  IF EXISTS watchlist             CASCADE;
+DROP TABLE  IF EXISTS notifications         CASCADE;
+DROP TABLE  IF EXISTS activity_feed         CASCADE;
+DROP TABLE  IF EXISTS user_preferences      CASCADE;
+DROP TABLE  IF EXISTS invitations           CASCADE;
+DROP TABLE  IF EXISTS submissions           CASCADE;
+DROP TABLE  IF EXISTS files                 CASCADE;
+DROP TABLE  IF EXISTS scoring_rules         CASCADE;
+DROP TABLE  IF EXISTS points                CASCADE;
+DROP TABLE  IF EXISTS team_picks            CASCADE;
+DROP TABLE  IF EXISTS assignments           CASCADE;
+DROP TABLE  IF EXISTS teams                 CASCADE;
+DROP TABLE  IF EXISTS league_memberships    CASCADE;
+DROP TABLE  IF EXISTS players               CASCADE;
+DROP TABLE  IF EXISTS leagues               CASCADE;
+DROP TABLE  IF EXISTS users                 CASCADE;
 
 CREATE TABLE users (
   id                    SERIAL        PRIMARY KEY,
@@ -88,6 +91,7 @@ CREATE TABLE teams (
   owner_id         INTEGER       NOT NULL REFERENCES users(id)   ON DELETE CASCADE,
   name             VARCHAR(100)  NOT NULL,
   budget_remaining NUMERIC(10,2) NOT NULL DEFAULT 1000.00,
+  settings         JSONB         NOT NULL DEFAULT '{}',
   created_at       TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   UNIQUE (league_id, owner_id)
 );
@@ -155,11 +159,20 @@ CREATE TABLE submissions (
 CREATE TABLE scoring_rules (
   id               SERIAL       PRIMARY KEY,
   league_id        INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
-  weights          JSONB        NOT NULL DEFAULT '{}',
   points_per_grade JSONB        NOT NULL DEFAULT '{}',
   created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   UNIQUE (league_id)
+);
+
+CREATE TABLE scoring_categories (
+  id         SERIAL        PRIMARY KEY,
+  league_id  INTEGER       NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  name       VARCHAR(100)  NOT NULL,
+  component  VARCHAR(50)   NOT NULL,
+  weight     NUMERIC(5,4)  NOT NULL DEFAULT 0.0000,
+  created_at TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  UNIQUE (league_id, component)
 );
 
 CREATE TABLE bonus_rules (
@@ -173,16 +186,19 @@ CREATE TABLE bonus_rules (
 );
 
 CREATE TABLE draft_sessions (
-  id               SERIAL       PRIMARY KEY,
-  league_id        INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
-  status           VARCHAR(20)  NOT NULL DEFAULT 'pending'
-                     CHECK (status IN ('pending', 'active', 'paused', 'completed')),
-  current_round    INTEGER      NOT NULL DEFAULT 1,
-  current_pick     INTEGER      NOT NULL DEFAULT 1,
-  time_per_pick    INTEGER      NOT NULL DEFAULT 60,
-  started_at       TIMESTAMPTZ,
-  completed_at     TIMESTAMPTZ,
-  created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  id            SERIAL       PRIMARY KEY,
+  league_id     INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  status        VARCHAR(20)  NOT NULL DEFAULT 'pending'
+                  CHECK (status IN ('pending', 'active', 'paused', 'completed')),
+  current_round INTEGER      NOT NULL DEFAULT 1,
+  current_pick  INTEGER      NOT NULL DEFAULT 1,
+  time_per_pick INTEGER      NOT NULL DEFAULT 60,
+  rounds        INTEGER      NOT NULL DEFAULT 2,
+  snake_draft   BOOLEAN      NOT NULL DEFAULT TRUE,
+  auto_pick     BOOLEAN      NOT NULL DEFAULT FALSE,
+  started_at    TIMESTAMPTZ,
+  completed_at  TIMESTAMPTZ,
+  created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   UNIQUE (league_id)
 );
 
@@ -239,28 +255,47 @@ CREATE TABLE user_preferences (
 );
 
 CREATE TABLE invitations (
-  id          SERIAL       PRIMARY KEY,
-  league_id   INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
-  invited_by  INTEGER      NOT NULL REFERENCES users(id),
-  email       VARCHAR(255) NOT NULL,
-  invite_code VARCHAR(64)  UNIQUE,
-  status      VARCHAR(20)  NOT NULL DEFAULT 'pending'
-                CHECK (status IN ('pending', 'accepted', 'rejected', 'expired')),
-  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
-  expires_at  TIMESTAMPTZ
+  id               SERIAL       PRIMARY KEY,
+  league_id        INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  invited_by       INTEGER      NOT NULL REFERENCES users(id),
+  invited_user_id  INTEGER      REFERENCES users(id) ON DELETE SET NULL,
+  email            VARCHAR(255) NOT NULL,
+  invite_code      VARCHAR(64)  UNIQUE,
+  status           VARCHAR(20)  NOT NULL DEFAULT 'pending'
+                     CHECK (status IN ('pending', 'accepted', 'rejected', 'expired')),
+  created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  expires_at       TIMESTAMPTZ
+);
+
+CREATE TABLE refresh_tokens (
+  id         SERIAL       PRIMARY KEY,
+  user_id    INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token      VARCHAR(512) UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ  NOT NULL,
+  revoked    BOOLEAN      NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE password_reset_tokens (
+  id         SERIAL       PRIMARY KEY,
+  user_id    INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token      VARCHAR(255) UNIQUE NOT NULL,
+  expires_at TIMESTAMPTZ  NOT NULL,
+  used       BOOLEAN      NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
 
 
 ---- SEED DATA ----
 
 INSERT INTO users (id, username, email, password_hash, role, display_name, major, university, year) VALUES
-(1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science', 'University of Calgary', 'graduate'),
+(1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science',     'University of Calgary', 'graduate'),
 (2, 'bob_ta',    'bob@example.com',    '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Bob (TA)',      'Software Engineering', 'University of Calgary', 'graduate'),
 (3, 'carol',     'carol@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Carol Chen',   'Software Engineering', 'University of Calgary', 'junior'),
-(4, 'david',     'david@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'David Diaz',   'Computer Science', 'University of Calgary', 'junior'),
-(5, 'emma',      'emma@example.com',   '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Emma Evans',   'Computer Science', 'University of Calgary', 'sophomore'),
+(4, 'david',     'david@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'David Diaz',   'Computer Science',     'University of Calgary', 'junior'),
+(5, 'emma',      'emma@example.com',   '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Emma Evans',   'Computer Science',     'University of Calgary', 'sophomore'),
 (6, 'frank',     'frank@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Frank Foster', 'Software Engineering', 'University of Calgary', 'senior'),
-(7, 'grace',     'grace@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Grace Green',  'Computer Science', 'University of Calgary', 'junior'),
+(7, 'grace',     'grace@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Grace Green',  'Computer Science',     'University of Calgary', 'junior'),
 (8, 'henry',     'henry@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Henry Hall',   'Software Engineering', 'University of Calgary', 'sophomore');
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
@@ -348,8 +383,8 @@ INSERT INTO points (id, player_id, assignment_id, raw_score, net_worth, points_e
 SELECT setval('points_id_seq', (SELECT MAX(id) FROM points));
 
 INSERT INTO files (id, uploader_id, filename, mimetype, size_bytes, storage_path) VALUES
-(1, 3, 'carol_quiz1_proof.png',    'image/png',      45000,  'uploads/carol_quiz1_proof.png'),
-(2, 5, 'emma_midterm_proof.pdf',   'application/pdf', 120000, 'uploads/emma_midterm_proof.pdf');
+(1, 3, 'carol_quiz1_proof.png',  'image/png',       45000, 'uploads/carol_quiz1_proof.png'),
+(2, 5, 'emma_midterm_proof.pdf', 'application/pdf', 120000, 'uploads/emma_midterm_proof.pdf');
 
 SELECT setval('files_id_seq', (SELECT MAX(id) FROM files));
 
@@ -359,22 +394,34 @@ INSERT INTO submissions (id, assignment_id, player_id, submitted_by, file_id, ev
 
 SELECT setval('submissions_id_seq', (SELECT MAX(id) FROM submissions));
 
-INSERT INTO scoring_rules (id, league_id, weights, points_per_grade) VALUES
-(1, 1, '{"assignment": 0.4, "quiz": 0.2, "midterm": 0.3, "lab": 0.1}', '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}'),
-(2, 2, '{"assignment": 0.4, "quiz": 0.2, "midterm": 0.3, "lab": 0.1}', '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}');
+INSERT INTO scoring_rules (id, league_id, points_per_grade) VALUES
+(1, 1, '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}'),
+(2, 2, '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}');
 
 SELECT setval('scoring_rules_id_seq', (SELECT MAX(id) FROM scoring_rules));
 
+INSERT INTO scoring_categories (id, league_id, name, component, weight) VALUES
+(1, 1, 'Assignments', 'assignment', 0.4000),
+(2, 1, 'Quizzes',     'quiz',       0.2000),
+(3, 1, 'Midterms',    'midterm',    0.3000),
+(4, 1, 'Labs',        'lab',        0.1000),
+(5, 2, 'Assignments', 'assignment', 0.4000),
+(6, 2, 'Quizzes',     'quiz',       0.2000),
+(7, 2, 'Midterms',    'midterm',    0.3000),
+(8, 2, 'Labs',        'lab',        0.1000);
+
+SELECT setval('scoring_categories_id_seq', (SELECT MAX(id) FROM scoring_categories));
+
 INSERT INTO bonus_rules (id, league_id, name, rule_type, config) VALUES
-(1, 1, 'Perfect Score',      'perfect_score',       '{"multiplier": 1.5}'),
-(2, 1, 'Consistency Streak', 'consistency_streak',  '{"streak": 3, "bonus_points": 10}'),
-(3, 2, 'Perfect Score',      'perfect_score',       '{"multiplier": 1.5}');
+(1, 1, 'Perfect Score',      'perfect_score',      '{"multiplier": 1.5}'),
+(2, 1, 'Consistency Streak', 'consistency_streak', '{"streak": 3, "bonus_points": 10}'),
+(3, 2, 'Perfect Score',      'perfect_score',      '{"multiplier": 1.5}');
 
 SELECT setval('bonus_rules_id_seq', (SELECT MAX(id) FROM bonus_rules));
 
-INSERT INTO draft_sessions (id, league_id, status, current_round, current_pick, time_per_pick, started_at, completed_at) VALUES
-(1, 1, 'completed', 2, 6, 60, '2025-01-20 18:00:00+00', '2025-01-20 19:30:00+00'),
-(2, 2, 'completed', 1, 3, 60, '2025-01-21 18:00:00+00', '2025-01-21 18:45:00+00');
+INSERT INTO draft_sessions (id, league_id, status, current_round, current_pick, time_per_pick, rounds, snake_draft, started_at, completed_at) VALUES
+(1, 1, 'completed', 2, 6, 60, 2, TRUE, '2025-01-20 18:00:00+00', '2025-01-20 19:30:00+00'),
+(2, 2, 'completed', 1, 3, 60, 1, TRUE, '2025-01-21 18:00:00+00', '2025-01-21 18:45:00+00');
 
 SELECT setval('draft_sessions_id_seq', (SELECT MAX(id) FROM draft_sessions));
 
@@ -398,16 +445,16 @@ INSERT INTO watchlist (id, team_id, player_id) VALUES
 
 SELECT setval('watchlist_id_seq', (SELECT MAX(id) FROM watchlist));
 
-INSERT INTO invitations (id, league_id, invited_by, email, status) VALUES
-(1, 1, 1, 'newstudent@example.com', 'pending'),
-(2, 2, 2, 'another@example.com',   'accepted');
+INSERT INTO invitations (id, league_id, invited_by, invited_user_id, email, status) VALUES
+(1, 1, 1, NULL, 'newstudent@example.com', 'pending'),
+(2, 2, 2, NULL, 'another@example.com',   'accepted');
 
 SELECT setval('invitations_id_seq', (SELECT MAX(id) FROM invitations));
 
 INSERT INTO notifications (id, user_id, type, title, body, read) VALUES
-(1, 3, 'submission_approved', 'Submission Approved',  'Your Quiz 1 submission was approved.', TRUE),
-(2, 5, 'draft_turn',          'Your Draft Turn',       'It is your turn to pick in SENG 513 Fantasy League.', TRUE),
-(3, 4, 'league_invite',       'League Invitation',     'You have been invited to join CPSC 441 Fantasy League.', FALSE);
+(1, 3, 'submission_approved', 'Submission Approved', 'Your Quiz 1 submission was approved.', TRUE),
+(2, 5, 'draft_turn',          'Your Draft Turn',      'It is your turn to pick in SENG 513 Fantasy League.', TRUE),
+(3, 4, 'league_invite',       'League Invitation',    'You have been invited to join CPSC 441 Fantasy League.', FALSE);
 
 SELECT setval('notifications_id_seq', (SELECT MAX(id) FROM notifications));
 
