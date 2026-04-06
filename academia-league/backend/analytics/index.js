@@ -1,39 +1,348 @@
 const router = require('express').Router({ mergeParams: true });
+const pool = require('../db');
 const { verifyToken } = require('../middleware/auth');
 
+async function assertMember(leagueId, userId) {
+  const r = await pool.query(
+    'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
+    [leagueId, userId]
+  );
+  return r.rows.length > 0;
+}
+
 // GET /api/v1/leagues/:leagueId/dashboard
-router.get('/dashboard', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/dashboard', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    const [leagueRes, leaderboardRes, activityRes, upcomingRes, myTeamRes] = await Promise.all([
+      pool.query('SELECT * FROM leagues WHERE id = $1', [leagueId]),
+
+      pool.query(
+        `SELECT t.id, t.name, u.display_name as owner_name,
+                COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
+                COUNT(DISTINCT tp.player_id) as player_count
+         FROM teams t
+         JOIN users u ON u.id = t.owner_id
+         LEFT JOIN team_picks tp ON tp.team_id = t.id
+         LEFT JOIN points p ON p.player_id = tp.player_id
+         WHERE t.league_id = $1
+         GROUP BY t.id, t.name, u.display_name
+         ORDER BY total_points DESC
+         LIMIT 5`,
+        [leagueId]
+      ),
+
+      pool.query(
+        `SELECT af.*, u.display_name as actor_name
+         FROM activity_feed af
+         LEFT JOIN users u ON u.id = af.actor_id
+         WHERE af.league_id = $1
+         ORDER BY af.created_at DESC
+         LIMIT 5`,
+        [leagueId]
+      ),
+
+      pool.query(
+        `SELECT * FROM assignments
+         WHERE league_id = $1 AND due_date >= CURRENT_DATE
+         ORDER BY due_date ASC
+         LIMIT 3`,
+        [leagueId]
+      ),
+
+      pool.query(
+        `SELECT t.id, t.name, t.budget_remaining,
+                COALESCE(SUM(p.points_earned), 0)::numeric as total_points
+         FROM teams t
+         LEFT JOIN team_picks tp ON tp.team_id = t.id
+         LEFT JOIN points p ON p.player_id = tp.player_id
+         WHERE t.league_id = $1 AND t.owner_id = $2
+         GROUP BY t.id, t.name, t.budget_remaining`,
+        [leagueId, req.user.id]
+      ),
+    ]);
+
+    if (leagueRes.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    res.json({
+      league: leagueRes.rows[0],
+      leaderboard: leaderboardRes.rows,
+      recent_activity: activityRes.rows,
+      upcoming_events: upcomingRes.rows,
+      my_team: myTeamRes.rows[0] || null,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/leaderboard
-router.get('/leaderboard', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/leaderboard', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    const result = await pool.query(
+      `SELECT t.id, t.name, t.budget_remaining,
+              u.id as owner_id, u.display_name as owner_name,
+              COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
+              COUNT(DISTINCT tp.player_id) as player_count,
+              RANK() OVER (ORDER BY COALESCE(SUM(p.points_earned), 0) DESC) as rank
+       FROM teams t
+       JOIN users u ON u.id = t.owner_id
+       LEFT JOIN team_picks tp ON tp.team_id = t.id
+       LEFT JOIN points p ON p.player_id = tp.player_id
+       WHERE t.league_id = $1
+       GROUP BY t.id, t.name, t.budget_remaining, u.id, u.display_name
+       ORDER BY total_points DESC`,
+      [leagueId]
+    );
+
+    res.json({ leaderboard: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/analytics/points-over-time
-router.get('/analytics/points-over-time', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/analytics/points-over-time', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+  const interval = req.query.interval || 'day';
+  const validIntervals = { day: 'day', week: 'week', month: 'month' };
+  const trunc = validIntervals[interval] || 'day';
+
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    const rows = await pool.query(
+      `SELECT t.id as team_id, t.name as team_name,
+              DATE_TRUNC($1, p.scored_at) as period,
+              SUM(p.points_earned)::numeric as points_in_period
+       FROM points p
+       JOIN players pl ON pl.id = p.player_id
+       JOIN team_picks tp ON tp.player_id = p.player_id
+       JOIN teams t ON t.id = tp.team_id
+       WHERE pl.league_id = $2
+       GROUP BY t.id, t.name, DATE_TRUNC($1, p.scored_at)
+       ORDER BY period ASC, t.id`,
+      [trunc, leagueId]
+    );
+
+    // compute cumulative per team in JS
+    const cumulative = {};
+    const result = rows.rows.map(row => {
+      if (!cumulative[row.team_id]) cumulative[row.team_id] = 0;
+      cumulative[row.team_id] += parseFloat(row.points_in_period);
+      return {
+        team_id: row.team_id,
+        team_name: row.team_name,
+        period: row.period,
+        points_in_period: parseFloat(row.points_in_period),
+        cumulative_points: cumulative[row.team_id],
+      };
+    });
+
+    res.json({ interval: trunc, series: result });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/analytics/team-value-over-time
-router.get('/analytics/team-value-over-time', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/analytics/team-value-over-time', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+  const interval = req.query.interval || 'day';
+  const validIntervals = { day: 'day', week: 'week', month: 'month' };
+  const trunc = validIntervals[interval] || 'day';
+
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    // draft baseline: initial team value = sum(cost_at_draft) per team
+    const baselineRes = await pool.query(
+      `SELECT t.id as team_id, t.name as team_name,
+              COALESCE(SUM(tp.cost_at_draft), 0)::numeric as draft_value,
+              MIN(tp.drafted_at) as drafted_at
+       FROM teams t
+       LEFT JOIN team_picks tp ON tp.team_id = t.id
+       WHERE t.league_id = $1
+       GROUP BY t.id, t.name`,
+      [leagueId]
+    );
+
+    // net_worth snapshots from points table represent player valuations at scoring time
+    const snapshotsRes = await pool.query(
+      `SELECT t.id as team_id, t.name as team_name,
+              DATE_TRUNC($1, p.scored_at) as period,
+              SUM(p.net_worth)::numeric as player_value_sum
+       FROM points p
+       JOIN players pl ON pl.id = p.player_id
+       JOIN team_picks tp ON tp.player_id = p.player_id
+       JOIN teams t ON t.id = tp.team_id
+       WHERE pl.league_id = $2 AND p.net_worth IS NOT NULL
+       GROUP BY t.id, t.name, DATE_TRUNC($1, p.scored_at)
+       ORDER BY period ASC, t.id`,
+      [trunc, leagueId]
+    );
+
+    res.json({
+      interval: trunc,
+      baselines: baselineRes.rows,
+      snapshots: snapshotsRes.rows,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/analytics/comparison
-router.get('/analytics/comparison', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/analytics/comparison', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    // optional ?teamIds=1,2,3 filter
+    let teamFilter = '';
+    const params = [leagueId];
+    if (req.query.teamIds) {
+      const ids = req.query.teamIds.split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
+      if (ids.length > 0) {
+        params.push(ids);
+        teamFilter = `AND t.id = ANY($${params.length})`;
+      }
+    }
+
+    const result = await pool.query(
+      `SELECT t.id, t.name, t.budget_remaining,
+              u.display_name as owner_name,
+              COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
+              COUNT(DISTINCT tp.player_id) as player_count,
+              COALESCE(MAX(p.points_earned), 0)::numeric as best_single_score,
+              COALESCE(AVG(p.points_earned), 0)::numeric as avg_points_per_score,
+              COUNT(DISTINCT p.assignment_id) as scored_assignments
+       FROM teams t
+       JOIN users u ON u.id = t.owner_id
+       LEFT JOIN team_picks tp ON tp.team_id = t.id
+       LEFT JOIN points p ON p.player_id = tp.player_id
+       WHERE t.league_id = $1 ${teamFilter}
+       GROUP BY t.id, t.name, t.budget_remaining, u.display_name
+       ORDER BY total_points DESC`,
+      params
+    );
+
+    res.json({ comparison: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/analytics/projections
-router.get('/analytics/projections', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/analytics/projections', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    const leagueRes = await pool.query('SELECT end_date FROM leagues WHERE id = $1', [leagueId]);
+    if (leagueRes.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+    const endDate = leagueRes.rows[0].end_date;
+
+    // get earliest scoring date and total points per team
+    const statsRes = await pool.query(
+      `SELECT t.id as team_id, t.name as team_name,
+              COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
+              MIN(p.scored_at) as first_scored,
+              MAX(p.scored_at) as last_scored,
+              COUNT(DISTINCT DATE_TRUNC('day', p.scored_at)) as active_days
+       FROM teams t
+       LEFT JOIN team_picks tp ON tp.team_id = t.id
+       LEFT JOIN points p ON p.player_id = tp.player_id
+       WHERE t.league_id = $1
+       GROUP BY t.id, t.name`,
+      [leagueId]
+    );
+
+    const now = new Date();
+    const projections = statsRes.rows.map(row => {
+      const totalPoints = parseFloat(row.total_points);
+      const activeDays = parseInt(row.active_days) || 1;
+      const firstScored = row.first_scored ? new Date(row.first_scored) : now;
+      const daysElapsed = Math.max(1, Math.ceil((now - firstScored) / (1000 * 60 * 60 * 24)));
+      const pointsPerDay = totalPoints / daysElapsed;
+
+      let projectedTotal = totalPoints;
+      if (endDate) {
+        const daysRemaining = Math.max(0, Math.ceil((new Date(endDate) - now) / (1000 * 60 * 60 * 24)));
+        projectedTotal = totalPoints + pointsPerDay * daysRemaining;
+      }
+
+      return {
+        team_id: row.team_id,
+        team_name: row.team_name,
+        current_points: totalPoints,
+        points_per_day: parseFloat(pointsPerDay.toFixed(2)),
+        projected_total: parseFloat(projectedTotal.toFixed(2)),
+        days_active: activeDays,
+      };
+    });
+
+    projections.sort((a, b) => b.projected_total - a.projected_total);
+    res.json({ end_date: endDate, projections });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues/:leagueId/events/upcoming
-router.get('/events/upcoming', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/events/upcoming', verifyToken, async (req, res) => {
+  const { leagueId } = req.params;
+  const limit = Math.min(parseInt(req.query.limit) || 10, 50);
+
+  try {
+    if (!await assertMember(leagueId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this league' });
+    }
+
+    const result = await pool.query(
+      `SELECT a.*,
+              COUNT(DISTINCT s.id) as submission_count,
+              COUNT(DISTINCT p.id) as point_count
+       FROM assignments a
+       LEFT JOIN submissions s ON s.assignment_id = a.id AND s.status = 'pending'
+       LEFT JOIN points p ON p.assignment_id = a.id
+       WHERE a.league_id = $1 AND a.due_date >= CURRENT_DATE
+       GROUP BY a.id
+       ORDER BY a.due_date ASC
+       LIMIT $2`,
+      [leagueId, limit]
+    );
+
+    res.json({ events: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 module.exports = router;
