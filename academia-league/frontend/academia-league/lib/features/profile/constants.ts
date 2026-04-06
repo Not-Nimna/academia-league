@@ -3,12 +3,7 @@ export const PROFILE_ROUTES = {
   settings: "/profile",
 } as const;
 
-import type {
-  NotificationSettings,
-  PrivacySettings,
-  ProfileFormData,
-  ProfileTabDefinition,
-} from "@/lib/features/profile/types";
+import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabDefinition } from "@/lib/features/profile/types";
 
 export const PROFILE_TABS: readonly ProfileTabDefinition[] = [
   { id: "personal", label: "Personal Information", shortLabel: "Personal" },
@@ -17,19 +12,9 @@ export const PROFILE_TABS: readonly ProfileTabDefinition[] = [
   { id: "privacy", label: "Privacy", shortLabel: "Privacy" },
 ];
 
-export const UNIVERSITY_OPTIONS = [
-  "State University",
-  "Tech Institute",
-  "City College",
-] as const;
+export const UNIVERSITY_OPTIONS = ["State University", "Tech Institute", "City College"] as const;
 
-export const YEAR_OPTIONS = [
-  "Freshman",
-  "Sophomore",
-  "Junior",
-  "Senior",
-  "Graduate",
-] as const;
+export const YEAR_OPTIONS = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate"] as const;
 
 export const DEFAULT_PROFILE_FORM: ProfileFormData = {
   displayName: "Alex Morgan",

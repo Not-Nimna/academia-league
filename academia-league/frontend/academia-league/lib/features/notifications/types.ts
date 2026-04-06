@@ -1,13 +1,4 @@
-export type NotificationType =
-  | "grade_approved"
-  | "grade_rejected"
-  | "grade_submitted"
-  | "rank_changed"
-  | "deadline_reminder"
-  | "trade_accepted"
-  | "achievement_unlocked"
-  | "trade_proposed"
-  | "league_invite";
+export type NotificationType = "grade_approved" | "grade_rejected" | "grade_submitted" | "rank_changed" | "deadline_reminder" | "trade_accepted" | "achievement_unlocked" | "trade_proposed" | "league_invite";
 
 /** Inbox row (aligned with draft notification shape). */
 export interface Notification {
@@ -21,15 +12,7 @@ export interface Notification {
   metadata?: Record<string, unknown>;
 }
 
-export type NotificationTypeFilter =
-  | "all"
-  | "grades"
-  | "trades"
-  | "rank"
-  | "deadlines"
-  | "team"
-  | "league"
-  | "achievements";
+export type NotificationTypeFilter = "all" | "grades" | "trades" | "rank" | "deadlines" | "team" | "league" | "achievements";
 
 export type NotificationStatusFilter = "all" | "unread" | "read";
 

@@ -1,13 +1,21 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { NotificationInboxProvider } from "@/lib/features/notifications/inbox-provider";
 import { AppHeader } from "@/components/layout/app-header";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const hideHeader =
+    pathname === "/" ||
+    pathname === "/landing" ||
+    pathname === "/register" ||
+    pathname.startsWith("/login");
+
   return (
     <NotificationInboxProvider>
       <div className="flex min-h-full flex-col">
-        <AppHeader />
+        {hideHeader ? null : <AppHeader />}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>
       </div>
     </NotificationInboxProvider>

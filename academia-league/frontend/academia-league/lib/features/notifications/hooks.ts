@@ -1,13 +1,7 @@
 "use client";
 
 import { useNotificationInbox } from "@/lib/features/notifications/inbox-provider";
-import type {
-  Notification,
-  NotificationFeedFilters,
-  NotificationStatusFilter,
-  NotificationType,
-  NotificationTypeFilter,
-} from "@/lib/features/notifications/types";
+import type { Notification, NotificationFeedFilters, NotificationStatusFilter, NotificationType, NotificationTypeFilter } from "@/lib/features/notifications/types";
 
 const TYPE_MAP: Partial<Record<NotificationTypeFilter, NotificationType[]>> = {
   grades: ["grade_approved", "grade_rejected", "grade_submitted"],
@@ -17,19 +11,12 @@ const TYPE_MAP: Partial<Record<NotificationTypeFilter, NotificationType[]>> = {
   achievements: ["achievement_unlocked"],
 };
 
-export function filterNotifications(
-  notifications: Notification[],
-  filters: NotificationFeedFilters,
-): Notification[] {
+export function filterNotifications(notifications: Notification[], filters: NotificationFeedFilters): Notification[] {
   const q = filters.searchQuery.trim().toLowerCase();
   const { typeFilter, statusFilter } = filters;
 
   return notifications.filter((notification) => {
-    if (
-      q &&
-      !notification.title.toLowerCase().includes(q) &&
-      !notification.message.toLowerCase().includes(q)
-    ) {
+    if (q && !notification.title.toLowerCase().includes(q) && !notification.message.toLowerCase().includes(q)) {
       return false;
     }
     if (statusFilter === "unread" && notification.isRead) return false;

@@ -2,26 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import {
-  getProfileUser,
-  saveNotificationPreferences,
-  savePrivacyPreferences,
-  saveProfileDetails,
-} from "@/lib/features/profile/api";
-import {
-  DEFAULT_NOTIFICATION_SETTINGS,
-  DEFAULT_PRIVACY_SETTINGS,
-  DEFAULT_PROFILE_FORM,
-  PROFILE_ROUTES,
-  PROFILE_TABS,
-} from "@/lib/features/profile/constants";
-import type {
-  NotificationSettings,
-  PrivacySettings,
-  ProfileFormData,
-  ProfileTabId,
-  ProfileUser,
-} from "@/lib/features/profile/types";
+import { getProfileUser, saveNotificationPreferences, savePrivacyPreferences, saveProfileDetails } from "@/lib/features/profile/api";
+import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_PRIVACY_SETTINGS, DEFAULT_PROFILE_FORM, PROFILE_ROUTES, PROFILE_TABS } from "@/lib/features/profile/constants";
+import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabId, ProfileUser } from "@/lib/features/profile/types";
 
 function isProfileTab(value: string | null): value is ProfileTabId {
   return PROFILE_TABS.some((tab) => tab.id === value);
@@ -32,10 +15,8 @@ export function useProfileSettings() {
   const searchParams = useSearchParams();
   const [user, setUser] = useState<ProfileUser | null>(null);
   const [formData, setFormData] = useState<ProfileFormData>(DEFAULT_PROFILE_FORM);
-  const [notificationSettings, setNotificationSettings] =
-    useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
-  const [privacySettings, setPrivacySettings] =
-    useState<PrivacySettings>(DEFAULT_PRIVACY_SETTINGS);
+  const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
+  const [privacySettings, setPrivacySettings] = useState<PrivacySettings>(DEFAULT_PRIVACY_SETTINGS);
 
   useEffect(() => {
     let isMounted = true;
@@ -80,14 +61,11 @@ export function useProfileSettings() {
   const handleSaveProfile = async () => {
     const savedForm = await saveProfileDetails(formData);
     setFormData(savedForm);
-    setUser((currentUser) =>
-      currentUser ? { ...currentUser, ...savedForm } : currentUser,
-    );
+    setUser((currentUser) => (currentUser ? { ...currentUser, ...savedForm } : currentUser));
   };
 
   const handleSaveNotifications = async () => {
-    const savedSettings =
-      await saveNotificationPreferences(notificationSettings);
+    const savedSettings = await saveNotificationPreferences(notificationSettings);
     setNotificationSettings(savedSettings);
     setUser((currentUser) =>
       currentUser
