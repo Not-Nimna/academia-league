@@ -1,4 +1,4 @@
-import { ActivityFeed } from "@/components/activity/activity-feed";
+import { ActivityFeed } from "./components/activity-feed";
 
 export default function ActivityPage() {
   return <ActivityFeed />;

@@ -47,7 +47,6 @@ export interface League {
   courseTags: string[]
   semester: string
   adminId: string
-  createdBy?: User
   createdAt: string
 }
 
@@ -233,7 +232,7 @@ export interface LeagueComparison {
   consistency: number
 }
 
-export interface LeagueFilters {
+export interface LeagueFilterState {
   semester: string[]
   courseTags: string[]
   capacity: string[]

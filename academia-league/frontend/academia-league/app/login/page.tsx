@@ -4,8 +4,8 @@ import { LoginIllustration } from "./components/LoginIllustration";
 
 export default function LoginPage() {
   return (
-    <main className="bg-[#f5f2ed] text-[#25211d] lg:h-screen lg:overflow-hidden">
-      <section className="bg-[#f5f2ed] px-8 py-8 sm:px-14 lg:h-full lg:px-20 lg:py-6">
+    <main className="min-h-screen bg-[radial-gradient(circle_at_top_left,_rgba(20,184,166,0.18),_transparent_28%),linear-gradient(to_bottom,_var(--color-muted),_var(--color-background)_22rem)] text-foreground">
+      <section className="px-8 py-8 sm:px-14 lg:h-screen lg:px-20 lg:py-6">
         <div className="grid gap-14 lg:h-full lg:grid-cols-[1fr_0.96fr] lg:items-center">
           <div className="pt-6">
             <LoginHeader />

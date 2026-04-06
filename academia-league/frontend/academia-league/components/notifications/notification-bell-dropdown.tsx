@@ -11,7 +11,7 @@ const INITIAL_VISIBLE = 4;
 const LOAD_MORE_STEP = 4;
 
 function DropdownNotificationIcon({ type }: { type: NotificationType }) {
-  const box = "h-9 w-9 shrink-0 rounded-full flex items-center justify-center";
+  const box = "flex h-9 w-9 shrink-0 items-center justify-center rounded-full";
   switch (type) {
     case "grade_approved":
       return (
@@ -33,7 +33,7 @@ function DropdownNotificationIcon({ type }: { type: NotificationType }) {
       );
     case "grade_submitted":
       return (
-        <span className={`${box} bg-sky-600 text-white`} aria-hidden>
+        <span className={`${box} bg-primary text-primary-foreground`} aria-hidden>
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
             <polyline points="14 2 14 8 20 8" />
@@ -44,7 +44,7 @@ function DropdownNotificationIcon({ type }: { type: NotificationType }) {
       );
     case "rank_changed":
       return (
-        <span className={`${box} bg-amber-400 text-amber-950`} aria-hidden>
+        <span className={`${box} bg-warning text-warning-foreground`} aria-hidden>
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
             <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
@@ -57,7 +57,7 @@ function DropdownNotificationIcon({ type }: { type: NotificationType }) {
       );
     default:
       return (
-        <span className={`${box} bg-zinc-200 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200`} aria-hidden>
+        <span className={`${box} bg-muted text-muted-foreground`} aria-hidden>
           <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
             <path d="M13.73 21a2 2 0 0 1-3.46 0" />
@@ -115,7 +115,7 @@ export function NotificationBellDropdown() {
     <div className="relative" ref={rootRef}>
       <button
         type="button"
-        className="relative rounded-md p-2 text-zinc-700 transition-colors hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+        className="relative rounded-md p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
         aria-expanded={open}
         aria-controls={panelId}
         aria-haspopup="dialog"
@@ -133,7 +133,7 @@ export function NotificationBellDropdown() {
           <path d="M13.73 21a2 2 0 0 1-3.46 0" />
         </svg>
         {unreadCount > 0 ? (
-          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">
+          <span className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         ) : null}
@@ -142,22 +142,22 @@ export function NotificationBellDropdown() {
       {open ? (
         <div
           id={panelId}
-          className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] rounded-xl border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-950"
+          className="absolute right-0 z-50 mt-2 w-[min(100vw-2rem,22rem)] rounded-xl border bg-popover shadow-lg"
           role="dialog"
           aria-label="Notifications"
         >
-          <div className="flex items-baseline justify-between border-b border-zinc-100 px-4 py-3 dark:border-zinc-800">
-            <span className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">
+          <div className="flex items-baseline justify-between border-b px-4 py-3">
+            <span className="text-sm font-semibold text-popover-foreground">
               Notifications
             </span>
-            <span className="text-xs text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs text-muted-foreground">
               {unreadCount} unread
             </span>
           </div>
 
           <ul className="max-h-[min(24rem,70vh)] overflow-y-auto py-1">
             {visible.length === 0 ? (
-              <li className="px-4 py-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
+              <li className="px-4 py-6 text-center text-sm text-muted-foreground">
                 No notifications yet.
               </li>
             ) : (
@@ -165,10 +165,8 @@ export function NotificationBellDropdown() {
                 <li key={n.id}>
                   <button
                     type="button"
-                    className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50 dark:hover:bg-zinc-900 ${
-                      !n.isRead
-                        ? "bg-sky-50 dark:bg-sky-950/40"
-                        : "bg-white dark:bg-zinc-950"
+                    className={`flex w-full gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/50 ${
+                      !n.isRead ? "bg-accent/50" : "bg-popover"
                     }`}
                     onClick={() => {
                       if (!n.isRead) void markAsRead(n.id);
@@ -176,15 +174,15 @@ export function NotificationBellDropdown() {
                   >
                     <DropdownNotificationIcon type={n.type} />
                     <div className="min-w-0 flex-1">
-                      <p className="text-sm font-semibold text-sky-600 dark:text-sky-400">
+                      <p className="text-sm font-semibold text-primary">
                         {n.title}
                       </p>
-                      <p className="line-clamp-2 text-xs text-zinc-600 dark:text-zinc-400">
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
                         {n.message}
                       </p>
                     </div>
                     <time
-                      className="shrink-0 text-xs text-zinc-500 dark:text-zinc-400"
+                      className="shrink-0 text-xs text-muted-foreground"
                       dateTime={n.createdAt}
                     >
                       {formatNotificationDate(n.createdAt)}
@@ -196,10 +194,10 @@ export function NotificationBellDropdown() {
           </ul>
 
           {hasMore ? (
-            <div className="border-t border-zinc-100 px-4 py-2 text-center dark:border-zinc-800">
+            <div className="border-t px-4 py-2 text-center">
               <button
                 type="button"
-                className="text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
+                className="text-sm font-medium text-primary hover:underline"
                 onClick={() => setVisibleCount((c) => c + LOAD_MORE_STEP)}
               >
                 Load more
@@ -207,10 +205,10 @@ export function NotificationBellDropdown() {
             </div>
           ) : null}
 
-          <div className="border-t border-zinc-100 px-4 py-3 text-center dark:border-zinc-800">
+          <div className="border-t px-4 py-3 text-center">
             <Link
               href={NOTIFICATIONS_ROUTES.inbox}
-              className="text-sm font-medium text-sky-600 hover:underline dark:text-sky-400"
+              className="text-sm font-medium text-primary hover:underline"
               onClick={close}
             >
               View all notifications

@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { NotificationBellDropdown } from "@/components/notifications/notification-bell-dropdown";
 
 const NAV = [
-  { href: "/", label: "Home" },
-  { href: "/notifications", label: "Notifications" },
+  { href: "/leagues", label: "Leagues" },
   { href: "/activity", label: "Activity" },
   { href: "/profile", label: "Profile" },
 ] as const;
@@ -31,14 +30,14 @@ export function AppHeader() {
   const pathname = usePathname();
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+    <header className="sticky top-0 z-40 w-full border-b bg-background/95 backdrop-blur">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
         <Link
-          href="/"
-          className="flex items-center gap-2 text-zinc-900 dark:text-zinc-50"
+          href="/leagues"
+          className="flex items-center gap-3 text-foreground"
         >
-          <span className="text-sky-600 dark:text-sky-400">
-            <GradCapIcon className="h-7 w-7" />
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <GradCapIcon className="h-6 w-6" />
           </span>
           <span className="text-sm font-semibold tracking-tight sm:text-base">
             Academia League
@@ -55,10 +54,10 @@ export function AppHeader() {
               <Link
                 key={href}
                 href={href}
-                className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
+                className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                   active
-                    ? "bg-sky-600 text-white dark:bg-sky-500"
-                    : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+                    ? "bg-primary text-primary-foreground shadow-sm"
+                    : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                 }`}
               >
                 {label}
@@ -71,7 +70,7 @@ export function AppHeader() {
           <NotificationBellDropdown />
           <Link
             href="/profile"
-            className="rounded-full p-2 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
             aria-label="Profile"
           >
             <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>

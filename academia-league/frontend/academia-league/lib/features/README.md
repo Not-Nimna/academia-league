@@ -1,6 +1,6 @@
 # Feature Modules
 
-This folder is for frontend domains that own UI behavior, data fetching, and
+This folder is for frontend domains that own feature logic, data fetching, and
 feature-specific types.
 
 Suggested module shape inside each feature:
@@ -27,7 +27,8 @@ Keep cross-cutting utilities outside feature folders:
 
 - shared API clients in `lib`
 - global state in `lib/stores`
-- generic reusable UI in `components`
+- route-specific UI and screen composition in `app`
+- generic reusable UI in `components` or `lib/components`
 
 Add more folders only when the frontend has a real screen, workflow, or state
 slice for that domain.

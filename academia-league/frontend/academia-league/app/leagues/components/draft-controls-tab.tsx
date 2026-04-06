@@ -1,0 +1,203 @@
+'use client'
+
+import { useState } from 'react'
+import { Play, Pause, Lock, RotateCcw, RefreshCw } from 'lucide-react'
+import { Card, CardContent, CardHeader, CardTitle } from './card'
+import { Button } from './button'
+import { Badge } from './badge'
+import { Label } from './label'
+import { Input } from './input'
+import { Avatar, AvatarFallback } from './avatar'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from './select'
+import { mockDraftSettings } from '@/lib/features/leagues/data/mock'
+
+/**
+ * DraftControlsTab - Admin interface for managing league drafts
+ * 
+ * TODO: Backend Integration
+ * - GET /api/leagues/:leagueId/draft - Fetch draft settings and status
+ * - PUT /api/leagues/:leagueId/draft/settings - Update draft settings
+ * - POST /api/leagues/:leagueId/draft/start - Start the draft
+ * - POST /api/leagues/:leagueId/draft/pause - Pause the draft
+ * - POST /api/leagues/:leagueId/draft/lock - Lock the draft
+ * - POST /api/leagues/:leagueId/draft/reset - Reset draft data
+ * - PUT /api/leagues/:leagueId/draft/order - Update draft order
+ * - POST /api/leagues/:leagueId/draft/randomize - Randomize draft order
+ */
+export function DraftControlsTab() {
+  const [draftType, setDraftType] = useState('snake')
+  const [timePerPick, setTimePerPick] = useState('60')
+  const [rounds, setRounds] = useState('8')
+
+  const getStatusBadge = (status: string) => {
+    switch (status) {
+      case 'scheduled':
+        return <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">Upcoming</Badge>
+      case 'in_progress':
+        return <Badge className="bg-green-100 text-green-700 hover:bg-green-100">In Progress</Badge>
+      case 'completed':
+        return <Badge className="bg-blue-100 text-blue-700 hover:bg-blue-100">Completed</Badge>
+      default:
+        return <Badge variant="outline">{status}</Badge>
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Draft Status Card */}
+      <Card>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
+                <Play className="h-5 w-5 text-amber-700" />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-semibold">Draft Status: Scheduled</h3>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Scheduled for Sep 15, 2024 at 6:00 PM EST
+                </p>
+              </div>
+            </div>
+            {getStatusBadge(mockDraftSettings.status)}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Action Buttons - Grid of 4 */}
+      <div className="grid grid-cols-4 gap-4">
+        <Card className="text-center p-6">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-12 w-12 rounded-lg bg-green-100 flex items-center justify-center">
+              <Play className="h-6 w-6 text-green-600" />
+            </div>
+            <div>
+              <p className="font-medium text-sm">Start Draft</p>
+              <p className="text-xs text-muted-foreground">Begin the draft process</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="text-center p-6 opacity-60">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-12 w-12 rounded-lg bg-blue-100 flex items-center justify-center">
+              <Pause className="h-6 w-6 text-blue-600" />
+            </div>
+            <div>
+              <p className="font-medium text-sm">Pause Draft</p>
+              <p className="text-xs text-muted-foreground">Temporarily halt drafting</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="text-center p-6 opacity-60">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-12 w-12 rounded-lg bg-amber-100 flex items-center justify-center">
+              <Lock className="h-6 w-6 text-amber-600" />
+            </div>
+            <div>
+              <p className="font-medium text-sm">Lock Draft</p>
+              <p className="text-xs text-muted-foreground">Finalize all selections</p>
+            </div>
+          </div>
+        </Card>
+        <Card className="text-center p-6">
+          <div className="flex flex-col items-center gap-3">
+            <div className="h-12 w-12 rounded-lg bg-red-100 flex items-center justify-center">
+              <RotateCcw className="h-6 w-6 text-red-600" />
+            </div>
+            <div>
+              <p className="font-medium text-sm">Reset Draft</p>
+              <p className="text-xs text-muted-foreground">Clear all draft data</p>
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-2 gap-6">
+        {/* Draft Settings */}
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base">Draft Settings</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-sm text-muted-foreground">Draft Type</Label>
+              <Select value={draftType} onValueChange={setDraftType}>
+                <SelectTrigger className="bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="snake">Snake Draft</SelectItem>
+                  <SelectItem value="linear">Linear Draft</SelectItem>
+                  <SelectItem value="auction">Auction Draft</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm text-muted-foreground">Time Per Pick</Label>
+              <Select value={timePerPick} onValueChange={setTimePerPick}>
+                <SelectTrigger className="bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="30">30 seconds</SelectItem>
+                  <SelectItem value="60">60 seconds</SelectItem>
+                  <SelectItem value="90">90 seconds</SelectItem>
+                  <SelectItem value="120">120 seconds</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label className="text-sm text-muted-foreground">Rounds</Label>
+              <Input 
+                type="number" 
+                value={rounds} 
+                onChange={(e) => setRounds(e.target.value)}
+                className="bg-card"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Draft Order */}
+        <Card>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base">Draft Order</CardTitle>
+              <Button variant="link" size="sm" className="text-primary p-0 h-auto">
+                <RefreshCw className="h-3 w-3 mr-1" />
+                Randomize
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {mockDraftSettings.draftOrder.map(entry => (
+              <div 
+                key={entry.order}
+                className="flex items-center gap-3 py-2 border-b border-border last:border-0"
+              >
+                <span className="w-6 text-sm text-muted-foreground">
+                  {entry.order}
+                </span>
+                <Avatar className="h-8 w-8">
+                  <AvatarFallback className="text-xs bg-primary/10 text-primary">{entry.avatarInitials}</AvatarFallback>
+                </Avatar>
+                <span className="text-sm">{entry.playerName}</span>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  )
+}
+
