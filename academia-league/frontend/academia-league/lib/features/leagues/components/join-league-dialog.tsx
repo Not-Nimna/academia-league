@@ -1,6 +1,11 @@
 'use client'
 
 import { Calendar } from 'lucide-react'
+import { toast } from 'sonner'
+
+import type { League } from '../types'
+import { Badge } from './badge'
+import { Button } from './button'
 import {
   Dialog,
   DialogContent,
@@ -9,10 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from './dialog'
-import { Button } from './button'
-import { Badge } from './badge'
-import { toast } from 'sonner'
-import type { League } from '../types/index'
 
 interface JoinLeagueDialogProps {
   open: boolean
@@ -49,9 +50,14 @@ export function JoinLeagueDialog({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <DialogTitle>{league.name}</DialogTitle>
-            {league.visibility === 'private' && <Badge variant="secondary">Private</Badge>}
+            {league.visibility === 'private' ? (
+              <Badge variant="secondary">Private</Badge>
+            ) : null}
           </div>
-          <DialogDescription>Managed by Admin - {league.semester}</DialogDescription>
+          <DialogDescription>
+            Managed by {league.createdBy?.displayName || 'Admin'} -{' '}
+            {league.semester}
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
@@ -81,12 +87,12 @@ export function JoinLeagueDialog({
             </div>
           </div>
 
-          {league.status === 'upcoming' && (
+          {league.status === 'upcoming' ? (
             <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-600">
               <Calendar className="h-4 w-4" />
-              <span>+80 pts this week</span>
+              <span>League opens soon</span>
             </div>
-          )}
+          ) : null}
         </div>
 
         <DialogFooter className="flex-col gap-2 sm:flex-row">

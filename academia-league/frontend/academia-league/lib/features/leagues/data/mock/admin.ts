@@ -1,9 +1,4 @@
-import type {
-  DraftSettings,
-  GradeSubmission,
-  Participant,
-  ScoringRules,
-} from '../../types/index'
+import type { DraftSettings, Participant, ScoringRules, GradeSubmission } from '../types'
 import { mockUsers } from './users'
 
 export const mockDraftSettings: DraftSettings = {
@@ -93,7 +88,7 @@ export const mockParticipants: Participant[] = [
     leagueId: 'league-1',
     userId: 'user-8',
     role: 'member',
-    status: 'blocked',
+    status: 'inactive',
     teamId: 'team-4',
     teamName: 'Team Gamma',
     joinedAt: 'Sep 6, 2024',

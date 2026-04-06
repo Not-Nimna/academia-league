@@ -1,21 +1,6 @@
-import type { User } from '../../types/index'
-
-/**
- * DEMO LOGIN CREDENTIALS:
- * 
- * Admin User:
- * - Email: admin@university.edu
- * - Password: demo123 (any password works)
- * 
- * Regular User:
- * - Email: student@university.edu
- * - Password: demo123 (any password works)
- * 
- * Alternative: Any email containing "admin" will grant admin privileges.
- */
+import type { User } from '../../types'
 
 export const mockUsers: User[] = [
-  // PRIMARY DEMO ADMIN ACCOUNT
   {
     id: 'admin-demo',
     username: 'admin_user',
@@ -43,7 +28,6 @@ export const mockUsers: User[] = [
     },
     createdAt: '2024-01-01',
   },
-  // PRIMARY DEMO STUDENT ACCOUNT
   {
     id: 'student-demo',
     username: 'student_user',
@@ -343,5 +327,5 @@ export const mockUsers: User[] = [
   },
 ]
 
-// Default current user is the demo student (not admin)
-export const currentUser = mockUsers.find(u => u.email === 'student@university.edu') || mockUsers[1]
+export const currentUser =
+  mockUsers.find((user) => user.email === 'student@university.edu') ?? mockUsers[1]

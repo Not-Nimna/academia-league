@@ -1,35 +1,246 @@
-import type { League } from './types/index'
+export interface NotificationSettings {
+  scoreUpdates: boolean
+  leaderboardChanges: boolean
+  draftReminders: boolean
+  leagueInvitations: boolean
+  weeklySummary: boolean
+  tradeAlerts: boolean
+  gradeStatusUpdates: boolean
+}
 
-export interface PendingLeagueInvite {
+export interface UserSettings {
+  showProfilePublicly: boolean
+  showGpaOnProfile: boolean
+  allowLeagueInvitations: boolean
+  notifications: NotificationSettings
+}
+
+export interface User {
   id: string
-  leagueName: string
-  inviteCount: number
+  username: string
+  email: string
+  displayName: string
+  avatarUrl?: string
+  major: string
+  university: string
+  year: string
+  bio: string
+  gpa?: number
+  role: 'admin' | 'moderator' | 'participant'
+  settings: UserSettings
+  createdAt: string
 }
 
-export interface LeagueFilterState {
-  selectedSemesters: string[]
-  selectedTags: string[]
-  selectedCapacity: string[]
-  selectedTypes: string[]
-  searchQuery: string
+export interface League {
+  id: string
+  name: string
+  description: string
+  visibility: 'public' | 'private' | 'department'
+  maxParticipants: number
+  currentParticipants: number
+  seasonStart: string
+  seasonEnd: string
+  teamBudgetCap: number
+  scoringModel: 'weighted_average' | 'points_based' | 'custom'
+  status: 'upcoming' | 'active' | 'completed'
+  rank?: number
+  courseTags: string[]
+  semester: string
+  adminId: string
+  createdAt: string
 }
 
-export interface FilterLeaguesParams extends LeagueFilterState {
-  leagues: League[]
+export interface LeagueStats {
+  leagueRank: number
+  totalPoints: number
+  teamValue: number
+  leagueProgress: number
 }
 
-export interface LeagueFiltersProps {
-  selectedSemesters: string[]
-  selectedTags: string[]
-  selectedCapacity: string[]
-  selectedTypes: string[]
-  onSemesterChange: (semester: string) => void
-  onTagChange: (tag: string) => void
-  onCapacityChange: (capacity: string) => void
-  onTypeChange: (type: string) => void
+export interface Team {
+  id: string
+  name: string
+  leagueId: string
+  captainId: string
+  budget: number
+  budgetUsed: number
+  rank: number
+  totalPoints: number
+  status: 'active' | 'inactive'
+  createdAt: string
 }
 
-export interface LeagueCardProps {
-  league: League
-  onClick?: () => void
+export interface TeamPerformance {
+  pointsThisWeek: number
+  pointsThisMonth: number
+  bestPerformer: string
+}
+
+export interface Player {
+  id: string
+  userId: string
+  teamId: string
+  leagueId: string
+  status: 'active' | 'bench' | 'injured' | 'inactive'
+  courseLoad: number
+  worth: number
+  points: number
+  lastUpdate: string
+  gradeStatus: 'approved' | 'pending' | 'rejected'
+  user?: User
+}
+
+export interface RosterMember extends Player {
+  user: User
+}
+
+export interface GradeSubmission {
+  id: string
+  playerId: string
+  courseCode: string
+  courseName: string
+  grade: string
+  score: number
+  evidenceUrl: string
+  status: 'pending' | 'approved' | 'rejected'
+  submittedAt: string
+  reviewedAt?: string
+  reviewedBy?: string
+  rejectionReason?: string
+}
+
+export interface DraftOrderEntry {
+  order: number
+  playerId: string
+  playerName: string
+  avatarInitials: string
+}
+
+export interface DraftSettings {
+  leagueId: string
+  status: 'scheduled' | 'in_progress' | 'paused' | 'completed'
+  scheduledFor: string
+  timePerPick: number
+  rounds: number
+  currentRound?: number
+  currentPick?: number
+  draftOrder: DraftOrderEntry[]
+}
+
+export interface BonusRule {
+  id: string
+  name: string
+  description: string
+  points: number
+  multiplier?: number
+  isActive: boolean
+}
+
+export interface ScoringWeights {
+  exams: number
+  assignments: number
+  projects: number
+  quizzes: number
+  participation: number
+}
+
+export interface PointsPerGrade {
+  'A+': number
+  A: number
+  'A-': number
+  'B+': number
+  B: number
+  'B-': number
+  'C+': number
+  C: number
+  'C-': number
+  D: number
+  F: number
+}
+
+export interface ScoringRules {
+  leagueId: string
+  weights: ScoringWeights
+  pointsPerGrade: PointsPerGrade
+  bonusRules: BonusRule[]
+}
+
+export interface Participant {
+  id: string
+  leagueId: string
+  userId: string
+  role: 'admin' | 'moderator' | 'member'
+  status: 'active' | 'pending' | 'inactive' | 'blocked'
+  teamId?: string
+  teamName?: string
+  joinedAt: string
+  user?: User
+}
+
+export interface Notification {
+  id: string
+  userId: string
+  type:
+    | 'grade_approved'
+    | 'grade_rejected'
+    | 'grade_submitted'
+    | 'rank_changed'
+    | 'deadline_reminder'
+    | 'trade_accepted'
+    | 'achievement_unlocked'
+    | 'trade_proposed'
+    | 'league_invite'
+  title: string
+  message: string
+  isRead: boolean
+  createdAt: string
+  metadata?: Record<string, unknown>
+}
+
+export interface ActivityLogEntry {
+  id: string
+  leagueId: string
+  type: string
+  actor: string
+  description: string
+  details?: string
+  createdAt: string
+}
+
+export interface Trade {
+  id: string
+  leagueId: string
+  proposerId: string
+  receiverId: string
+  proposerPlayerId: string
+  receiverPlayerId: string
+  status: 'pending' | 'accepted' | 'rejected' | 'expired'
+  createdAt: string
+  expiresAt: string
+}
+
+export interface ChartDataPoint {
+  name: string
+  value: number
+  [key: string]: string | number
+}
+
+export interface LeagueComparison {
+  name: string
+  totalPoints: number
+  teamValue: number
+  consistency: number
+}
+
+export interface LeagueFilters {
+  semester: string[]
+  courseTags: string[]
+  capacity: string[]
+  leagueType: string[]
+  search: string
+}
+
+export interface VerificationQueueItem extends GradeSubmission {
+  studentName: string
+  course: string
 }
