@@ -1,89 +1,52 @@
+require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
-const bcrypt = require('bcrypt');
-const { Pool } = require('pg');
+
+const authRouter         = require('./auth');
+const profileRouter      = require('./profile');
+const notificationsRouter = require('./notifications');
+const leaguesRouter      = require('./leagues');
+const analyticsRouter    = require('./analytics');
+const teamsRouter        = require('./teams');
+const participantsRouter = require('./participants');
+const rosterRouter       = require('./roster');
+const playerdetailsRouter = require('./playerdetails');
+const submissionsRouter  = require('./submissions');
+const filesRouter        = require('./files');
+const draftsRouter       = require('./drafts');
+const scoringRulesRouter = require('./scoring-rules');
+const activityRouter     = require('./activity');
+const leagueControlsRouter = require('./league-controls');
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-const pool = new Pool({
-  host: 'db',
-  port: 5432,
-  user: process.env.POSTGRES_USER,
-  password: process.env.POSTGRES_PASSWORD,
-  database: process.env.POSTGRES_DB,
-});
+app.get('/', (req, res) => res.json({ status: 'ok' }));
 
-app.get('/', (req, res) => {
-  res.send('Backend running');
-});
+app.use('/api/v1/auth',          authRouter);
+app.use('/api/v1/users',         profileRouter);
+app.use('/api/v1/profiles',      profileRouter);
+app.use('/api/v1/notifications', notificationsRouter);
+app.use('/api/v1/leagues',       leaguesRouter);
+app.use('/api/v1/files',         filesRouter);
+app.use('/api/v1/submissions',   submissionsRouter);
+app.use('/api/v1/teams',         teamsRouter);
 
-app.post('/register', async (req, res) => {
-  const { username, email, password } = req.body;
+// nested under /api/v1/leagues/:leagueId
+app.use('/api/v1/leagues/:leagueId/analytics',     analyticsRouter);
+app.use('/api/v1/leagues/:leagueId/teams',          teamsRouter);
+app.use('/api/v1/leagues/:leagueId/participants',   participantsRouter);
+app.use('/api/v1/leagues/:leagueId/draft',          draftsRouter);
+app.use('/api/v1/leagues/:leagueId/scoring-rules',  scoringRulesRouter);
+app.use('/api/v1/leagues/:leagueId/activity',       activityRouter);
+app.use('/api/v1/leagues/:leagueId/submissions',    submissionsRouter);
+app.use('/api/v1/leagues/:leagueId',                leagueControlsRouter);
 
-  if (!username || !email || !password) {
-    return res.status(400).json({ error: 'All fields are required' });
-  }
+// nested under /api/v1/teams/:teamId
+app.use('/api/v1/teams/:teamId/roster',    rosterRouter);
+app.use('/api/v1/teams/:teamId/players',   playerdetailsRouter);
+app.use('/api/v1/teams/:teamId/submissions', submissionsRouter);
 
-  try {
-    const existingUser = await pool.query(
-      'SELECT id FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (existingUser.rows.length > 0) {
-      return res.status(409).json({ error: 'Email already registered' });
-    }
-
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    await pool.query(
-      'INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)',
-      [username, email, passwordHash]
-    );
-
-    res.status(201).json({ message: 'Account created successfully. Please log in.' });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-app.post('/login', async (req, res) => {
-  const { email, password } = req.body;
-
-  if (!email || !password) {
-    return res.status(400).json({ error: 'Email and password are required' });
-  }
-
-  try {
-    const result = await pool.query(
-      'SELECT * FROM users WHERE email = $1',
-      [email]
-    );
-
-    if (result.rows.length === 0) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
-    const user = result.rows[0];
-    const validPassword = await bcrypt.compare(password, user.password_hash);
-
-    if (!validPassword) {
-      return res.status(401).json({ error: 'Invalid email or password' });
-    }
-
-    res.json({
-      message: `Welcome, ${user.username}!`
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: 'Server error' });
-  }
-});
-
-app.listen(5000, () => {
-  console.log('Server running on port 5000');
-});
+app.listen(5000, () => console.log('Server running on port 5000'));

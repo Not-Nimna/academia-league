@@ -8,16 +8,16 @@ variables:
   BACKEND_DIR: $APP_DIR/backend
   NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
 
-default:
-  image: ${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:20
+verify_project:
+  stage: verify
+  image: node:20
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
       - .npm/
-
-verify_project:
-  stage: verify
   script:
+    - node -v
+    - npm -v
     - cd "$FRONTEND_DIR"
     - npm ci --prefer-offline
     - npm run lint --if-present
@@ -27,6 +27,7 @@ verify_project:
 
 deploy_main:
   stage: deploy
+  image: node:20
   script:
     - echo "Deploying from main branch..."
   rules:
