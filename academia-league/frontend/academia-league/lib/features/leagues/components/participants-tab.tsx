@@ -163,7 +163,10 @@ export function ParticipantsTab() {
                     <div className="flex items-center gap-3">
                       <Avatar className="h-8 w-8">
                         <AvatarFallback className="text-xs bg-primary/10 text-primary">
-                          {participant.user?.displayName.split(' ').map(n => n[0]).join('')}
+                          {participant.user?.displayName
+                            .split(' ')
+                            .map((n: string) => n[0])
+                            .join('')}
                         </AvatarFallback>
                       </Avatar>
                       <div>

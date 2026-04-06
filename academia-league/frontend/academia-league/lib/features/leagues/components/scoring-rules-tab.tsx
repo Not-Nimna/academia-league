@@ -8,6 +8,7 @@ import { Input } from './input'
 import { Badge } from './badge'
 import { Slider } from './slider'
 import { Switch } from './switch'
+import type { BonusRule } from '../types'
 import { mockScoringRules } from '../data/mock'
 import { toast } from 'sonner'
 
@@ -26,7 +27,11 @@ export function ScoringRulesTab() {
   const [weights, setWeights] = useState(mockScoringRules.weights)
   const [bonusRules, setBonusRules] = useState(mockScoringRules.bonusRules)
 
-  const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0)
+  const totalWeight = (Object.values(weights) as number[]).reduce(
+    (a: number, b: number) => a + b,
+    0,
+  )
+  const weightEntries = Object.entries(weights) as [Extract<keyof typeof weights, string>, number][]
 
   const gradePoints = [
     { grade: 'A+/A', points: [100, 100] },
@@ -73,7 +78,7 @@ export function ScoringRulesTab() {
 
           {/* Weight sliders */}
           <div className="space-y-4">
-            {Object.entries(weights).map(([category, value]) => (
+            {weightEntries.map(([category, value]) => (
               <div key={category} className="flex items-center gap-4">
                 <span className="w-28 text-sm capitalize">{category}</span>
                 <Slider
@@ -147,7 +152,7 @@ export function ScoringRulesTab() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {bonusRules.map((rule, idx) => (
+          {bonusRules.map((rule: BonusRule) => (
             <div key={rule.id} className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex-1">
                 <p className="font-medium text-sm">{rule.name}</p>

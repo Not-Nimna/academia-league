@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select'
+import type { DraftOrderEntry } from '../types'
 import { mockDraftSettings } from '../data/mock'
 
 /**
@@ -180,7 +181,7 @@ export function DraftControlsTab() {
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {mockDraftSettings.draftOrder.map(entry => (
+            {mockDraftSettings.draftOrder.map((entry: DraftOrderEntry) => (
               <div 
                 key={entry.order}
                 className="flex items-center gap-3 py-2 border-b border-border last:border-0"

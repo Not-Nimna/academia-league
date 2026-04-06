@@ -47,6 +47,7 @@ export interface League {
   courseTags: string[]
   semester: string
   adminId: string
+  createdBy?: User
   createdAt: string
 }
 

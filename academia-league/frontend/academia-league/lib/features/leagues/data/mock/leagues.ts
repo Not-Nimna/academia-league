@@ -1,4 +1,4 @@
-import type { League, LeagueStats } from '../types'
+import type { League, LeagueStats } from '../../types'
 
 export const mockLeagues: League[] = [
   {

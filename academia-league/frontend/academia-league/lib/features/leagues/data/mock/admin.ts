@@ -1,4 +1,4 @@
-import type { DraftSettings, Participant, ScoringRules, GradeSubmission } from '../types'
+import type { DraftSettings, Participant, ScoringRules, GradeSubmission } from '../../types'
 import { mockUsers } from './users'
 
 export const mockDraftSettings: DraftSettings = {
