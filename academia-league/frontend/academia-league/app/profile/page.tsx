@@ -1,10 +1,18 @@
 import { Suspense } from "react";
-import { ProfilePage } from "@/lib/features/profile";
+import { ProfileView } from "@/app/profile/profile-view";
 
-export default function ProfileRoute() {
+function ProfileFallback() {
   return (
-    <Suspense fallback={<div className="p-8">Loading profile...</div>}>
-      <ProfilePage />
+    <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center bg-zinc-50 text-zinc-500 dark:bg-zinc-900 dark:text-zinc-400">
+      Loading profile…
+    </div>
+  );
+}
+
+export default function ProfilePage() {
+  return (
+    <Suspense fallback={<ProfileFallback />}>
+      <ProfileView />
     </Suspense>
   );
 }
