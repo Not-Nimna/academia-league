@@ -1,13 +1,24 @@
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import type { FormEvent } from "react";
 
 export function LoginForm() {
+  const router = useRouter();
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    router.push("/home");
+  };
+
   return (
     <div className="mt-10 w-full max-w-[33rem]">
       <p className="text-center text-[2.5rem] font-light tracking-[-0.04em] text-[#6d6962] sm:text-[3rem]">
         Welcome! Login to continue
       </p>
 
-      <form className="mt-22 space-y-10">
+      <form className="mt-22 space-y-10" onSubmit={handleSubmit}>
         <input
           type="text"
           placeholder="enter username / email"
