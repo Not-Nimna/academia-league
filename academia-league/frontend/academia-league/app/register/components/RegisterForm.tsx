@@ -1,30 +1,33 @@
 export function RegisterForm() {
   return (
-    <div className="mt-10 w-full max-w-[33rem]">
-      <p className="text-center text-[2.5rem] font-light tracking-[-0.04em] text-[#6d6962] sm:text-[3rem]">Create your account to continue</p>
+    <div className="mt-10 w-full max-w-[33rem] rounded-[1.75rem] border bg-card/95 p-8 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur sm:p-10">
+      <p className="text-center text-[2.35rem] font-light tracking-[-0.04em] text-muted-foreground sm:text-[2.7rem]">
+        Create your account to continue
+      </p>
 
-      <form className="mt-18 space-y-8">
+      <form className="mt-12 space-y-6">
         <input
           type="text"
           placeholder="Username"
-          className="h-[5.1rem] w-full rounded-[1.45rem] border-2 border-[#5eb6f6] bg-[#edf4ff] px-7 text-[1.25rem] text-[#67625b] shadow-[0_10px_16px_rgba(76,68,58,0.12)] outline-none placeholder:text-[#78736d]"
+          className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
         />
 
         <input
           type="email"
           placeholder="Email"
-          className="h-[5.1rem] w-full rounded-[1.45rem] border-2 border-[#5eb6f6] bg-[#edf4ff] px-7 text-[1.25rem] text-[#67625b] shadow-[0_10px_16px_rgba(76,68,58,0.12)] outline-none placeholder:text-[#78736d]"
+          className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
         />
 
         <input
           type="password"
           placeholder="Password"
-          className="h-[5.1rem] w-full rounded-[1.45rem] border-2 border-[#5eb6f6] bg-[#edf4ff] px-7 text-[1.25rem] text-[#67625b] shadow-[0_10px_16px_rgba(76,68,58,0.12)] outline-none placeholder:text-[#78736d]"
+          className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
         />
 
         <button
           type="submit"
-          className="mx-auto block h-[5rem] w-[82%] rounded-[1.3rem] border border-[#58aef0] bg-[#56a9ed] px-10 text-[1.9rem] font-medium text-[#1f2630] shadow-[0_12px_22px_rgba(85,169,239,0.28)] transition-transform hover:-translate-y-0.5">
+          className="mx-auto block h-12 w-full rounded-xl bg-primary px-6 text-base font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+        >
           Register
         </button>
       </form>

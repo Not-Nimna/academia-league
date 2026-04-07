@@ -1,4 +1,4 @@
-export type NotificationType = "grade_approved" | "grade_rejected" | "grade_submitted" | "rank_changed" | "deadline_reminder" | "trade_accepted" | "achievement_unlocked" | "trade_proposed" | "league_invite";
+export type NotificationType = "grade_approved" | "grade_rejected" | "grade_submitted" | "rank_changed" | "deadline_reminder" | "trade_accepted" | "achievement_unlocked" | "trade_proposed" | "league_invite" | "league_join_request" | "draft_status";
 
 /** Inbox row (aligned with draft notification shape). */
 export interface Notification {

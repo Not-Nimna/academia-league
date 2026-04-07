@@ -1,28 +1,116 @@
-import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_PRIVACY_SETTINGS, DEFAULT_PROFILE_FORM } from "@/lib/features/profile/constants";
-import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileUser } from "@/lib/features/profile/types";
+import {
+  persistLeaguesSession,
+  readLeaguesAuthSession,
+} from "@/lib/features/leagues/api";
+import type { User } from "@/lib/features/leagues/types";
+import {
+  DEFAULT_NOTIFICATION_SETTINGS,
+  DEFAULT_PRIVACY_SETTINGS,
+  DEFAULT_PROFILE_FORM,
+} from "@/lib/features/profile/constants";
+import type {
+  NotificationSettings,
+  PrivacySettings,
+  ProfileFormData,
+  ProfileUser,
+} from "@/lib/features/profile/types";
 
-const MOCK_PROFILE_USER: ProfileUser = {
-  ...DEFAULT_PROFILE_FORM,
-  avatarUrl: "",
-  settings: {
-    ...DEFAULT_PRIVACY_SETTINGS,
-    notifications: DEFAULT_NOTIFICATION_SETTINGS,
-  },
-};
+function mapSessionUserToProfile(user: User): ProfileUser {
+  return {
+    displayName: user.displayName,
+    username: user.username,
+    email: user.email,
+    major: user.major,
+    university: user.university,
+    year: user.year.charAt(0).toUpperCase() + user.year.slice(1),
+    bio: user.bio,
+    avatarUrl: user.avatarUrl,
+    settings: {
+      showProfilePublicly: user.settings.showProfilePublicly,
+      showGpaOnProfile: user.settings.showGpaOnProfile,
+      allowLeagueInvitations: user.settings.allowLeagueInvitations,
+      notifications: {
+        ...DEFAULT_NOTIFICATION_SETTINGS,
+        ...user.settings.notifications,
+      },
+    },
+  };
+}
+
+function updateStoredSession(transform: (user: User) => User) {
+  const session = readLeaguesAuthSession();
+  if (!session) {
+    return null;
+  }
+
+  const nextUser = transform(session.user);
+  persistLeaguesSession({
+    ...session,
+    user: nextUser,
+  });
+
+  return nextUser;
+}
 
 export async function getProfileUser(): Promise<ProfileUser> {
-  return Promise.resolve(MOCK_PROFILE_USER);
+  const session = readLeaguesAuthSession();
+  if (!session?.user) {
+    return {
+      ...DEFAULT_PROFILE_FORM,
+      avatarUrl: "",
+      settings: {
+        ...DEFAULT_PRIVACY_SETTINGS,
+        notifications: DEFAULT_NOTIFICATION_SETTINGS,
+      },
+    };
+  }
+
+  return mapSessionUserToProfile(session.user);
 }
 
 export async function saveProfileDetails(formData: ProfileFormData): Promise<ProfileFormData> {
+  updateStoredSession((user) => ({
+    ...user,
+    displayName: formData.displayName,
+    username: formData.username,
+    email: formData.email,
+    major: formData.major,
+    university: formData.university,
+    year: formData.year.toLowerCase(),
+    bio: formData.bio,
+  }));
+
   return Promise.resolve(formData);
 }
 
-export async function saveNotificationPreferences(settings: NotificationSettings): Promise<NotificationSettings> {
+export async function saveNotificationPreferences(
+  settings: NotificationSettings,
+): Promise<NotificationSettings> {
+  updateStoredSession((user) => ({
+    ...user,
+    settings: {
+      ...user.settings,
+      notifications: {
+        ...user.settings.notifications,
+        ...settings,
+      },
+    },
+  }));
+
   return Promise.resolve(settings);
 }
 
-export async function savePrivacyPreferences(settings: PrivacySettings): Promise<PrivacySettings> {
+export async function savePrivacyPreferences(
+  settings: PrivacySettings,
+): Promise<PrivacySettings> {
+  updateStoredSession((user) => ({
+    ...user,
+    settings: {
+      ...user.settings,
+      ...settings,
+    },
+  }));
+
   return Promise.resolve(settings);
 }
 

@@ -8,6 +8,7 @@ const TYPE_MAP: Partial<Record<NotificationTypeFilter, NotificationType[]>> = {
   trades: ["trade_accepted", "trade_proposed"],
   rank: ["rank_changed"],
   deadlines: ["deadline_reminder"],
+  league: ["league_invite", "league_join_request", "draft_status"],
   achievements: ["achievement_unlocked"],
 };
 
@@ -70,6 +71,8 @@ export function notificationTypeLabel(type: NotificationType): string {
     trade_proposed: "Trades",
     achievement_unlocked: "Achievements",
     league_invite: "League",
+    league_join_request: "League",
+    draft_status: "League",
   };
   return labels[type] ?? "Activity";
 }

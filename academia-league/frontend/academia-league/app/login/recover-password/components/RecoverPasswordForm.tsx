@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+
+import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 
 export function RecoverPasswordForm() {
   const [showSentPopup, setShowSentPopup] = useState(false);
 
-  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setShowSentPopup(true);
   }
@@ -39,7 +41,7 @@ export function RecoverPasswordForm() {
 
         <div className="mt-12 text-center">
           <Link
-            href="/login"
+            href={AUTH_ROUTES.signIn}
             className="text-[1.12rem] text-[#7a756f] underline underline-offset-4"
           >
             Back to login

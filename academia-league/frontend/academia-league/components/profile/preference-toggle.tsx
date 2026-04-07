@@ -27,8 +27,8 @@ export function PreferenceToggle({
           onChange(!checked);
         }
       }}
-      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
-        checked ? "bg-sky-600" : "bg-zinc-200 dark:bg-zinc-600"
+      className={`relative inline-flex h-7 w-12 shrink-0 cursor-pointer rounded-full border border-transparent transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+        checked ? "bg-primary" : "bg-input"
       }`}
     >
       <span

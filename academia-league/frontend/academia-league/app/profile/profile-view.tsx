@@ -1,366 +1,432 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
 import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from "react";
-import { PreferenceToggle } from "@/components/profile/preference-toggle";
+  Avatar,
+  AvatarFallback,
+  AvatarImage,
+} from "@/lib/components/avatar";
+import { Button } from "@/lib/components/button";
 import {
-  DEFAULT_NOTIFICATION_PREFERENCES,
-  NOTIFICATION_PREFERENCES_STORAGE_KEY,
-  type NotificationPreferenceSettings,
-} from "@/lib/features/notifications/settings-types";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/lib/components/card";
+import { getProfileInitials } from "@/lib/features/profile/api";
+import {
+  PROFILE_TABS,
+  UNIVERSITY_OPTIONS,
+  YEAR_OPTIONS,
+} from "@/lib/features/profile/constants";
+import { useProfileSettings } from "@/lib/features/profile/hooks";
 
-type TabId = "personal" | "account" | "notifications" | "privacy";
-
-const TABS: { id: TabId; label: string }[] = [
-  { id: "personal", label: "Personal Information" },
-  { id: "account", label: "Account" },
-  { id: "notifications", label: "Notifications" },
-  { id: "privacy", label: "Privacy" },
-];
-
-function loadPrefsFromStorage(): NotificationPreferenceSettings {
-  try {
-    const raw = localStorage.getItem(NOTIFICATION_PREFERENCES_STORAGE_KEY);
-    if (!raw) return { ...DEFAULT_NOTIFICATION_PREFERENCES };
-    const parsed = JSON.parse(raw) as Partial<NotificationPreferenceSettings>;
-    return { ...DEFAULT_NOTIFICATION_PREFERENCES, ...parsed };
-  } catch {
-    return { ...DEFAULT_NOTIFICATION_PREFERENCES };
-  }
-}
-
-function UserIcon({ className }: { className?: string }) {
+function ActionRow({
+  onCancel,
+  onSave,
+}: Readonly<{
+  onCancel: () => void;
+  onSave: () => void | Promise<void>;
+}>) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-      <circle cx="12" cy="7" r="4" />
-    </svg>
-  );
-}
-
-function ShieldIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-    </svg>
-  );
-}
-
-function BellIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-    </svg>
-  );
-}
-
-function LockIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
-
-const TAB_ICONS: Record<
-  TabId,
-  (p: { className?: string }) => ReactElement
-> = {
-  personal: UserIcon,
-  account: ShieldIcon,
-  notifications: BellIcon,
-  privacy: LockIcon,
-};
-
-function ScoreUpdatesRowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-      <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-    </svg>
-  );
-}
-
-function LeaderboardRowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>
-  );
-}
-
-function DraftRowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-    </svg>
-  );
-}
-
-function InviteRowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
-      <path d="M13.73 21a2 2 0 0 1-3.46 0" />
-    </svg>
-  );
-}
-
-function WeeklyRowIcon({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-      <polyline points="22 4 12 14.01 9 11.01" />
-    </svg>
-  );
-}
-
-export function ProfileView() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const tabParam = searchParams.get("tab");
-  const currentTab: TabId =
-    tabParam === "account" ||
-    tabParam === "notifications" ||
-    tabParam === "privacy"
-      ? tabParam
-      : "personal";
-
-  const [hydrated, setHydrated] = useState(false);
-  const [prefs, setPrefs] = useState<NotificationPreferenceSettings>({
-    ...DEFAULT_NOTIFICATION_PREFERENCES,
-  });
-  const savedRef = useRef<NotificationPreferenceSettings>({
-    ...DEFAULT_NOTIFICATION_PREFERENCES,
-  });
-  const [saveStatus, setSaveStatus] = useState<string | null>(null);
-
-  useEffect(() => {
-    const loaded = loadPrefsFromStorage();
-    savedRef.current = { ...loaded };
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time localStorage hydration after mount
-    setPrefs(loaded);
-    setHydrated(true);
-  }, []);
-
-  const patchPrefs = useCallback(
-    (patch: Partial<NotificationPreferenceSettings>) => {
-      setSaveStatus(null);
-      setPrefs((p) => ({ ...p, ...patch }));
-    },
-    [],
-  );
-
-  const setTab = useCallback(
-    (id: TabId) => {
-      router.push(id === "personal" ? "/profile" : `/profile?tab=${id}`);
-    },
-    [router],
-  );
-
-  const handleCancel = () => {
-    setPrefs({ ...savedRef.current });
-    setSaveStatus(null);
-  };
-
-  const handleSave = () => {
-    const next = { ...prefs };
-    savedRef.current = { ...next };
-    try {
-      localStorage.setItem(
-        NOTIFICATION_PREFERENCES_STORAGE_KEY,
-        JSON.stringify(next),
-      );
-      setSaveStatus("Settings saved.");
-    } catch {
-      setSaveStatus("Could not save settings.");
-    }
-  };
-
-  const cardShell =
-    "rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-950";
-
-  return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] bg-zinc-50 dark:bg-zinc-900">
-      <aside className="w-56 shrink-0 border-r border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 sm:w-64">
-        <p className="mb-6 text-center text-sm text-zinc-500 dark:text-zinc-400">
-          Profile
-        </p>
-        <nav className="space-y-1">
-          {TABS.map(({ id, label }) => {
-            const Icon = TAB_ICONS[id];
-            const active = currentTab === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setTab(id)}
-                className={`flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-left text-sm font-medium transition-colors ${
-                  active
-                    ? "bg-sky-600 text-white dark:bg-sky-500"
-                    : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
-                }`}
-              >
-                <Icon className="h-4 w-4 shrink-0" />
-                {label}
-              </button>
-            );
-          })}
-        </nav>
-      </aside>
-
-      <main className="flex-1 p-6 sm:p-8">
-        {currentTab === "personal" && (
-          <PlaceholderCard
-            title="Personal Information"
-            body="This section is coming soon."
-          />
-        )}
-        {currentTab === "account" && (
-          <PlaceholderCard title="Account" body="This section is coming soon." />
-        )}
-        {currentTab === "privacy" && (
-          <PlaceholderCard title="Privacy" body="This section is coming soon." />
-        )}
-
-        {currentTab === "notifications" && (
-          <div className="max-w-2xl">
-            <div className={`${cardShell} overflow-hidden`}>
-              <div className="flex items-center gap-2 border-b border-zinc-100 px-6 py-4 dark:border-zinc-800">
-                <BellIcon className="h-5 w-5 text-zinc-700 dark:text-zinc-300" />
-                <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
-                  Notifications
-                </h2>
-              </div>
-              <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-                <PrefRow
-                  icon={<ScoreUpdatesRowIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />}
-                  title="Score Updates"
-                  description="Get notified when new scores are posted."
-                  checked={prefs.scoreUpdates}
-                  onChange={(v) => patchPrefs({ scoreUpdates: v })}
-                  toggleId="pref-score-updates"
-                />
-                <PrefRow
-                  icon={<LeaderboardRowIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />}
-                  title="Leaderboard Changes"
-                  description="Alert when your ranking changes."
-                  checked={prefs.leaderboardChanges}
-                  onChange={(v) => patchPrefs({ leaderboardChanges: v })}
-                  toggleId="pref-leaderboard"
-                />
-                <PrefRow
-                  icon={<DraftRowIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />}
-                  title="Draft Reminders"
-                  description="Reminders before draft deadlines."
-                  checked={prefs.draftReminders}
-                  onChange={(v) => patchPrefs({ draftReminders: v })}
-                  toggleId="pref-draft"
-                />
-                <PrefRow
-                  icon={<InviteRowIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />}
-                  title="League Invitations"
-                  description="Notifications for new league invites."
-                  checked={prefs.leagueInvitations}
-                  onChange={(v) => patchPrefs({ leagueInvitations: v })}
-                  toggleId="pref-invites"
-                />
-                <PrefRow
-                  icon={<WeeklyRowIcon className="h-5 w-5 text-zinc-600 dark:text-zinc-400" />}
-                  title="Weekly Summary"
-                  description="Weekly performance summary emails."
-                  checked={prefs.weeklySummary}
-                  onChange={(v) => patchPrefs({ weeklySummary: v })}
-                  toggleId="pref-weekly"
-                />
-              </ul>
-            </div>
-
-            <div className="mt-6 flex flex-wrap justify-end gap-3">
-              <button
-                type="button"
-                onClick={handleCancel}
-                disabled={!hydrated}
-                className="rounded-lg border border-zinc-300 bg-white px-4 py-2 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-600 dark:bg-zinc-950 dark:text-zinc-200 dark:hover:bg-zinc-900"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={!hydrated}
-                className="rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sky-700 disabled:opacity-50 dark:bg-sky-500 dark:hover:bg-sky-600"
-              >
-                Save Changes
-              </button>
-            </div>
-            {saveStatus ? (
-              <p className="mt-3 text-right text-sm text-zinc-600 dark:text-zinc-400" role="status">
-                {saveStatus}
-              </p>
-            ) : null}
-          </div>
-        )}
-      </main>
+    <div className="mt-6 flex gap-3">
+      <Button className="rounded-full" onClick={onCancel} type="button" variant="outline">
+        Cancel
+      </Button>
+      <Button
+        className="rounded-full"
+        onClick={() => {
+          void onSave();
+        }}
+        type="button"
+      >
+        Save Changes
+      </Button>
     </div>
   );
 }
 
-function PrefRow({
-  icon,
-  title,
-  description,
+function SettingToggle({
   checked,
+  description,
+  label,
   onChange,
-  toggleId,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
+}: Readonly<{
   checked: boolean;
-  onChange: (v: boolean) => void;
-  toggleId: string;
-}) {
+  description: string;
+  label: string;
+  onChange: (checked: boolean) => void;
+}>) {
   return (
-    <li className="flex items-center gap-4 px-6 py-4">
-      <span className="shrink-0">{icon}</span>
-      <div className="min-w-0 flex-1">
-        <p className="font-medium text-zinc-900 dark:text-zinc-50">{title}</p>
-        <p className="text-sm text-zinc-500 dark:text-zinc-400">{description}</p>
+    <label className="flex items-start justify-between gap-4 rounded-xl border border-black/10 p-4">
+      <div>
+        <div className="font-medium text-black">{label}</div>
+        <p className="mt-1 text-sm text-black/60">{description}</p>
       </div>
-      <PreferenceToggle
-        id={toggleId}
-        label={title}
+      <input
         checked={checked}
-        onChange={onChange}
+        className="mt-1 h-4 w-4 accent-black"
+        onChange={(event) => onChange(event.target.checked)}
+        type="checkbox"
       />
-    </li>
+    </label>
   );
 }
 
-function PlaceholderCard({ title, body }: { title: string; body: string }) {
+export function ProfileView() {
+  const {
+    currentTab,
+    formData,
+    notificationSettings,
+    privacySettings,
+    setFormData,
+    setNotificationSettings,
+    setPrivacySettings,
+    setTab,
+    user,
+    handleSaveNotifications,
+    handleSavePrivacy,
+    handleSaveProfile,
+    resetNotificationSettings,
+    resetPrivacySettings,
+    resetProfileForm,
+  } = useProfileSettings();
+
   return (
-    <div className="max-w-2xl rounded-xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-950">
-      <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">
-        {title}
-      </h2>
-      <p className="mt-2 text-zinc-600 dark:text-zinc-400">{body}</p>
+    <div className="flex min-h-screen bg-stone-50">
+      <aside className="w-72 border-r border-black/10 bg-white p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.24em] text-black/45">
+          Profile Settings
+        </p>
+        <div className="mt-8 space-y-2">
+          {PROFILE_TABS.map((tab) => {
+            const isActive = currentTab === tab.id;
+
+            return (
+              <button
+                key={tab.id}
+                className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-sm transition ${
+                  isActive
+                    ? "bg-black text-white"
+                    : "text-black/65 hover:bg-black/5 hover:text-black"
+                }`}
+                onClick={() => setTab(tab.id)}
+                type="button"
+              >
+                <span>{tab.label}</span>
+                <span className="text-xs uppercase tracking-wide opacity-70">
+                  {tab.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </aside>
+
+      <main className="flex-1 p-8">
+        {currentTab === "personal" ? (
+          <Card className="max-w-4xl rounded-2xl border-black/10 bg-white py-0 shadow-sm">
+            <CardHeader className="gap-1 border-b border-black/10 py-6">
+              <CardTitle className="text-lg text-black">
+                Personal Information
+              </CardTitle>
+              <CardDescription className="text-black/60">
+                Update your public identity and school details.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="py-6">
+              <div className="mb-8 flex flex-col items-center rounded-2xl bg-stone-50 p-6 text-center">
+                <Avatar className="h-24 w-24 bg-black">
+                  <AvatarImage
+                    alt={formData.displayName}
+                    src={user?.avatarUrl || ""}
+                  />
+                  <AvatarFallback className="bg-black text-2xl font-semibold text-white">
+                    {user ? getProfileInitials(user.displayName) : "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <h3 className="mt-4 text-xl font-semibold text-black">
+                  {formData.displayName}
+                </h3>
+                <p className="text-sm text-black/60">@{formData.username}</p>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">Display Name</span>
+                  <input
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, displayName: event.target.value })
+                    }
+                    value={formData.displayName}
+                  />
+                </label>
+
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">Username</span>
+                  <input
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, username: event.target.value })
+                    }
+                    value={formData.username}
+                  />
+                </label>
+
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">Email</span>
+                  <input
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, email: event.target.value })
+                    }
+                    type="email"
+                    value={formData.email}
+                  />
+                </label>
+
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">Major</span>
+                  <input
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, major: event.target.value })
+                    }
+                    value={formData.major}
+                  />
+                </label>
+
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">University</span>
+                  <select
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, university: event.target.value })
+                    }
+                    value={formData.university}
+                  >
+                    {UNIVERSITY_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-2">
+                  <span className="text-sm font-medium text-black">Year</span>
+                  <select
+                    className="w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, year: event.target.value })
+                    }
+                    value={formData.year}
+                  >
+                    {YEAR_OPTIONS.map((option) => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="space-y-2 md:col-span-2">
+                  <span className="text-sm font-medium text-black">Bio</span>
+                  <textarea
+                    className="min-h-28 w-full rounded-xl border border-black/10 bg-white px-4 py-3 outline-none transition focus:border-black"
+                    onChange={(event) =>
+                      setFormData({ ...formData, bio: event.target.value })
+                    }
+                    value={formData.bio}
+                  />
+                </label>
+              </div>
+
+              <ActionRow
+                onCancel={resetProfileForm}
+                onSave={handleSaveProfile}
+              />
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {currentTab === "account" ? (
+          <div className="max-w-3xl">
+            <Card className="rounded-2xl border-black/10 bg-white py-0 shadow-sm">
+              <CardHeader className="gap-1 border-b border-black/10 py-6">
+                <CardTitle className="text-lg text-black">Account</CardTitle>
+                <CardDescription className="text-black/60">
+                  Review your current login details.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="py-6">
+                <div className="space-y-4">
+                  <label className="space-y-2">
+                    <span className="text-sm font-medium text-black">Username</span>
+                    <input
+                      className="w-full rounded-xl border border-black/10 bg-stone-50 px-4 py-3 text-black/70"
+                      readOnly
+                      value={formData.username}
+                    />
+                  </label>
+
+                  <label className="space-y-2">
+                    <span className="text-sm font-medium text-black">Email</span>
+                    <input
+                      className="w-full rounded-xl border border-black/10 bg-stone-50 px-4 py-3 text-black/70"
+                      readOnly
+                      value={formData.email}
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5">
+                  <h3 className="font-semibold text-red-700">Deactivate Account</h3>
+                  <p className="mt-2 text-sm text-red-600">
+                    This is a placeholder action until the backend flow exists.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+
+        {currentTab === "notifications" ? (
+          <div className="max-w-3xl">
+            <Card className="rounded-2xl border-black/10 bg-white py-0 shadow-sm">
+              <CardHeader className="gap-1 border-b border-black/10 py-6">
+                <CardTitle className="text-lg text-black">
+                  Notifications
+                </CardTitle>
+                <CardDescription className="text-black/60">
+                  Control how the app contacts you about league activity.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="py-6">
+                <div className="space-y-4">
+                  <SettingToggle
+                    checked={notificationSettings.scoreUpdates}
+                    description="Get notified when new scores are posted."
+                    label="Score Updates"
+                    onChange={(checked) =>
+                      setNotificationSettings({
+                        ...notificationSettings,
+                        scoreUpdates: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={notificationSettings.leaderboardChanges}
+                    description="Alert when your ranking changes."
+                    label="Leaderboard Changes"
+                    onChange={(checked) =>
+                      setNotificationSettings({
+                        ...notificationSettings,
+                        leaderboardChanges: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={notificationSettings.draftReminders}
+                    description="Reminders before draft deadlines."
+                    label="Draft Reminders"
+                    onChange={(checked) =>
+                      setNotificationSettings({
+                        ...notificationSettings,
+                        draftReminders: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={notificationSettings.leagueInvitations}
+                    description="Notifications for new league invites."
+                    label="League Invitations"
+                    onChange={(checked) =>
+                      setNotificationSettings({
+                        ...notificationSettings,
+                        leagueInvitations: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={notificationSettings.weeklySummary}
+                    description="Weekly performance summary emails."
+                    label="Weekly Summary"
+                    onChange={(checked) =>
+                      setNotificationSettings({
+                        ...notificationSettings,
+                        weeklySummary: checked,
+                      })
+                    }
+                  />
+                </div>
+
+                <ActionRow
+                  onCancel={resetNotificationSettings}
+                  onSave={handleSaveNotifications}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+
+        {currentTab === "privacy" ? (
+          <div className="max-w-3xl">
+            <Card className="rounded-2xl border-black/10 bg-white py-0 shadow-sm">
+              <CardHeader className="gap-1 border-b border-black/10 py-6">
+                <CardTitle className="text-lg text-black">Privacy</CardTitle>
+                <CardDescription className="text-black/60">
+                  Choose what other players can see and how they can interact
+                  with you.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="py-6">
+                <div className="space-y-4">
+                  <SettingToggle
+                    checked={privacySettings.showProfilePublicly}
+                    description="Allow other players to view your profile."
+                    label="Show Profile Publicly"
+                    onChange={(checked) =>
+                      setPrivacySettings({
+                        ...privacySettings,
+                        showProfilePublicly: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={privacySettings.showGpaOnProfile}
+                    description="Display your GPA on your public profile."
+                    label="Show GPA on Profile"
+                    onChange={(checked) =>
+                      setPrivacySettings({
+                        ...privacySettings,
+                        showGpaOnProfile: checked,
+                      })
+                    }
+                  />
+                  <SettingToggle
+                    checked={privacySettings.allowLeagueInvitations}
+                    description="Let other users invite you to leagues."
+                    label="Allow League Invitations"
+                    onChange={(checked) =>
+                      setPrivacySettings({
+                        ...privacySettings,
+                        allowLeagueInvitations: checked,
+                      })
+                    }
+                  />
+                </div>
+
+                <ActionRow
+                  onCancel={resetPrivacySettings}
+                  onSave={handleSavePrivacy}
+                />
+              </CardContent>
+            </Card>
+          </div>
+        ) : null}
+      </main>
     </div>
   );
 }
