@@ -1,0 +1,120 @@
+'use client'
+
+import { useEffect, useState } from 'react'
+import { toast } from 'sonner'
+
+import { Card, CardContent } from '@/app/leagues/components/ui/card'
+import { useAdminWorkspace } from '@/lib/features/admin/hooks'
+import type { League } from '@/lib/features/leagues/types'
+import { LeagueDetailsCard } from './components/league-details-card'
+import { SeasonBudgetCard } from './components/season-budget-card'
+
+interface LeagueConfigFormState {
+  name: string
+  description: string
+  maxParticipants: number
+  visibility: League['visibility']
+  seasonStart: string
+  seasonEnd: string
+  teamBudgetCap: number
+  scoringModel: League['scoringModel']
+}
+
+function buildFormState(league: League | null): LeagueConfigFormState {
+  return {
+    name: league?.name ?? '',
+    description: league?.description ?? '',
+    maxParticipants: league?.maxParticipants ?? 0,
+    visibility: league?.visibility ?? 'private',
+    seasonStart: league?.seasonStart ?? '',
+    seasonEnd: league?.seasonEnd ?? '',
+    teamBudgetCap: league?.teamBudgetCap ?? 0,
+    scoringModel: league?.scoringModel ?? 'weighted_average',
+  }
+}
+
+export default function LeagueConfigPage() {
+  const { isLoading, selectedLeague, updateLeague } = useAdminWorkspace()
+  const [formState, setFormState] = useState<LeagueConfigFormState>(buildFormState(selectedLeague))
+  const [isSaving, setIsSaving] = useState(false)
+
+  useEffect(() => {
+    setFormState(buildFormState(selectedLeague))
+  }, [selectedLeague])
+
+  if (isLoading && !selectedLeague) {
+    return (
+      <Card className="rounded-[24px] border-[#e4ddd2] bg-white py-0">
+        <CardContent className="px-7 py-8 text-lg text-slate-500">
+          Loading league configuration...
+        </CardContent>
+      </Card>
+    )
+  }
+
+  if (!selectedLeague) {
+    return (
+      <Card className="rounded-[24px] border-[#e4ddd2] bg-white py-0">
+        <CardContent className="px-7 py-8 text-lg text-slate-500">
+          Create or select a league to manage its configuration.
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const handleSave = async () => {
+    setIsSaving(true)
+
+    try {
+      const updatedLeague = await updateLeague(selectedLeague.id, formState)
+
+      if (updatedLeague) {
+        toast.success(`Saved configuration for ${updatedLeague.name}`)
+      }
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  return (
+    <div className="grid gap-6 xl:grid-cols-[1.02fr_1fr]">
+      <LeagueDetailsCard
+        name={formState.name}
+        description={formState.description}
+        maxParticipants={formState.maxParticipants}
+        visibility={formState.visibility}
+        onNameChange={(value) => setFormState((current) => ({ ...current, name: value }))}
+        onDescriptionChange={(value) =>
+          setFormState((current) => ({ ...current, description: value }))
+        }
+        onMaxParticipantsChange={(value) =>
+          setFormState((current) => ({ ...current, maxParticipants: value }))
+        }
+        onVisibilityChange={(value) =>
+          setFormState((current) => ({ ...current, visibility: value }))
+        }
+      />
+
+      <SeasonBudgetCard
+        seasonStart={formState.seasonStart}
+        seasonEnd={formState.seasonEnd}
+        teamBudgetCap={formState.teamBudgetCap}
+        scoringModel={formState.scoringModel}
+        onSeasonStartChange={(value) =>
+          setFormState((current) => ({ ...current, seasonStart: value }))
+        }
+        onSeasonEndChange={(value) =>
+          setFormState((current) => ({ ...current, seasonEnd: value }))
+        }
+        onTeamBudgetCapChange={(value) =>
+          setFormState((current) => ({ ...current, teamBudgetCap: value }))
+        }
+        onScoringModelChange={(value) =>
+          setFormState((current) => ({ ...current, scoringModel: value }))
+        }
+        onSave={() => void handleSave()}
+        isSaving={isSaving}
+      />
+    </div>
+  )
+}

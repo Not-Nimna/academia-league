@@ -1,29 +1,91 @@
 "use client";
 
-import { useNotificationInbox } from "@/lib/features/notifications/inbox-provider";
-import type { Notification, NotificationFeedFilters, NotificationStatusFilter, NotificationType, NotificationTypeFilter } from "@/lib/features/notifications/types";
+import { useCallback, useEffect, useState } from "react";
+import {
+  fetchNotifications,
+  markNotificationRead,
+} from "@/lib/features/notifications/api";
+import { NOTIFICATION_TYPE_MAP } from "@/lib/features/notifications/constants";
+import type {
+  Notification,
+  NotificationFeedFilters,
+  NotificationType,
+} from "@/lib/features/notifications/types";
 
-const TYPE_MAP: Partial<Record<NotificationTypeFilter, NotificationType[]>> = {
-  grades: ["grade_approved", "grade_rejected", "grade_submitted"],
-  trades: ["trade_accepted", "trade_proposed"],
-  rank: ["rank_changed"],
-  deadlines: ["deadline_reminder"],
-  league: ["league_invite", "league_join_request", "draft_status"],
-  achievements: ["achievement_unlocked"],
+export type UseNotificationsResult = {
+  notifications: Notification[];
+  isLoading: boolean;
+  error: string | null;
+  refetch: () => Promise<void>;
+  markAsRead: (id: string) => Promise<void>;
 };
 
-export function filterNotifications(notifications: Notification[], filters: NotificationFeedFilters): Notification[] {
+export function useNotifications(): UseNotificationsResult {
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await fetchNotifications();
+      setNotifications(data);
+    } catch {
+      setError("Could not load notifications.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleMarkAsRead = useCallback(
+    async (id: string) => {
+      setNotifications((prev: Notification[]) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
+      );
+      try {
+        await markNotificationRead(id);
+      } catch {
+        setError("Could not mark as read.");
+        await load();
+      }
+    },
+    [load],
+  );
+
+  return {
+    notifications,
+    isLoading,
+    error,
+    refetch: load,
+    markAsRead: handleMarkAsRead,
+  };
+}
+
+export function filterNotifications(
+  notifications: Notification[],
+  filters: NotificationFeedFilters,
+): Notification[] {
   const q = filters.searchQuery.trim().toLowerCase();
   const { typeFilter, statusFilter } = filters;
 
   return notifications.filter((notification) => {
-    if (q && !notification.title.toLowerCase().includes(q) && !notification.message.toLowerCase().includes(q)) {
+    if (
+      q &&
+      !notification.title.toLowerCase().includes(q) &&
+      !notification.message.toLowerCase().includes(q)
+    ) {
       return false;
     }
     if (statusFilter === "unread" && notification.isRead) return false;
     if (statusFilter === "read" && !notification.isRead) return false;
     if (typeFilter !== "all") {
-      const allowed = TYPE_MAP[typeFilter];
+      const allowed: readonly NotificationType[] =
+        NOTIFICATION_TYPE_MAP[typeFilter];
       if (allowed && !allowed.includes(notification.type)) {
         return false;
       }
@@ -76,30 +138,3 @@ export function notificationTypeLabel(type: NotificationType): string {
   };
   return labels[type] ?? "Activity";
 }
-
-export function useNotificationFeed() {
-  return useNotificationInbox();
-}
-
-export const NOTIFICATION_TYPE_FILTERS: {
-  value: NotificationTypeFilter;
-  label: string;
-}[] = [
-  { value: "all", label: "All" },
-  { value: "grades", label: "Grades" },
-  { value: "trades", label: "Trades" },
-  { value: "rank", label: "Rank" },
-  { value: "deadlines", label: "Deadlines" },
-  { value: "team", label: "Team" },
-  { value: "league", label: "League" },
-  { value: "achievements", label: "Achievements" },
-];
-
-export const NOTIFICATION_STATUS_FILTERS: {
-  value: NotificationStatusFilter;
-  label: string;
-}[] = [
-  { value: "all", label: "All" },
-  { value: "unread", label: "Unread" },
-  { value: "read", label: "Read" },
-];
