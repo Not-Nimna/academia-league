@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NotificationInboxProvider } from "@/lib/features/notifications/inbox-provider";
+import { NotificationInboxProvider } from "@/app/notifications/components/notification-inbox-provider";
 import { AppHeader } from "@/components/layout/app-header";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
@@ -10,7 +10,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     pathname === "/" ||
     pathname === "/landing" ||
     pathname === "/register" ||
-    pathname.startsWith("/login");
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/leagues") ||
+    pathname.startsWith("/admin");
 
   return (
     <NotificationInboxProvider>

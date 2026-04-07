@@ -5,11 +5,13 @@ import { useMemo, useState } from "react";
 import {
   NOTIFICATION_STATUS_FILTERS,
   NOTIFICATION_TYPE_FILTERS,
+} from "@/lib/features/notifications/constants";
+import {
   filterNotifications,
   formatNotificationDate,
   notificationTypeLabel,
-  useNotificationFeed,
 } from "@/lib/features/notifications/hooks";
+import { useNotificationInbox } from "@/app/notifications/components/notification-inbox-provider";
 import type { NotificationType } from "@/lib/features/notifications/types";
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
@@ -124,7 +126,8 @@ export function NotificationFeed({
   loadingMessage = "Loading notifications...",
   emptyMessage = 'No notifications match your search or filters. Try clearing filters or changing the status to "All".',
 }: NotificationFeedProps) {
-  const { notifications, isLoading, error, refetch, markAsRead } = useNotificationFeed();
+  const { notifications, isLoading, error, refetch, markAsRead } =
+    useNotificationInbox();
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<(typeof NOTIFICATION_TYPE_FILTERS)[number]["value"]>("all");
   const [statusFilter, setStatusFilter] = useState<(typeof NOTIFICATION_STATUS_FILTERS)[number]["value"]>("all");

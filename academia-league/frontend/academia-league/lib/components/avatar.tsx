@@ -29,6 +29,7 @@ function Avatar({
 }
 
 function AvatarImage({
+  alt = "",
   className,
   onError,
   onLoad,
@@ -42,7 +43,9 @@ function AvatarImage({
   }
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
+      alt={alt}
       className={cn(
         "aspect-square size-full object-cover",
         !context?.imageLoaded ? "hidden" : "",
