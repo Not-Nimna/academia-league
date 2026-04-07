@@ -21,3 +21,11 @@ export interface NotificationFeedFilters {
   typeFilter: NotificationTypeFilter;
   statusFilter: NotificationStatusFilter;
 }
+
+export type NotificationPreferenceSettings = {
+  scoreUpdates: boolean;
+  leaderboardChanges: boolean;
+  draftReminders: boolean;
+  leagueInvitations: boolean;
+  weeklySummary: boolean;
+};

@@ -1,0 +1,6 @@
+{
+  "files.associations": {
+    "academia-league/backend/*.sql": "postgres"
+  },
+  "mssql.intelliSense.enableErrorChecking": false
+}

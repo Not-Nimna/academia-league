@@ -36,7 +36,7 @@ router.get('/unread-count', verifyToken, async (req, res) => {
       `SELECT COUNT(*)::INTEGER AS unread_count
          FROM notifications
         WHERE user_id = $1
-          AND read = FALSE`,
+          AND is_read = FALSE`,
       [req.user.id]
     );
 
@@ -52,9 +52,9 @@ router.patch('/mark-all-read', verifyToken, async (req, res) => {
   try {
     await pool.query(
       `UPDATE notifications
-          SET read = TRUE
+          SET is_read = TRUE
         WHERE user_id = $1
-          AND read = FALSE`,
+          AND is_read = FALSE`,
       [req.user.id]
     );
 
@@ -86,7 +86,7 @@ router.patch('/:notificationId/read', verifyToken, async (req, res) => {
 
     const result = await pool.query(
       `UPDATE notifications
-          SET read = TRUE
+          SET is_read = TRUE
         WHERE id = $1
         RETURNING *`,
       [notification.id]

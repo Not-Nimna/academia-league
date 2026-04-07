@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { NOTIFICATIONS_ROUTES } from "@/lib/features/notifications/constants";
+import { useNotificationInbox } from "@/app/notifications/components/notification-inbox-provider";
 import { formatNotificationDate } from "@/lib/features/notifications/hooks";
-import { useNotificationInbox } from "@/lib/features/notifications/inbox-provider";
+import { NOTIFICATIONS_ROUTES } from "@/lib/features/notifications/constants";
 import type { NotificationType } from "@/lib/features/notifications/types";
 
 const INITIAL_VISIBLE = 4;
