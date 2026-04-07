@@ -46,10 +46,7 @@ export function AppHeader() {
 
         <nav className="flex min-w-0 flex-1 items-center justify-center gap-1 overflow-x-auto whitespace-nowrap px-1">
           {NAV.map(({ href, label }) => {
-            const active =
-              href === "/"
-                ? pathname === "/"
-                : pathname === href || pathname.startsWith(`${href}/`);
+            const active = pathname === href || pathname.startsWith(`${href}/`);
             return (
               <Link
                 key={href}
