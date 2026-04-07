@@ -2,6 +2,20 @@ import type { Notification } from "@/lib/features/notifications/types";
 
 export const mockNotifications: Notification[] = [
   {
+    id: "notif-admin-1",
+    userId: "admin-existing-demo",
+    type: "league_join_request",
+    title: "Join request pending",
+    message:
+      "Emma Evans requested to join Software Warriors. Review the request from the admin workspace.",
+    isRead: false,
+    createdAt: "2024-03-08T19:10:00",
+    metadata: {
+      leagueId: "league-1",
+      requesterId: "user-5",
+    },
+  },
+  {
     id: "notif-1",
     userId: "user-1",
     type: "grade_approved",

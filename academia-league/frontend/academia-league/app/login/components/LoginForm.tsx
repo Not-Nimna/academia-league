@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { authenticateDemoUser } from "@/lib/features/auth/api";
+import { authenticateUser } from "@/lib/features/auth/api";
 import {
   AUTH_DEMO_CREDENTIALS,
   AUTH_ROUTES,
@@ -16,21 +16,30 @@ export function LoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const authenticatedUser = authenticateDemoUser(identifier, password);
+    setIsSubmitting(true);
 
-    if (!authenticatedUser) {
+    try {
+      const authenticatedUser = await authenticateUser(identifier, password);
+      setErrorMessage("");
+      persistLeaguesSession({
+        user: authenticatedUser.user,
+        token: authenticatedUser.token,
+        refreshToken: authenticatedUser.refreshToken,
+      });
+      router.push(authenticatedUser.redirectTo);
+    } catch (error) {
       setErrorMessage(
-        "Use one of the demo accounts below to sign in as a student or admin.",
+        error instanceof Error
+          ? error.message
+          : "Sign in failed. Use one of the seeded accounts below.",
       );
-      return;
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setErrorMessage("");
-    persistLeaguesSession(authenticatedUser.user);
-    router.push(authenticatedUser.redirectTo);
   };
 
   const fillDemoAccount = (mode: "participant" | "admin") => {
@@ -78,9 +87,10 @@ export function LoginForm() {
 
         <button
           type="submit"
+          disabled={isSubmitting}
           className="mx-auto block h-12 w-full rounded-xl bg-primary px-6 text-base font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
         >
-          Login
+          {isSubmitting ? "Logging in..." : "Login"}
         </button>
       </form>
 
@@ -111,6 +121,23 @@ export function LoginForm() {
             <p className="text-xs text-muted-foreground">
               {AUTH_DEMO_CREDENTIALS.admin.identifier} /{" "}
               {AUTH_DEMO_CREDENTIALS.admin.password}
+            </p>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setIdentifier(AUTH_DEMO_CREDENTIALS.adminExisting.identifier);
+              setPassword(AUTH_DEMO_CREDENTIALS.adminExisting.password);
+              setErrorMessage("");
+            }}
+            className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent"
+          >
+            <p className="text-sm font-medium text-foreground">
+              {AUTH_DEMO_CREDENTIALS.adminExisting.label}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {AUTH_DEMO_CREDENTIALS.adminExisting.identifier} /{" "}
+              {AUTH_DEMO_CREDENTIALS.adminExisting.password}
             </p>
           </button>
         </div>

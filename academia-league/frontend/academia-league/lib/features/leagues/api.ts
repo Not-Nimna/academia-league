@@ -2,74 +2,896 @@ import {
   currentUser,
   mockActivityLog,
   mockDraftSettings,
+  mockLeagueJoinRequests,
   mockLeagues,
+  mockParticipantInvites,
   mockParticipants,
   mockPendingVerifications,
   mockReviewHistory,
   mockScoringRules,
   mockUsers,
 } from './data/mock'
-import type { User } from './types'
+import type {
+  DraftOrderEntry,
+  DraftSettings,
+  League,
+  LeagueJoinRequest,
+  Participant,
+  ParticipantInvite,
+  ScoringRules,
+  User,
+  VerificationQueueItem,
+} from './types'
 
 export const LEAGUES_SESSION_STORAGE_KEY = 'academia_league_standalone_session'
 
-export function readLeaguesSession() {
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5001'
+
+const defaultNotificationSettings = {
+  scoreUpdates: true,
+  leaderboardChanges: true,
+  draftReminders: true,
+  leagueInvitations: true,
+  weeklySummary: true,
+  tradeAlerts: true,
+  gradeStatusUpdates: true,
+}
+
+export interface LeaguesAuthSession {
+  token?: string
+  refreshToken?: string
+  user: User
+}
+
+type JsonRecord = Record<string, unknown>
+
+function normalizeUserRole(role: unknown): User['role'] {
+  if (role === 'league_admin' || role === 'admin') {
+    return 'admin'
+  }
+
+  if (role === 'moderator') {
+    return 'moderator'
+  }
+
+  return 'participant'
+}
+
+function normalizeDateString(value: unknown, fallback = '') {
+  if (typeof value === 'string') {
+    return value.slice(0, 10)
+  }
+
+  return fallback
+}
+
+function deriveSemester(value: unknown) {
+  if (typeof value !== 'string' || !value) {
+    return 'Season'
+  }
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    return 'Season'
+  }
+
+  const month = date.getUTCMonth()
+  const year = date.getUTCFullYear()
+
+  if (month <= 3) return `Winter ${year}`
+  if (month <= 7) return `Spring ${year}`
+  return `Fall ${year}`
+}
+
+export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undefined): User {
+  const displayName =
+    typeof rawUser?.display_name === 'string'
+      ? rawUser.display_name
+      : typeof rawUser?.displayName === 'string'
+        ? rawUser.displayName
+        : typeof rawUser?.username === 'string'
+          ? rawUser.username
+          : typeof rawUser?.email === 'string'
+            ? rawUser.email
+            : 'League User'
+
+  return {
+    id: String(rawUser?.id ?? ''),
+    username: String(rawUser?.username ?? displayName.toLowerCase().replace(/\s+/g, '_')),
+    email: String(rawUser?.email ?? ''),
+    displayName,
+    avatarUrl:
+      typeof rawUser?.avatar_url === 'string'
+        ? rawUser.avatar_url
+        : typeof rawUser?.avatarUrl === 'string'
+          ? rawUser.avatarUrl
+          : undefined,
+    major: String(rawUser?.major ?? 'Undeclared'),
+    university: String(rawUser?.university ?? 'University'),
+    year: String(rawUser?.year ?? 'student'),
+    bio: String(rawUser?.bio ?? ''),
+    gpa:
+      typeof rawUser?.gpa === 'number'
+        ? rawUser.gpa
+        : undefined,
+    role: normalizeUserRole(rawUser?.role),
+    settings: {
+      showProfilePublicly: true,
+      showGpaOnProfile: true,
+      allowLeagueInvitations: true,
+      notifications: defaultNotificationSettings,
+    },
+    createdAt: normalizeDateString(rawUser?.created_at, new Date().toISOString().slice(0, 10)),
+  }
+}
+
+function mapLeague(rawLeague: Partial<JsonRecord>): League {
+  const startDate = normalizeDateString(rawLeague.start_date)
+  const endDate = normalizeDateString(rawLeague.end_date, startDate)
+  const rawStatus = String(rawLeague.status ?? 'active')
+  const status: League['status'] =
+    rawStatus === 'locked' || rawStatus === 'archived' || rawStatus === 'completed'
+      ? rawStatus
+      : rawStatus === 'active'
+        ? 'active'
+        : 'upcoming'
+
+  const visibility =
+    rawLeague.visibility === 'public' ||
+    rawLeague.visibility === 'private' ||
+    rawLeague.visibility === 'department'
+      ? rawLeague.visibility
+      : 'private'
+
+  const scoringModel =
+    rawLeague.scoring_model === 'points_based' || rawLeague.scoring_model === 'custom'
+      ? rawLeague.scoring_model
+      : 'weighted_average'
+
+  const memberCount = Number(rawLeague.member_count ?? rawLeague.currentParticipants ?? 0)
+  const maxTeams = Number(rawLeague.max_teams ?? rawLeague.maxParticipants ?? 20)
+  const budgetLimit = Number(rawLeague.budget_limit ?? rawLeague.teamBudgetCap ?? 1000)
+
+  return {
+    id: String(rawLeague.id ?? ''),
+    name: String(rawLeague.name ?? 'League'),
+    description: String(rawLeague.description ?? ''),
+    visibility,
+    maxParticipants: maxTeams,
+    currentParticipants: Number.isNaN(memberCount) ? 0 : memberCount,
+    seasonStart: startDate,
+    seasonEnd: endDate,
+    teamBudgetCap: Number.isNaN(budgetLimit) ? 1000 : budgetLimit,
+    scoringModel,
+    status,
+    courseTags: Array.isArray(rawLeague.courses)
+      ? rawLeague.courses.map((course) => String(course))
+      : [],
+    semester: deriveSemester(rawLeague.start_date),
+    adminId: String(rawLeague.admin_id ?? ''),
+    createdAt: normalizeDateString(rawLeague.created_at, new Date().toISOString().slice(0, 10)),
+  }
+}
+
+function mapParticipant(rawParticipant: Partial<JsonRecord>): Participant {
+  const user = normalizeBackendUser(rawParticipant)
+  const rawStatus = String(rawParticipant.status ?? 'active')
+
+  return {
+    id: String(rawParticipant.id ?? rawParticipant.user_id ?? ''),
+    leagueId: String(rawParticipant.league_id ?? ''),
+    userId: String(rawParticipant.user_id ?? rawParticipant.id ?? ''),
+    role: rawParticipant.role === 'admin' ? 'admin' : 'member',
+    status:
+      rawStatus === 'blocked' || rawStatus === 'inactive' || rawStatus === 'pending'
+        ? rawStatus
+        : 'active',
+    teamId:
+      rawParticipant.team_id !== undefined && rawParticipant.team_id !== null
+        ? String(rawParticipant.team_id)
+        : undefined,
+    teamName:
+      typeof rawParticipant.team_name === 'string' ? rawParticipant.team_name : undefined,
+    joinedAt: normalizeDateString(rawParticipant.joined_at, new Date().toISOString().slice(0, 10)),
+    user,
+  }
+}
+
+function mapParticipantInvite(rawInvite: Partial<JsonRecord>): ParticipantInvite {
+  return {
+    id: String(rawInvite.id ?? ''),
+    leagueId: String(rawInvite.league_id ?? ''),
+    fullName: String(rawInvite.invited_name ?? rawInvite.display_name ?? rawInvite.email ?? 'Invited participant'),
+    email: String(rawInvite.email ?? rawInvite.user_email ?? ''),
+    status:
+      rawInvite.status === 'accepted' ||
+      rawInvite.status === 'rejected' ||
+      rawInvite.status === 'expired'
+        ? rawInvite.status
+        : 'pending',
+    sentAt: String(rawInvite.created_at ?? new Date().toISOString()),
+    expiresAt: typeof rawInvite.expires_at === 'string' ? rawInvite.expires_at : undefined,
+  }
+}
+
+function mapJoinRequest(rawRequest: Partial<JsonRecord>): LeagueJoinRequest {
+  return {
+    id: String(rawRequest.id ?? ''),
+    leagueId: String(rawRequest.league_id ?? ''),
+    requesterId: String(rawRequest.requester_id ?? ''),
+    status:
+      rawRequest.status === 'approved' || rawRequest.status === 'rejected'
+        ? rawRequest.status
+        : 'pending',
+    note: typeof rawRequest.note === 'string' ? rawRequest.note : undefined,
+    createdAt: String(rawRequest.created_at ?? new Date().toISOString()),
+    requester: normalizeBackendUser({
+      id: rawRequest.requester_id,
+      email: rawRequest.requester_email,
+      display_name: rawRequest.requester_name,
+      role: 'student',
+    }),
+  }
+}
+
+function draftOrderEntryFromRaw(rawEntry: Partial<JsonRecord>): DraftOrderEntry {
+  const playerName = String(rawEntry.owner_name ?? rawEntry.team_name ?? `Pick ${rawEntry.pick_number ?? ''}`)
+  const initials = playerName
+    .split(' ')
+    .map((segment) => segment[0])
+    .join('')
+    .toUpperCase()
+    .slice(0, 2)
+
+  return {
+    order: Number(rawEntry.pick_number ?? 0),
+    playerId: String(rawEntry.team_id ?? rawEntry.id ?? ''),
+    playerName,
+    avatarInitials: initials || 'NA',
+  }
+}
+
+function mapDraftSettings(rawPayload: Partial<JsonRecord>, leagueId: string): DraftSettings | null {
+  const draft = rawPayload.draft as Partial<JsonRecord> | undefined
+  if (!draft) return null
+
+  const rawStatus = String(draft.status ?? 'pending')
+  const status: DraftSettings['status'] =
+    rawStatus === 'active'
+      ? 'in_progress'
+      : rawStatus === 'paused' || rawStatus === 'completed'
+        ? rawStatus
+        : 'scheduled'
+
+  const order = Array.isArray(rawPayload.order)
+    ? rawPayload.order.map((entry) => draftOrderEntryFromRaw(entry as Partial<JsonRecord>))
+    : []
+
+  return {
+    leagueId,
+    status,
+    scheduledFor: String(draft.started_at ?? draft.created_at ?? new Date().toISOString()),
+    timePerPick: Number(draft.time_per_pick ?? 60),
+    rounds: Number(draft.rounds ?? 1),
+    currentRound: Number(draft.current_round ?? 1),
+    currentPick: Number(draft.current_pick ?? 1),
+    draftOrder: order,
+  }
+}
+
+function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): ScoringRules | null {
+  const pointsPayload = (rawPayload.scoring_rule as Partial<JsonRecord> | undefined)?.points_per_grade
+  const pointsPerGrade =
+    typeof pointsPayload === 'object' && pointsPayload !== null
+      ? (pointsPayload as ScoringRules['pointsPerGrade'])
+      : mockScoringRules.pointsPerGrade
+
+  const categories = Array.isArray(rawPayload.categories) ? rawPayload.categories : []
+  const weights = {
+    exams: 0,
+    assignments: 0,
+    projects: 0,
+    quizzes: 0,
+    participation: 0,
+  }
+
+  for (const rawCategory of categories) {
+    const category = rawCategory as Partial<JsonRecord>
+    const component = String(category.component ?? '').toLowerCase()
+    const weight = Number(category.weight ?? 0)
+
+    if (component in weights) {
+      weights[component as keyof typeof weights] = weight
+    }
+  }
+
+  const bonusRules = Array.isArray(rawPayload.bonus_rules)
+    ? rawPayload.bonus_rules.map((rule) => {
+        const rawRule = rule as Partial<JsonRecord>
+        const config = (rawRule.config as Partial<JsonRecord> | undefined) ?? {}
+        return {
+          id: String(rawRule.id ?? ''),
+          name: String(rawRule.name ?? 'Bonus rule'),
+          description: String(config.description ?? rawRule.rule_type ?? ''),
+          points: Number(config.points ?? 0),
+          multiplier:
+            typeof config.multiplier === 'number'
+              ? config.multiplier
+              : undefined,
+          isActive: rawRule.active !== false,
+        }
+      })
+    : []
+
+  return {
+    leagueId,
+    weights,
+    pointsPerGrade,
+    bonusRules,
+  }
+}
+
+function mapSubmission(rawSubmission: Partial<JsonRecord>): VerificationQueueItem {
+  const courseCode =
+    typeof rawSubmission.course_code === 'string'
+      ? rawSubmission.course_code
+      : typeof rawSubmission.courseCode === 'string'
+        ? rawSubmission.courseCode
+        : 'Course'
+  const courseName =
+    typeof rawSubmission.course_name === 'string'
+      ? rawSubmission.course_name
+      : typeof rawSubmission.courseName === 'string'
+        ? rawSubmission.courseName
+        : 'Assessment'
+
+  return {
+    id: String(rawSubmission.id ?? ''),
+    playerId: String(rawSubmission.player_id ?? rawSubmission.playerId ?? ''),
+    studentName:
+      typeof rawSubmission.student_name === 'string'
+        ? rawSubmission.student_name
+        : typeof rawSubmission.studentName === 'string'
+          ? rawSubmission.studentName
+          : 'Participant',
+    courseCode,
+    courseName,
+    course: `${courseCode} - ${courseName}`,
+    grade:
+      typeof rawSubmission.derived_grade === 'string'
+        ? rawSubmission.derived_grade
+        : typeof rawSubmission.grade === 'string'
+          ? rawSubmission.grade
+          : 'Pending',
+    score: Number(rawSubmission.raw_score ?? rawSubmission.score ?? 0),
+    evidenceUrl:
+      typeof rawSubmission.evidence_url === 'string'
+        ? rawSubmission.evidence_url
+        : typeof rawSubmission.evidenceUrl === 'string'
+          ? rawSubmission.evidenceUrl
+          : '',
+    status:
+      rawSubmission.status === 'approved' || rawSubmission.status === 'rejected'
+        ? rawSubmission.status
+        : 'pending',
+    submittedAt: String(rawSubmission.submitted_at ?? rawSubmission.submittedAt ?? new Date().toISOString()),
+    reviewedAt:
+      typeof rawSubmission.reviewed_at === 'string'
+        ? rawSubmission.reviewed_at
+        : typeof rawSubmission.reviewedAt === 'string'
+          ? rawSubmission.reviewedAt
+          : undefined,
+    reviewedBy:
+      typeof rawSubmission.reviewer_name === 'string'
+        ? rawSubmission.reviewer_name
+        : typeof rawSubmission.reviewedBy === 'string'
+          ? rawSubmission.reviewedBy
+          : undefined,
+    rejectionReason:
+      typeof rawSubmission.review_note === 'string'
+        ? rawSubmission.review_note
+        : typeof rawSubmission.rejectionReason === 'string'
+          ? rawSubmission.rejectionReason
+          : undefined,
+  }
+}
+
+function getApiHeaders(initHeaders?: HeadersInit) {
+  const session = readLeaguesAuthSession()
+  const headers = new Headers(initHeaders)
+
+  if (!headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  if (session?.token) {
+    headers.set('Authorization', `Bearer ${session.token}`)
+  }
+
+  return headers
+}
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: getApiHeaders(init?.headers),
+  })
+
+  const text = await response.text()
+  const payload = text ? (JSON.parse(text) as T & { error?: string }) : ({} as T & { error?: string })
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Request failed with status ${response.status}`)
+  }
+
+  return payload
+}
+
+export function readLeaguesAuthSession(): LeaguesAuthSession | null {
   if (typeof window === 'undefined') {
     return null
   }
 
   try {
     const saved = window.localStorage.getItem(LEAGUES_SESSION_STORAGE_KEY)
-    return saved ? (JSON.parse(saved) as User) : null
+    if (!saved) return null
+
+    const parsed = JSON.parse(saved) as Partial<LeaguesAuthSession & User>
+    if (parsed && typeof parsed === 'object' && parsed.user) {
+      return {
+        token: parsed.token,
+        refreshToken: parsed.refreshToken,
+        user: normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>),
+      }
+    }
+
+    return {
+      user: normalizeBackendUser(parsed as unknown as Partial<JsonRecord>),
+    }
   } catch {
     window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
     return null
   }
 }
 
-export function persistLeaguesSession(user: User | null) {
+export function readLeaguesSession() {
+  return readLeaguesAuthSession()?.user ?? null
+}
+
+export function persistLeaguesSession(session: User | LeaguesAuthSession | null) {
   if (typeof window === 'undefined') {
     return
   }
 
-  if (user) {
-    window.localStorage.setItem(LEAGUES_SESSION_STORAGE_KEY, JSON.stringify(user))
-  } else {
+  if (!session) {
     window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
+    return
   }
+
+  if ('user' in session) {
+    window.localStorage.setItem(LEAGUES_SESSION_STORAGE_KEY, JSON.stringify(session))
+    return
+  }
+
+  window.localStorage.setItem(
+    LEAGUES_SESSION_STORAGE_KEY,
+    JSON.stringify({ user: session }),
+  )
 }
 
-export function getDemoLeagueUser(mode: 'participant' | 'admin' = 'participant') {
-  return mode === 'admin'
-    ? mockUsers.find((candidate) => candidate.role === 'admin') ?? currentUser
-    : currentUser
+export function clearLeaguesSession() {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
+}
+
+export function getDemoLeagueUser(
+  mode: 'participant' | 'admin' | 'admin-existing' = 'participant',
+) {
+  if (mode === 'admin') {
+    return mockUsers.find((candidate) => candidate.id === 'admin-demo') ?? currentUser
+  }
+
+  if (mode === 'admin-existing') {
+    return mockUsers.find((candidate) => candidate.id === 'admin-existing-demo') ?? currentUser
+  }
+
+  return currentUser
 }
 
 export const LEAGUES_API = {
+  async getCurrentBackendUser(token: string) {
+    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+
+    const payload = (await response.json()) as { user?: Partial<JsonRecord>; error?: string }
+    if (!response.ok || !payload.user) {
+      throw new Error(payload.error || 'Could not load current user')
+    }
+
+    return normalizeBackendUser(payload.user)
+  },
+
   async getLeagues() {
-    return Promise.resolve(mockLeagues)
+    try {
+      const payload = await apiFetch<{ leagues: Partial<JsonRecord>[] }>('/api/v1/leagues')
+      const session = readLeaguesAuthSession()
+      const isAdmin = session?.user.role === 'admin'
+
+      return payload.leagues
+        .filter((league) => !isAdmin || league.my_role === 'admin')
+        .map((league) => mapLeague(league))
+    } catch {
+      const session = readLeaguesAuthSession()
+      if (session?.user.role === 'admin') {
+        return mockLeagues.filter((league) => league.adminId === session.user.id)
+      }
+      return mockLeagues
+    }
   },
+
   async getLeagueById(leagueId: string) {
-    return Promise.resolve(mockLeagues.find((league) => league.id === leagueId) ?? null)
+    try {
+      const payload = await apiFetch<{ league: Partial<JsonRecord> }>(`/api/v1/leagues/${leagueId}`)
+      return mapLeague(payload.league)
+    } catch {
+      return mockLeagues.find((league) => league.id === leagueId) ?? null
+    }
   },
+
+  async createLeague(input: Partial<League>) {
+    const payload = await apiFetch<{ league: Partial<JsonRecord> }>('/api/v1/leagues', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: input.name,
+        description: input.description,
+        max_teams: input.maxParticipants,
+        budget_limit: input.teamBudgetCap,
+        start_date: input.seasonStart,
+        end_date: input.seasonEnd,
+        visibility: input.visibility,
+        scoring_model: input.scoringModel,
+      }),
+    })
+
+    return mapLeague(payload.league)
+  },
+
+  async updateLeague(leagueId: string, input: Partial<League>) {
+    const payload = await apiFetch<{ league: Partial<JsonRecord> }>(`/api/v1/leagues/${leagueId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        name: input.name,
+        description: input.description,
+        max_teams: input.maxParticipants,
+        budget_limit: input.teamBudgetCap,
+        start_date: input.seasonStart,
+        end_date: input.seasonEnd,
+        visibility: input.visibility,
+        scoring_model: input.scoringModel,
+      }),
+    })
+
+    return mapLeague(payload.league)
+  },
+
   async getParticipants(leagueId: string) {
-    return Promise.resolve(mockParticipants.filter((participant) => participant.leagueId === leagueId))
+    try {
+      const payload = await apiFetch<{ participants: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/participants`,
+      )
+      return payload.participants.map((participant) => mapParticipant(participant))
+    } catch {
+      return mockParticipants.filter((participant) => participant.leagueId === leagueId)
+    }
   },
-  async getDraftSettings(leagueId: string) {
-    return Promise.resolve(
-      mockDraftSettings.leagueId === leagueId ? mockDraftSettings : null,
+
+  async getParticipantInvites(leagueId: string) {
+    try {
+      const payload = await apiFetch<{ invitations: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/participants/invitations`,
+      )
+      return payload.invitations.map((invite) => mapParticipantInvite(invite))
+    } catch {
+      return mockParticipantInvites.filter((invite) => invite.leagueId === leagueId)
+    }
+  },
+
+  async inviteParticipant(leagueId: string, input: { fullName: string; email: string }) {
+    try {
+      const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
+        `/api/v1/leagues/${leagueId}/participants/invite`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: input.email,
+          }),
+        },
+      )
+      return mapParticipantInvite({
+        ...payload.invitation,
+        invited_name: input.fullName,
+      })
+    } catch {
+      const invite = mockParticipantInvites[0]
+      return {
+        ...invite,
+        id: `participant-invite-${Date.now()}`,
+        leagueId,
+        fullName: input.fullName.trim(),
+        email: input.email.trim().toLowerCase(),
+        sentAt: new Date().toISOString(),
+      }
+    }
+  },
+
+  async resendParticipantInvite(leagueId: string, inviteId: string) {
+    try {
+      const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
+        `/api/v1/leagues/${leagueId}/participants/invitations/${inviteId}/resend`,
+        {
+          method: 'POST',
+          body: JSON.stringify({}),
+        },
+      )
+      return mapParticipantInvite(payload.invitation)
+    } catch {
+      const invite = mockParticipantInvites.find((candidate) => candidate.id === inviteId)
+      if (!invite) throw new Error('Invitation not found')
+      return { ...invite, sentAt: new Date().toISOString() }
+    }
+  },
+
+  async getLeagueJoinRequests(leagueId: string) {
+    try {
+      const payload = await apiFetch<{ join_requests: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/join-requests`,
+      )
+      return payload.join_requests.map((request) => mapJoinRequest(request))
+    } catch {
+      return mockLeagueJoinRequests.filter((request) => request.leagueId === leagueId)
+    }
+  },
+
+  async approveLeagueJoinRequest(leagueId: string, requestId: string) {
+    const payload = await apiFetch<{ join_request: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/join-requests/${requestId}/approve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
     )
+    return mapJoinRequest(payload.join_request)
   },
+
+  async rejectLeagueJoinRequest(leagueId: string, requestId: string) {
+    const payload = await apiFetch<{ join_request: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/join-requests/${requestId}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+    )
+    return mapJoinRequest(payload.join_request)
+  },
+
+  async getDraftSettings(leagueId: string) {
+    try {
+      const payload = await apiFetch<Partial<JsonRecord>>(`/api/v1/leagues/${leagueId}/draft`)
+      return mapDraftSettings(payload, leagueId)
+    } catch {
+      return mockDraftSettings.leagueId === leagueId ? mockDraftSettings : null
+    }
+  },
+
+  async updateDraftSettings(
+    leagueId: string,
+    input: { timePerPick?: number; rounds?: number; snakeDraft?: boolean },
+  ) {
+    const payload = await apiFetch<{ draft: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/draft/settings`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          time_per_pick: input.timePerPick,
+          rounds: input.rounds,
+          snake_draft: input.snakeDraft,
+        }),
+      },
+    )
+    return payload.draft
+  },
+
+  async startDraft(leagueId: string) {
+    return apiFetch(`/api/v1/leagues/${leagueId}/draft/start`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async pauseDraft(leagueId: string) {
+    return apiFetch(`/api/v1/leagues/${leagueId}/draft/pause`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async lockDraft(leagueId: string) {
+    return apiFetch(`/api/v1/leagues/${leagueId}/draft/lock`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async resetDraft(leagueId: string) {
+    return apiFetch(`/api/v1/leagues/${leagueId}/draft/reset`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async randomizeDraftOrder(leagueId: string) {
+    return apiFetch(`/api/v1/leagues/${leagueId}/draft/randomize-order`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
   async getScoringRules(leagueId: string) {
-    return Promise.resolve(mockScoringRules.leagueId === leagueId ? mockScoringRules : null)
+    try {
+      const payload = await apiFetch<Partial<JsonRecord>>(
+        `/api/v1/leagues/${leagueId}/scoring-rules`,
+      )
+      return mapScoringRules(payload, leagueId)
+    } catch {
+      return mockScoringRules.leagueId === leagueId ? mockScoringRules : null
+    }
   },
-  async getVerificationQueue() {
-    return Promise.resolve(mockPendingVerifications)
+
+  async saveScoringRules(leagueId: string, scoringRules: ScoringRules) {
+    const categories = Object.entries(scoringRules.weights).map(([component, weight]) => ({
+      name: component,
+      component,
+      weight,
+    }))
+
+    const bonusRules = scoringRules.bonusRules.map((rule) => ({
+      name: rule.name,
+      rule_type: rule.multiplier ? 'multiplier' : 'points',
+      config: {
+        description: rule.description,
+        points: rule.points,
+        multiplier: rule.multiplier,
+      },
+      active: rule.isActive,
+    }))
+
+    const payload = await apiFetch<Partial<JsonRecord>>(
+      `/api/v1/leagues/${leagueId}/scoring-rules`,
+      {
+        method: 'PUT',
+        body: JSON.stringify({
+          points_per_grade: scoringRules.pointsPerGrade,
+          categories,
+          bonus_rules: bonusRules,
+        }),
+      },
+    )
+
+    return mapScoringRules(payload, leagueId)
   },
-  async getVerificationHistory() {
-    return Promise.resolve(mockReviewHistory)
+
+  async getVerificationQueue(leagueId: string) {
+    try {
+      const payload = await apiFetch<{ submissions: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/submissions?status=pending`,
+      )
+      return payload.submissions.map((submission) => mapSubmission(submission))
+    } catch {
+      return mockPendingVerifications
+    }
   },
+
+  async getVerificationHistory(leagueId: string) {
+    try {
+      const payload = await apiFetch<{ submissions: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/submissions?status=reviewed`,
+      )
+      return payload.submissions.map((submission) => mapSubmission(submission))
+    } catch {
+      return mockReviewHistory.map((submission) => ({
+        ...submission,
+        course: `${submission.courseCode} - ${submission.courseName}`,
+      }))
+    }
+  },
+
+  async approveSubmission(leagueId: string, submissionId: string, note?: string) {
+    const payload = await apiFetch<{ submission: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/submissions/${submissionId}/approve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      },
+    )
+
+    return mapSubmission(payload.submission)
+  },
+
+  async rejectSubmission(leagueId: string, submissionId: string, note?: string) {
+    const payload = await apiFetch<{ submission: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/submissions/${submissionId}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      },
+    )
+
+    return mapSubmission(payload.submission)
+  },
+
   async getActivityLog(leagueId: string) {
-    return Promise.resolve(mockActivityLog.filter((entry) => entry.leagueId === leagueId))
+    try {
+      const payload = await apiFetch<{ activity?: Partial<JsonRecord>[] }>(
+        `/api/v1/leagues/${leagueId}/activity`,
+      )
+      return (payload.activity ?? []).map((entry) => ({
+        id: String(entry.id ?? ''),
+        leagueId: String(entry.league_id ?? leagueId),
+        type: String(entry.activity_type ?? entry.type ?? 'activity'),
+        actor: String(entry.actor_name ?? entry.actor ?? 'System'),
+        description: String(entry.description ?? ''),
+        details: typeof entry.details === 'string' ? entry.details : undefined,
+        createdAt: String(entry.created_at ?? new Date().toISOString()),
+      }))
+    } catch {
+      return mockActivityLog.filter((entry) => entry.leagueId === leagueId)
+    }
+  },
+
+  async lockLeague(leagueId: string) {
+    const payload = await apiFetch<{ league: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/lock`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+    )
+    return mapLeague(payload.league)
+  },
+
+  async archiveLeague(leagueId: string) {
+    const payload = await apiFetch<{ league: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/archive`,
+      {
+        method: 'POST',
+        body: JSON.stringify({}),
+      },
+    )
+    return mapLeague(payload.league)
+  },
+
+  async resetLeague(leagueId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/${leagueId}/reset`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async deleteLeague(leagueId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/${leagueId}/permanent`, {
+      method: 'DELETE',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async exportLeague(leagueId: string) {
+    return apiFetch<JsonRecord>(`/api/v1/leagues/${leagueId}/export`)
   },
 }

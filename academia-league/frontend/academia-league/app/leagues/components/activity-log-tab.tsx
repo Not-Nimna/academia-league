@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Search, CheckCircle, XCircle, UserPlus, Settings, Users, FileText } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Input } from './input'
@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select'
-import { mockActivityLog } from '@/lib/features/leagues/data/mock'
+import { LEAGUES_API } from '@/lib/features/leagues'
+import type { ActivityLogEntry } from '@/lib/features/leagues'
 
 /**
  * ActivityLogTab - Admin interface for viewing league activity
@@ -21,9 +22,27 @@ import { mockActivityLog } from '@/lib/features/leagues/data/mock'
  * - Query params: type, search, limit, offset
  * - Real-time updates via WebSocket for live activity feed
  */
-export function ActivityLogTab() {
+interface ActivityLogTabProps {
+  leagueId: string
+}
+
+export function ActivityLogTab({ leagueId }: ActivityLogTabProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+
+    void LEAGUES_API.getActivityLog(leagueId).then((entries) => {
+      if (cancelled) return
+      setActivityLog(entries)
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [leagueId])
 
   const getIcon = (type: string) => {
     switch (type) {
@@ -58,7 +77,7 @@ export function ActivityLogTab() {
     return `${days} day${days > 1 ? 's' : ''} ago`
   }
 
-  const filteredLogs = mockActivityLog.filter(log => {
+  const filteredLogs = activityLog.filter(log => {
     if (searchQuery && !log.description.toLowerCase().includes(searchQuery.toLowerCase()) &&
         !log.details?.toLowerCase().includes(searchQuery.toLowerCase())) {
       return false
@@ -104,15 +123,15 @@ export function ActivityLogTab() {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-base">Activity Timeline</CardTitle>
-            <span className="text-sm text-muted-foreground">
-              Showing {filteredLogs.length} of {mockActivityLog.length} entries
+              <CardTitle className="text-base">Activity Timeline</CardTitle>
+              <span className="text-sm text-muted-foreground">
+              Showing {filteredLogs.length} of {activityLog.length} entries
             </span>
           </div>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {filteredLogs.map((log, idx) => (
+            {filteredLogs.map((log) => (
               <div key={log.id} className="flex items-start gap-4">
                 <div className="mt-1 p-2 rounded-full bg-muted">
                   {getIcon(log.type)}

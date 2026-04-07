@@ -1,4 +1,11 @@
-import type { DraftSettings, GradeSubmission, Participant, ScoringRules } from '../../types'
+import type {
+  DraftSettings,
+  GradeSubmission,
+  LeagueJoinRequest,
+  Participant,
+  ParticipantInvite,
+  ScoringRules,
+} from '../../types'
 import { mockUsers } from './users'
 
 export const mockDraftSettings: DraftSettings = {
@@ -93,6 +100,48 @@ export const mockParticipants: Participant[] = [
     teamName: 'Team Gamma',
     joinedAt: 'Sep 6, 2024',
     user: mockUsers.find(u => u.id === 'user-8'),
+  },
+]
+
+export const mockParticipantInvites: ParticipantInvite[] = [
+  {
+    id: 'participant-invite-1',
+    leagueId: 'league-1',
+    fullName: 'Morgan Patel',
+    email: 'morgan.patel@university.edu',
+    status: 'pending',
+    sentAt: '2024-09-13T10:15:00Z',
+    expiresAt: '2024-09-20T10:15:00Z',
+  },
+  {
+    id: 'participant-invite-2',
+    leagueId: 'league-1',
+    fullName: 'Fatima Al-Hassan',
+    email: 'fatima.hassan@university.edu',
+    status: 'pending',
+    sentAt: '2024-09-14T15:45:00Z',
+    expiresAt: '2024-09-21T15:45:00Z',
+  },
+]
+
+export const mockLeagueJoinRequests: LeagueJoinRequest[] = [
+  {
+    id: 'join-request-1',
+    leagueId: 'league-1',
+    requesterId: 'student-demo',
+    status: 'pending',
+    note: 'I am taking the core courses for this league and would love to join this season.',
+    createdAt: '2024-09-15T09:30:00Z',
+    requester: mockUsers.find((user) => user.id === 'student-demo'),
+  },
+  {
+    id: 'join-request-2',
+    leagueId: 'league-1',
+    requesterId: 'user-10',
+    status: 'pending',
+    note: 'Interested in joining before the next draft window closes.',
+    createdAt: '2024-09-16T13:10:00Z',
+    requester: mockUsers.find((user) => user.id === 'user-10'),
   },
 ]
 

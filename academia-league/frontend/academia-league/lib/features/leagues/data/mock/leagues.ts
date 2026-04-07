@@ -15,7 +15,7 @@ export const mockLeagues: League[] = [
     status: 'active',
     courseTags: ['CS 301', 'CS 290', 'MATH 240'],
     semester: 'Fall 2024',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-15',
   },
   {
@@ -33,7 +33,7 @@ export const mockLeagues: League[] = [
     rank: 3,
     courseTags: ['CS 301', 'CS 290', 'MATH 240'],
     semester: 'Spring 2026',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-10',
   },
   {
@@ -51,7 +51,7 @@ export const mockLeagues: League[] = [
     rank: 5,
     courseTags: ['PHYS 201', 'MATH 241', 'CHEM 201'],
     semester: 'Spring 2026',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-12',
   },
   {
@@ -69,7 +69,7 @@ export const mockLeagues: League[] = [
     rank: 1,
     courseTags: ['ENG 102', 'PHIL 101', 'ECON 200'],
     semester: 'Spring 2026',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-08',
   },
   {
@@ -86,7 +86,7 @@ export const mockLeagues: League[] = [
     status: 'active',
     courseTags: ['STAT 301', 'CS 340', 'MATH 250'],
     semester: 'Fall 2024',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-14',
   },
   {
@@ -103,7 +103,7 @@ export const mockLeagues: League[] = [
     status: 'active',
     courseTags: ['PHYS 301', 'PHYS 320', 'CS 380'],
     semester: 'Fall 2024',
-    adminId: 'user-2',
+    adminId: 'admin-existing-demo',
     createdAt: '2024-08-16',
   },
 ]

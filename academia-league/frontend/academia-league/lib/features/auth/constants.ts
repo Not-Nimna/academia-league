@@ -13,9 +13,15 @@ export const AUTH_DEMO_CREDENTIALS = {
     redirectTo: "/leagues",
   },
   admin: {
-    label: "Admin demo",
+    label: "New admin demo",
     identifier: "admin@university.edu",
     password: "admin123",
-    redirectTo: "/leagues/admin",
+    redirectTo: "/admin",
+  },
+  adminExisting: {
+    label: "Existing admin demo",
+    identifier: "admin.existing@university.edu",
+    password: "admin123",
+    redirectTo: "/admin",
   },
 } as const;

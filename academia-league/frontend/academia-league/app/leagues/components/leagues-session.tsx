@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from 'react'
 
-import { currentUser } from '@/lib/features/leagues/data/mock'
 import {
   getDemoLeagueUser,
   persistLeaguesSession,
@@ -38,7 +37,7 @@ interface LeaguesSessionProviderProps {
 
 export function LeaguesSessionProvider({
   children,
-  initialUser = currentUser,
+  initialUser = null,
 }: LeaguesSessionProviderProps) {
   const [user, setUser] = useState<User | null>(initialUser)
   const [isLoading, setIsLoading] = useState(true)

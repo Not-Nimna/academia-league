@@ -12,7 +12,6 @@ const participantsRouter = require('./participants');
 const rosterRouter       = require('./roster');
 const playerdetailsRouter = require('./playerdetails');
 const submissionsRouter  = require('./submissions');
-const filesRouter        = require('./files');
 const draftsRouter       = require('./drafts');
 const scoringRulesRouter = require('./scoring-rules');
 const activityRouter     = require('./activity');
@@ -30,7 +29,6 @@ app.use('/api/v1/users',         profileRouter);
 app.use('/api/v1/profiles',      profileRouter);
 app.use('/api/v1/notifications', notificationsRouter);
 app.use('/api/v1/leagues',       leaguesRouter);
-app.use('/api/v1/files',         filesRouter);
 app.use('/api/v1/submissions',   submissionsRouter);
 app.use('/api/v1/teams',         teamsRouter);
 

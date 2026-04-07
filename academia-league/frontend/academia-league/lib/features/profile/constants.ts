@@ -14,7 +14,7 @@ export const PROFILE_TABS: readonly ProfileTabDefinition[] = [
 
 export const UNIVERSITY_OPTIONS = ["State University", "Tech Institute", "City College"] as const;
 
-export const YEAR_OPTIONS = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate"] as const;
+export const YEAR_OPTIONS = ["Freshman", "Sophomore", "Junior", "Senior", "Graduate", "Faculty"] as const;
 
 export const DEFAULT_PROFILE_FORM: ProfileFormData = {
   displayName: "Alex Morgan",

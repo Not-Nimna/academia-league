@@ -6,12 +6,12 @@ DROP TABLE  IF EXISTS bonus_rules           CASCADE;
 DROP TABLE  IF EXISTS draft_order           CASCADE;
 DROP TABLE  IF EXISTS draft_sessions        CASCADE;
 DROP TABLE  IF EXISTS watchlist             CASCADE;
+DROP TABLE  IF EXISTS league_join_requests  CASCADE;
 DROP TABLE  IF EXISTS notifications         CASCADE;
 DROP TABLE  IF EXISTS activity_feed         CASCADE;
 DROP TABLE  IF EXISTS user_preferences      CASCADE;
 DROP TABLE  IF EXISTS invitations           CASCADE;
 DROP TABLE  IF EXISTS submissions           CASCADE;
-DROP TABLE  IF EXISTS files                 CASCADE;
 DROP TABLE  IF EXISTS scoring_rules         CASCADE;
 DROP TABLE  IF EXISTS points                CASCADE;
 DROP TABLE  IF EXISTS team_picks            CASCADE;
@@ -33,7 +33,7 @@ CREATE TABLE users (
   avatar_url            TEXT,
   major                 VARCHAR(100),
   university            VARCHAR(150),
-  year                  VARCHAR(20)   CHECK (year IN ('freshman','sophomore','junior','senior','graduate')),
+  year                  VARCHAR(20)   CHECK (year IN ('freshman','sophomore','junior','senior','graduate','faculty')),
   bio                   TEXT,
   notifications_enabled BOOLEAN       NOT NULL DEFAULT TRUE,
   profile_private       BOOLEAN       NOT NULL DEFAULT FALSE,
@@ -51,7 +51,7 @@ CREATE TABLE leagues (
   end_date       DATE,
   courses        TEXT[],
   visibility     VARCHAR(20)   NOT NULL DEFAULT 'private'
-                   CHECK (visibility IN ('public', 'private')),
+                   CHECK (visibility IN ('public', 'private', 'department')),
   invite_code    VARCHAR(64)   UNIQUE,
   scoring_model  VARCHAR(50)   NOT NULL DEFAULT 'weighted_average',
   status         VARCHAR(20)   NOT NULL DEFAULT 'active'
@@ -129,23 +129,12 @@ CREATE TABLE points (
   UNIQUE (player_id, assignment_id)
 );
 
-CREATE TABLE files (
-  id            SERIAL       PRIMARY KEY,
-  uploader_id   INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  filename      TEXT         NOT NULL,
-  mimetype      VARCHAR(100),
-  size_bytes    INTEGER,
-  storage_path  TEXT         NOT NULL,
-  created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
-);
-
 CREATE TABLE submissions (
   id             SERIAL        PRIMARY KEY,
   assignment_id  INTEGER       NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
   player_id      INTEGER       NOT NULL REFERENCES players(id)     ON DELETE CASCADE,
   submitted_by   INTEGER       NOT NULL REFERENCES users(id),
-  file_id        INTEGER       REFERENCES files(id) ON DELETE SET NULL,
-  evidence_type  VARCHAR(20)   CHECK (evidence_type IN ('screenshot', 'pdf', 'photo')),
+  evidence_url   TEXT          NOT NULL,
   raw_score      NUMERIC(10,2),
   status         VARCHAR(20)   NOT NULL DEFAULT 'pending'
                    CHECK (status IN ('pending', 'approved', 'rejected')),
@@ -224,9 +213,14 @@ CREATE TABLE watchlist (
 CREATE TABLE notifications (
   id         SERIAL       PRIMARY KEY,
   user_id    INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  league_id   INTEGER      REFERENCES leagues(id) ON DELETE CASCADE,
   type       VARCHAR(50)  NOT NULL,
+  recipient_role VARCHAR(20) NOT NULL DEFAULT 'participant'
+                   CHECK (recipient_role IN ('participant', 'admin')),
   title      VARCHAR(200) NOT NULL,
   body       TEXT,
+  action_url TEXT,
+  metadata   JSONB        NOT NULL DEFAULT '{}',
   read       BOOLEAN      NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
 );
@@ -267,6 +261,19 @@ CREATE TABLE invitations (
   expires_at       TIMESTAMPTZ
 );
 
+CREATE TABLE league_join_requests (
+  id            SERIAL       PRIMARY KEY,
+  league_id      INTEGER      NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
+  requester_id   INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  status         VARCHAR(20)  NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled')),
+  note           TEXT,
+  reviewed_by    INTEGER      REFERENCES users(id),
+  reviewed_at    TIMESTAMPTZ,
+  created_at     TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  UNIQUE (league_id, requester_id)
+);
+
 CREATE TABLE refresh_tokens (
   id         SERIAL       PRIMARY KEY,
   user_id    INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -296,7 +303,10 @@ INSERT INTO users (id, username, email, password_hash, role, display_name, major
 (5, 'emma',      'emma@example.com',   '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Emma Evans',   'Computer Science',     'University of Calgary', 'sophomore'),
 (6, 'frank',     'frank@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Frank Foster', 'Software Engineering', 'University of Calgary', 'senior'),
 (7, 'grace',     'grace@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Grace Green',  'Computer Science',     'University of Calgary', 'junior'),
-(8, 'henry',     'henry@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Henry Hall',   'Software Engineering', 'University of Calgary', 'sophomore');
+(8, 'henry',     'henry@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Henry Hall',   'Software Engineering', 'University of Calgary', 'sophomore'),
+(9, 'admin_demo', 'admin@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Dr. Sarah Thompson', 'Computer Science', 'State University', 'faculty'),
+(10, 'admin_existing_demo', 'admin.existing@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Prof. Maya Patel', 'Software Engineering', 'State University', 'faculty'),
+(11, 'student_demo', 'student@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student', 'Alex Chen', 'Computer Science', 'State University', 'junior');
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
 
@@ -323,6 +333,7 @@ SELECT setval('players_id_seq', (SELECT MAX(id) FROM players));
 
 INSERT INTO league_memberships (id, league_id, user_id, role, status, player_id) VALUES
 ( 1, 1, 1, 'admin',  'active', NULL),
+(14, 1, 10, 'admin',  'active', NULL),
 ( 2, 1, 3, 'member', 'active',    1),
 ( 3, 1, 4, 'member', 'active',    2),
 ( 4, 1, 5, 'member', 'active',    3),
@@ -330,6 +341,7 @@ INSERT INTO league_memberships (id, league_id, user_id, role, status, player_id)
 ( 6, 1, 7, 'member', 'active',    5),
 ( 7, 1, 8, 'member', 'active',    6),
 ( 8, 2, 2, 'admin',  'active', NULL),
+(15, 2, 10, 'admin',  'active', NULL),
 ( 9, 2, 5, 'member', 'active',    7),
 (10, 2, 6, 'member', 'active',    8),
 (11, 2, 7, 'member', 'active',    9),
@@ -382,15 +394,9 @@ INSERT INTO points (id, player_id, assignment_id, raw_score, net_worth, points_e
 
 SELECT setval('points_id_seq', (SELECT MAX(id) FROM points));
 
-INSERT INTO files (id, uploader_id, filename, mimetype, size_bytes, storage_path) VALUES
-(1, 3, 'carol_quiz1_proof.png',  'image/png',       45000, 'uploads/carol_quiz1_proof.png'),
-(2, 5, 'emma_midterm_proof.pdf', 'application/pdf', 120000, 'uploads/emma_midterm_proof.pdf');
-
-SELECT setval('files_id_seq', (SELECT MAX(id) FROM files));
-
-INSERT INTO submissions (id, assignment_id, player_id, submitted_by, file_id, evidence_type, raw_score, status, reviewed_by, submitted_at, reviewed_at) VALUES
-(1, 1, 1, 3, 1, 'screenshot', 17.00, 'approved', 1, '2025-02-15 10:00:00+00', '2025-02-15 14:00:00+00'),
-(2, 3, 3, 5, 2, 'pdf',        88.00, 'pending',  NULL, '2025-03-16 09:00:00+00', NULL);
+INSERT INTO submissions (id, assignment_id, player_id, submitted_by, evidence_url, raw_score, status, reviewed_by, submitted_at, reviewed_at) VALUES
+(1, 1, 1, 3, 'https://onedrive.example.com/carol/quiz-1-proof', 17.00, 'approved', 1, '2025-02-15 10:00:00+00', '2025-02-15 14:00:00+00'),
+(2, 3, 3, 5, 'https://onedrive.example.com/emma/midterm-proof', 88.00, 'pending',  NULL, '2025-03-16 09:00:00+00', NULL);
 
 SELECT setval('submissions_id_seq', (SELECT MAX(id) FROM submissions));
 
@@ -447,14 +453,21 @@ SELECT setval('watchlist_id_seq', (SELECT MAX(id) FROM watchlist));
 
 INSERT INTO invitations (id, league_id, invited_by, invited_user_id, email, status) VALUES
 (1, 1, 1, NULL, 'newstudent@example.com', 'pending'),
-(2, 2, 2, NULL, 'another@example.com',   'accepted');
+(2, 2, 2, NULL, 'another@example.com',   'accepted'),
+(3, 1, 10, 11, 'student@university.edu', 'pending');
 
 SELECT setval('invitations_id_seq', (SELECT MAX(id) FROM invitations));
 
-INSERT INTO notifications (id, user_id, type, title, body, read) VALUES
-(1, 3, 'submission_approved', 'Submission Approved', 'Your Quiz 1 submission was approved.', TRUE),
-(2, 5, 'draft_turn',          'Your Draft Turn',      'It is your turn to pick in SENG 513 Fantasy League.', TRUE),
-(3, 4, 'league_invite',       'League Invitation',    'You have been invited to join CPSC 441 Fantasy League.', FALSE);
+INSERT INTO league_join_requests (id, league_id, requester_id, status, note, created_at) VALUES
+(1, 1, 11, 'pending', 'I would like to join the SENG 513 league this semester.', '2025-01-22 15:30:00+00');
+
+SELECT setval('league_join_requests_id_seq', (SELECT MAX(id) FROM league_join_requests));
+
+INSERT INTO notifications (id, user_id, league_id, type, recipient_role, title, body, action_url, metadata, read) VALUES
+(1, 3, 1, 'grade_approved',      'participant', 'Submission Approved',  'Your Quiz 1 submission was approved.', '/notifications', '{}', TRUE),
+(2, 5, 1, 'draft_status',        'participant', 'Draft Started',        'The SENG 513 Fantasy League draft is now live.', '/notifications', '{"status": "active"}', TRUE),
+(3, 4, 2, 'league_invite',       'participant', 'League Invitation',    'You have been invited to join CPSC 441 Fantasy League.', '/notifications', '{}', FALSE),
+(4, 1, 10, 'league_join_request', 'admin',       'Join Request Pending', 'Alex Chen requested to join SENG 513 Fantasy League.', '/admin', '{"request_id": 1, "requester_id": 11}', FALSE);
 
 SELECT setval('notifications_id_seq', (SELECT MAX(id) FROM notifications));
 

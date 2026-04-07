@@ -55,6 +55,30 @@ function DropdownNotificationIcon({ type }: { type: NotificationType }) {
           </svg>
         </span>
       );
+    case "league_join_request":
+      return (
+        <span className={`${box} bg-sky-600 text-white`} aria-hidden>
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M19 8v6" />
+            <path d="M22 11h-6" />
+          </svg>
+        </span>
+      );
+    case "draft_status":
+      return (
+        <span className={`${box} bg-indigo-600 text-white`} aria-hidden>
+          <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <path d="M8 6h13" />
+            <path d="M8 12h13" />
+            <path d="M8 18h13" />
+            <path d="M3 6h.01" />
+            <path d="M3 12h.01" />
+            <path d="M3 18h.01" />
+          </svg>
+        </span>
+      );
     default:
       return (
         <span className={`${box} bg-muted text-muted-foreground`} aria-hidden>

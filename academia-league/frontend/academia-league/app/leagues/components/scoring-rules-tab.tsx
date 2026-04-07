@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Plus, Save, Trash2 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Button } from './button'
@@ -8,7 +8,8 @@ import { Input } from './input'
 import { Badge } from './badge'
 import { Slider } from './slider'
 import { Switch } from './switch'
-import { mockScoringRules } from '@/lib/features/leagues/data/mock'
+import { LEAGUES_API } from '@/lib/features/leagues'
+import type { ScoringRules } from '@/lib/features/leagues'
 import { toast } from 'sonner'
 
 /**
@@ -22,24 +23,61 @@ import { toast } from 'sonner'
  * - PUT /api/leagues/:leagueId/scoring/bonus/:id - Update bonus rule
  * - DELETE /api/leagues/:leagueId/scoring/bonus/:id - Delete bonus rule
  */
-export function ScoringRulesTab() {
-  const [weights, setWeights] = useState(mockScoringRules.weights)
-  const [bonusRules, setBonusRules] = useState(mockScoringRules.bonusRules)
+interface ScoringRulesTabProps {
+  leagueId: string
+  leagueName: string
+}
+
+export function ScoringRulesTab({ leagueId, leagueName }: ScoringRulesTabProps) {
+  const [scoringRules, setScoringRules] = useState<ScoringRules | null>(null)
+  const [weights, setWeights] = useState({
+    exams: 0,
+    assignments: 0,
+    projects: 0,
+    quizzes: 0,
+    participation: 0,
+  })
+
+  useEffect(() => {
+    let cancelled = false
+
+    void LEAGUES_API.getScoringRules(leagueId).then((rules) => {
+      if (cancelled) return
+      setScoringRules(rules)
+      if (rules) {
+        setWeights(rules.weights)
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [leagueId])
+
+  const bonusRules = scoringRules?.bonusRules ?? []
 
   const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0)
 
-  const gradePoints = [
-    { grade: 'A+/A', points: [100, 100] },
-    { grade: 'A-', points: [80] },
-    { grade: 'B+/B', points: [60, 60] },
-    { grade: 'B-', points: [40] },
-    { grade: 'C+', points: [40] },
-    { grade: 'C', points: [20] },
-    { grade: 'D/F', points: [0, 0] },
-  ]
+  const handleSave = async () => {
+    if (!scoringRules) {
+      toast.error('Scoring rules are not ready yet')
+      return
+    }
 
-  const handleSave = () => {
-    toast.success('Scoring rules saved!')
+    try {
+      const updatedRules = await LEAGUES_API.saveScoringRules(leagueId, {
+        ...scoringRules,
+        weights,
+      })
+
+      if (updatedRules) {
+        setScoringRules(updatedRules)
+        setWeights(updatedRules.weights)
+      }
+      toast.success(`Scoring rules saved for ${leagueName}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not save scoring rules')
+    }
   }
 
   return (
@@ -53,6 +91,11 @@ export function ScoringRulesTab() {
               Total: {totalWeight}%
             </span>
           </div>
+          {!scoringRules ? (
+            <p className="text-sm text-muted-foreground">
+              Loading scoring configuration from the backend.
+            </p>
+          ) : null}
         </CardHeader>
         <CardContent className="space-y-6">
           {/* Weight bars visualization */}
@@ -121,12 +164,12 @@ export function ScoringRulesTab() {
                 {['Exams', 'Assignments', 'Projects', 'Quizzes', 'Participation'].map((category) => (
                   <tr key={category} className="border-b">
                     <td className="py-2 text-sm">{category}</td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="100" /></td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="80" /></td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="60" /></td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="40" /></td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="20" /></td>
-                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue="0" /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade['A+'] ?? 100)} /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade.A ?? 100)} /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade.B ?? 60)} /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade.C ?? 20)} /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade.D ?? 0)} /></td>
+                    <td className="text-center"><Input className="w-12 h-8 text-center mx-auto" defaultValue={String(scoringRules?.pointsPerGrade.F ?? 0)} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -147,7 +190,7 @@ export function ScoringRulesTab() {
           </div>
         </CardHeader>
         <CardContent className="space-y-3">
-          {bonusRules.map((rule, idx) => (
+          {bonusRules.map((rule) => (
             <div key={rule.id} className="flex items-center justify-between p-3 border rounded-lg">
               <div className="flex-1">
                 <p className="font-medium text-sm">{rule.name}</p>

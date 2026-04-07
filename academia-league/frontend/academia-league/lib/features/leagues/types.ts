@@ -42,7 +42,7 @@ export interface League {
   seasonEnd: string
   teamBudgetCap: number
   scoringModel: 'weighted_average' | 'points_based' | 'custom'
-  status: 'upcoming' | 'active' | 'completed'
+  status: 'upcoming' | 'active' | 'completed' | 'locked' | 'archived'
   rank?: number
   courseTags: string[]
   semester: string
@@ -177,6 +177,26 @@ export interface Participant {
   user?: User
 }
 
+export interface ParticipantInvite {
+  id: string
+  leagueId: string
+  fullName: string
+  email: string
+  status: 'pending' | 'accepted' | 'rejected' | 'expired'
+  sentAt: string
+  expiresAt?: string
+}
+
+export interface LeagueJoinRequest {
+  id: string
+  leagueId: string
+  requesterId: string
+  status: 'pending' | 'approved' | 'rejected'
+  note?: string
+  createdAt: string
+  requester?: User
+}
+
 export interface Notification {
   id: string
   userId: string
@@ -190,6 +210,7 @@ export interface Notification {
     | 'achievement_unlocked'
     | 'trade_proposed'
     | 'league_invite'
+    | 'league_join_request'
   title: string
   message: string
   isRead: boolean

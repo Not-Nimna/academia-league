@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Play, Pause, Lock, RotateCcw, RefreshCw } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from './card'
 import { Button } from './button'
@@ -15,7 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from './select'
-import { mockDraftSettings } from '@/lib/features/leagues/data/mock'
+import { LEAGUES_API } from '@/lib/features/leagues'
+import type { DraftSettings } from '@/lib/features/leagues'
+import { toast } from 'sonner'
 
 /**
  * DraftControlsTab - Admin interface for managing league drafts
@@ -30,10 +32,34 @@ import { mockDraftSettings } from '@/lib/features/leagues/data/mock'
  * - PUT /api/leagues/:leagueId/draft/order - Update draft order
  * - POST /api/leagues/:leagueId/draft/randomize - Randomize draft order
  */
-export function DraftControlsTab() {
+interface DraftControlsTabProps {
+  leagueId: string
+  leagueName: string
+}
+
+export function DraftControlsTab({ leagueId, leagueName }: DraftControlsTabProps) {
   const [draftType, setDraftType] = useState('snake')
   const [timePerPick, setTimePerPick] = useState('60')
   const [rounds, setRounds] = useState('8')
+  const [draftSettings, setDraftSettings] = useState<DraftSettings | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    void LEAGUES_API.getDraftSettings(leagueId).then((settings) => {
+      if (cancelled) return
+      setDraftSettings(settings)
+      if (settings) {
+        setDraftType(() => 'snake')
+        setTimePerPick(String(settings.timePerPick))
+        setRounds(String(settings.rounds))
+      }
+    })
+
+    return () => {
+      cancelled = true
+    }
+  }, [leagueId])
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -48,6 +74,11 @@ export function DraftControlsTab() {
     }
   }
 
+  const refreshDraft = async () => {
+    const settings = await LEAGUES_API.getDraftSettings(leagueId)
+    setDraftSettings(settings)
+  }
+
   return (
     <div className="space-y-6">
       {/* Draft Status Card */}
@@ -60,20 +91,35 @@ export function DraftControlsTab() {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="font-semibold">Draft Status: Scheduled</h3>
+                  <h3 className="font-semibold">Draft Status for {leagueName}</h3>
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Scheduled for Sep 15, 2024 at 6:00 PM EST
+                  {draftSettings
+                    ? `Current round ${draftSettings.currentRound ?? 1}, pick ${draftSettings.currentPick ?? 1}`
+                    : 'No draft session has been configured for this league yet.'}
                 </p>
               </div>
             </div>
-            {getStatusBadge(mockDraftSettings.status)}
+            {getStatusBadge(draftSettings?.status ?? 'not_configured')}
           </div>
         </CardContent>
       </Card>
 
       {/* Action Buttons - Grid of 4 */}
       <div className="grid grid-cols-4 gap-4">
+        <button
+          type="button"
+          className="text-left"
+          onClick={async () => {
+            try {
+              await LEAGUES_API.startDraft(leagueId)
+              await refreshDraft()
+              toast.success(`Started the draft for ${leagueName}`)
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Could not start draft')
+            }
+          }}
+        >
         <Card className="text-center p-6">
           <div className="flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-lg bg-green-100 flex items-center justify-center">
@@ -85,7 +131,21 @@ export function DraftControlsTab() {
             </div>
           </div>
         </Card>
-        <Card className="text-center p-6 opacity-60">
+        </button>
+        <button
+          type="button"
+          className="text-left"
+          onClick={async () => {
+            try {
+              await LEAGUES_API.pauseDraft(leagueId)
+              await refreshDraft()
+              toast.success(`Paused the draft for ${leagueName}`)
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Could not pause draft')
+            }
+          }}
+        >
+        <Card className="text-center p-6">
           <div className="flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-lg bg-blue-100 flex items-center justify-center">
               <Pause className="h-6 w-6 text-blue-600" />
@@ -96,7 +156,21 @@ export function DraftControlsTab() {
             </div>
           </div>
         </Card>
-        <Card className="text-center p-6 opacity-60">
+        </button>
+        <button
+          type="button"
+          className="text-left"
+          onClick={async () => {
+            try {
+              await LEAGUES_API.lockDraft(leagueId)
+              await refreshDraft()
+              toast.success(`Locked the draft for ${leagueName}`)
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Could not lock draft')
+            }
+          }}
+        >
+        <Card className="text-center p-6">
           <div className="flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-lg bg-amber-100 flex items-center justify-center">
               <Lock className="h-6 w-6 text-amber-600" />
@@ -107,6 +181,20 @@ export function DraftControlsTab() {
             </div>
           </div>
         </Card>
+        </button>
+        <button
+          type="button"
+          className="text-left"
+          onClick={async () => {
+            try {
+              await LEAGUES_API.resetDraft(leagueId)
+              await refreshDraft()
+              toast.success(`Reset the draft for ${leagueName}`)
+            } catch (error) {
+              toast.error(error instanceof Error ? error.message : 'Could not reset draft')
+            }
+          }}
+        >
         <Card className="text-center p-6">
           <div className="flex flex-col items-center gap-3">
             <div className="h-12 w-12 rounded-lg bg-red-100 flex items-center justify-center">
@@ -118,6 +206,7 @@ export function DraftControlsTab() {
             </div>
           </div>
         </Card>
+        </button>
       </div>
 
       <div className="grid grid-cols-2 gap-6">
@@ -165,6 +254,24 @@ export function DraftControlsTab() {
                 className="bg-card"
               />
             </div>
+
+            <Button
+              onClick={async () => {
+                try {
+                  await LEAGUES_API.updateDraftSettings(leagueId, {
+                    timePerPick: Number(timePerPick),
+                    rounds: Number(rounds),
+                    snakeDraft: draftType === 'snake',
+                  })
+                  await refreshDraft()
+                  toast.success(`Saved draft settings for ${leagueName}`)
+                } catch (error) {
+                  toast.error(error instanceof Error ? error.message : 'Could not save draft settings')
+                }
+              }}
+            >
+              Save Draft Settings
+            </Button>
           </CardContent>
         </Card>
 
@@ -173,14 +280,27 @@ export function DraftControlsTab() {
           <CardHeader className="pb-3">
             <div className="flex items-center justify-between">
               <CardTitle className="text-base">Draft Order</CardTitle>
-              <Button variant="link" size="sm" className="text-primary p-0 h-auto">
+              <Button
+                variant="link"
+                size="sm"
+                className="text-primary p-0 h-auto"
+                onClick={async () => {
+                  try {
+                    await LEAGUES_API.randomizeDraftOrder(leagueId)
+                    await refreshDraft()
+                    toast.success(`Draft order randomized for ${leagueName}`)
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : 'Could not randomize draft order')
+                  }
+                }}
+              >
                 <RefreshCw className="h-3 w-3 mr-1" />
                 Randomize
               </Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-2">
-            {mockDraftSettings.draftOrder.map(entry => (
+            {(draftSettings?.draftOrder ?? []).map(entry => (
               <div 
                 key={entry.order}
                 className="flex items-center gap-3 py-2 border-b border-border last:border-0"
@@ -194,6 +314,11 @@ export function DraftControlsTab() {
                 <span className="text-sm">{entry.playerName}</span>
               </div>
             ))}
+            {!draftSettings ? (
+              <p className="text-sm text-muted-foreground">
+                Once the backend draft session is created, the order will appear here.
+              </p>
+            ) : null}
           </CardContent>
         </Card>
       </div>

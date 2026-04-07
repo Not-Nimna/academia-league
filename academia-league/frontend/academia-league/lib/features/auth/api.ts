@@ -1,31 +1,52 @@
 import { AUTH_DEMO_CREDENTIALS } from "@/lib/features/auth/constants";
-import { getDemoLeagueUser } from "@/lib/features/leagues/api";
+import { LEAGUES_API } from "@/lib/features/leagues/api";
 
-export function authenticateDemoUser(identifier: string, password: string) {
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
+
+interface LoginResponse {
+  token: string;
+  refreshToken?: string;
+  user: {
+    id: number;
+    username: string;
+    email: string;
+    role: string;
+  };
+}
+
+export async function authenticateUser(identifier: string, password: string) {
+  const response = await fetch(`${API_BASE_URL}/api/v1/auth/login`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      email: identifier.trim().toLowerCase(),
+      password: password.trim(),
+    }),
+  });
+
+  const payload = (await response.json()) as LoginResponse & { error?: string };
+  if (!response.ok || !payload.token) {
+    throw new Error(payload.error || "Unable to sign in");
+  }
+
+  const user = await LEAGUES_API.getCurrentBackendUser(payload.token);
   const normalizedIdentifier = identifier.trim().toLowerCase();
-  const normalizedPassword = password.trim();
 
-  if (
-    normalizedIdentifier === AUTH_DEMO_CREDENTIALS.participant.identifier &&
-    normalizedPassword === AUTH_DEMO_CREDENTIALS.participant.password
-  ) {
-    return {
-      user: getDemoLeagueUser("participant"),
-      redirectTo: AUTH_DEMO_CREDENTIALS.participant.redirectTo,
-      mode: "participant" as const,
-    };
-  }
+  const redirectTo =
+    user.role === "admin"
+      ? "/admin"
+      : AUTH_DEMO_CREDENTIALS.participant.identifier === normalizedIdentifier
+        ? AUTH_DEMO_CREDENTIALS.participant.redirectTo
+        : "/leagues";
 
-  if (
-    normalizedIdentifier === AUTH_DEMO_CREDENTIALS.admin.identifier &&
-    normalizedPassword === AUTH_DEMO_CREDENTIALS.admin.password
-  ) {
-    return {
-      user: getDemoLeagueUser("admin"),
-      redirectTo: AUTH_DEMO_CREDENTIALS.admin.redirectTo,
-      mode: "admin" as const,
-    };
-  }
-
-  return null;
+  return {
+    user,
+    token: payload.token,
+    refreshToken: payload.refreshToken,
+    redirectTo,
+    mode: user.role === "admin" ? ("admin" as const) : ("participant" as const),
+  };
 }

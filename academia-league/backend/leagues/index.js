@@ -11,14 +11,14 @@ async function getMembership(leagueId, userId) {
   return r.rows[0] || null;
 }
 
-async function acceptInvite(client, invite, userId) {
+async function createMembershipForUser(client, leagueId, userId) {
   const existing = await client.query(
     'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
-    [invite.league_id, userId]
+    [leagueId, userId]
   );
   if (existing.rows.length > 0) return;
 
-  const league = await client.query('SELECT * FROM leagues WHERE id = $1', [invite.league_id]);
+  const league = await client.query('SELECT * FROM leagues WHERE id = $1', [leagueId]);
   const l = league.rows[0];
   const course = l.courses && l.courses.length > 0 ? l.courses[0] : null;
 
@@ -28,15 +28,19 @@ async function acceptInvite(client, invite, userId) {
   const playerResult = await client.query(
     `INSERT INTO players (league_id, user_id, display_name, course)
      VALUES ($1, $2, $3, $4) RETURNING id`,
-    [invite.league_id, userId, displayName, course]
+    [leagueId, userId, displayName, course]
   );
   const playerId = playerResult.rows[0].id;
 
   await client.query(
     `INSERT INTO league_memberships (league_id, user_id, role, status, player_id)
      VALUES ($1, $2, 'member', 'active', $3)`,
-    [invite.league_id, userId, playerId]
+    [leagueId, userId, playerId]
   );
+}
+
+async function acceptInvite(client, invite, userId) {
+  await createMembershipForUser(client, invite.league_id, userId);
 
   await client.query(
     `UPDATE invitations SET status = 'accepted' WHERE id = $1`,
@@ -169,6 +173,184 @@ router.post('/invitations/:inviteId/decline', verifyToken, async (req, res) => {
 
     await pool.query(`UPDATE invitations SET status = 'rejected' WHERE id = $1`, [invite.id]);
     res.json({ message: 'Invitation declined' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/v1/leagues/:leagueId/join-requests
+router.post('/:leagueId/join-requests', verifyToken, async (req, res) => {
+  const { note } = req.body;
+
+  try {
+    const leagueResult = await pool.query('SELECT * FROM leagues WHERE id = $1', [req.params.leagueId]);
+    if (leagueResult.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (membership) return res.status(409).json({ error: 'You are already part of this league' });
+
+    const result = await pool.query(
+      `INSERT INTO league_join_requests (league_id, requester_id, status, note)
+       VALUES ($1, $2, 'pending', $3)
+       ON CONFLICT (league_id, requester_id)
+       DO UPDATE SET status = 'pending', note = EXCLUDED.note, reviewed_by = NULL, reviewed_at = NULL, created_at = NOW()
+       RETURNING *`,
+      [req.params.leagueId, req.user.id, note || null]
+    );
+
+    const league = leagueResult.rows[0];
+    const userResult = await pool.query('SELECT display_name FROM users WHERE id = $1', [req.user.id]);
+    const requesterName = userResult.rows[0]?.display_name || 'A participant';
+
+    if (league.admin_id) {
+      await pool.query(
+        `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+         VALUES ($1, $2, 'league_join_request', 'admin', $3, $4, $5, $6::jsonb)`,
+        [
+          league.admin_id,
+          req.params.leagueId,
+          'Join Request Pending',
+          `${requesterName} requested to join ${league.name}.`,
+          '/admin',
+          JSON.stringify({ request_id: result.rows[0].id, requester_id: req.user.id }),
+        ]
+      );
+    }
+
+    res.status(201).json({ join_request: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/v1/leagues/:leagueId/join-requests
+router.get('/:leagueId/join-requests', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const result = await pool.query(
+      `SELECT jr.*,
+              u.display_name AS requester_name,
+              u.email AS requester_email
+         FROM league_join_requests jr
+         JOIN users u ON u.id = jr.requester_id
+        WHERE jr.league_id = $1
+        ORDER BY jr.created_at DESC`,
+      [req.params.leagueId]
+    );
+
+    res.json({ join_requests: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/v1/leagues/:leagueId/join-requests/:requestId/approve
+router.post('/:leagueId/join-requests/:requestId/approve', verifyToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    await client.query('BEGIN');
+
+    const requestResult = await client.query(
+      `SELECT * FROM league_join_requests
+        WHERE id = $1 AND league_id = $2
+        FOR UPDATE`,
+      [req.params.requestId, req.params.leagueId]
+    );
+    if (requestResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Join request not found' });
+    }
+
+    const request = requestResult.rows[0];
+    if (request.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Join request already resolved' });
+    }
+
+    await createMembershipForUser(client, req.params.leagueId, request.requester_id);
+
+    const updatedRequest = await client.query(
+      `UPDATE league_join_requests
+          SET status = 'approved',
+              reviewed_by = $1,
+              reviewed_at = NOW()
+        WHERE id = $2
+        RETURNING *`,
+      [req.user.id, request.id]
+    );
+
+    const leagueResult = await client.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueName = leagueResult.rows[0]?.name || 'the league';
+
+    await client.query(
+      `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+       VALUES ($1, $2, 'league_invite', 'participant', $3, $4, $5, $6::jsonb)`,
+      [
+        request.requester_id,
+        req.params.leagueId,
+        'Join Request Approved',
+        `Your request to join ${leagueName} was approved.`,
+        '/leagues',
+        JSON.stringify({ request_id: request.id }),
+      ]
+    );
+
+    await client.query('COMMIT');
+    res.json({ join_request: updatedRequest.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/v1/leagues/:leagueId/join-requests/:requestId/reject
+router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const requestResult = await pool.query(
+      `UPDATE league_join_requests
+          SET status = 'rejected',
+              reviewed_by = $1,
+              reviewed_at = NOW()
+        WHERE id = $2 AND league_id = $3 AND status = 'pending'
+        RETURNING *`,
+      [req.user.id, req.params.requestId, req.params.leagueId]
+    );
+    if (requestResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Pending join request not found' });
+    }
+
+    const request = requestResult.rows[0];
+    const leagueResult = await pool.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueName = leagueResult.rows[0]?.name || 'the league';
+
+    await pool.query(
+      `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+       VALUES ($1, $2, 'league_invite', 'participant', $3, $4, $5, $6::jsonb)`,
+      [
+        request.requester_id,
+        req.params.leagueId,
+        'Join Request Declined',
+        `Your request to join ${leagueName} was declined.`,
+        '/leagues',
+        JSON.stringify({ request_id: request.id }),
+      ]
+    );
+
+    res.json({ join_request: request });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error' });
