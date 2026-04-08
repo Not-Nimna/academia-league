@@ -22,7 +22,7 @@ export function DashboardPageView() {
     [snapshot],
   );
 
-  // ── Loading ────────────────────────────────────────────────────────────────
+  // Loading
   if (isLoading && !snapshot) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
@@ -34,7 +34,7 @@ export function DashboardPageView() {
     );
   }
 
-  // ── Error ──────────────────────────────────────────────────────────────────
+  // Error
   if (error) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
@@ -45,7 +45,7 @@ export function DashboardPageView() {
     );
   }
 
-  // ── No leagues ─────────────────────────────────────────────────────────────
+  // No leagues
   if (!isLoading && leagues.length === 0) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
