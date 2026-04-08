@@ -3,17 +3,24 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/app/leagues/components/ui/cn";
 import { NotificationBellDropdown } from "@/components/notifications/notification-bell-dropdown";
-import { readLeaguesSession } from "@/lib/features/leagues/api";
+import {
+  LEAGUES_SESSION_UPDATED_EVENT,
+  readLeaguesAuthSession,
+} from "@/lib/features/leagues/api";
 
-const navItems = [
+const participantNavItems = [
   { label: "Leagues", href: "/leagues", matches: ["/leagues"] },
   { label: "Dashboard", href: "/dashboard", matches: ["/dashboard"] },
   { label: "Manage your team", href: "/teams", matches: ["/teams"] },
   { label: "Activity", href: "/activity", matches: ["/activity", "/notifications"] },
+] as const;
+
+const adminNavItems = [
+  { label: "My Leagues", href: "/leagues", matches: ["/leagues"] },
 ] as const;
 
 function isActivePath(pathname: string, matches: readonly string[]) {
@@ -24,17 +31,43 @@ function isActivePath(pathname: string, matches: readonly string[]) {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const compactHomeHeader = pathname === "/home";
-  const [username] = useState<string | null>(() => {
-    return readLeaguesSession()?.username ?? null;
-  });
+  const [session, setSession] = useState(() => readLeaguesAuthSession());
+  const username = session?.user.username ?? null;
+  const isAdmin = session?.mode === "admin";
+  const isAuthRoute =
+    pathname.startsWith("/login") ||
+    pathname.startsWith("/register") ||
+    pathname.startsWith("/recover-password") ||
+    pathname.startsWith("/reset-password");
+  const isHomeRoute = pathname === "/home";
+  const homeHref = "/leagues";
+  const navItems = useMemo(() => {
+    return isAdmin ? adminNavItems : participantNavItems;
+  }, [isAdmin]);
+  const showCenterNav = !isAuthRoute && !isHomeRoute;
+  const showRightActions = !isAuthRoute;
+
+  useEffect(() => {
+    const syncSession = () => {
+      setSession(readLeaguesAuthSession());
+    };
+
+    syncSession();
+    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
+    window.addEventListener("storage", syncSession);
+
+    return () => {
+      window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
+      window.removeEventListener("storage", syncSession);
+    };
+  }, [pathname]);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#ddd5c6] bg-[#faf8f4]/95 backdrop-blur">
       <div className="mx-auto flex max-w-[1600px] flex-col gap-4 px-4 py-4 sm:px-6 lg:px-8 xl:flex-row xl:items-center xl:justify-between">
         <div className="flex items-center justify-between gap-4 xl:min-w-[320px]">
           <Link
-            href="/home"
+            href={homeHref}
             className="flex items-center gap-3 text-slate-800 transition-opacity hover:opacity-90"
           >
             <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-[0_8px_22px_rgba(15,23,42,0.12)]">
@@ -53,33 +86,37 @@ export function AppHeader() {
           </Link>
 
           <div className="flex items-center gap-2 xl:hidden">
-            <NotificationBellDropdown />
-            {username ? (
-              <span className="max-w-[9rem] truncate text-sm font-medium text-slate-600">
-                {username}
-              </span>
+            {showRightActions ? (
+              <>
+                <NotificationBellDropdown />
+                {username ? (
+                  <span className="max-w-[9rem] truncate text-sm font-medium text-slate-600">
+                    {username}
+                  </span>
+                ) : null}
+                <Link
+                  href="/profile"
+                  className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+                  aria-label="Profile"
+                >
+                  <svg
+                    className="h-6 w-6"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    aria-hidden
+                  >
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </Link>
+              </>
             ) : null}
-            <Link
-              href="/profile"
-              className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
-              aria-label="Profile"
-            >
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
-            </Link>
           </div>
         </div>
 
-        {compactHomeHeader ? null : (
+        {showCenterNav ? (
           <div className="flex min-w-0 flex-1 items-center gap-6 xl:justify-center">
             <div className="hidden h-px flex-1 bg-[#d6cfbf] xl:block" />
             <nav className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-center">
@@ -103,36 +140,42 @@ export function AppHeader() {
             </nav>
             <div className="hidden h-px flex-1 bg-[#d6cfbf] xl:block" />
           </div>
+        ) : (
+          <div className="hidden min-w-0 flex-1 xl:block" />
         )}
 
-        <div className="hidden items-center justify-end gap-3 xl:flex xl:min-w-[220px]">
-          <NotificationBellDropdown />
-          {username ? (
+        {showRightActions ? (
+          <div className="hidden items-center justify-end gap-3 xl:flex xl:min-w-[220px]">
+            <NotificationBellDropdown />
+            {username ? (
+              <Link
+                href="/profile"
+                className="max-w-[10rem] truncate text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+              >
+                {username}
+              </Link>
+            ) : null}
             <Link
               href="/profile"
-              className="max-w-[10rem] truncate text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+              className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+              aria-label="Profile"
             >
-              {username}
+              <svg
+                className="h-6 w-6"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden
+              >
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                <circle cx="12" cy="7" r="4" />
+              </svg>
             </Link>
-          ) : null}
-          <Link
-            href="/profile"
-            className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
-            aria-label="Profile"
-          >
-            <svg
-              className="h-6 w-6"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden
-            >
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-              <circle cx="12" cy="7" r="4" />
-            </svg>
-          </Link>
-        </div>
+          </div>
+        ) : (
+          <div className="hidden xl:block xl:min-w-[220px]" />
+        )}
       </div>
     </header>
   );

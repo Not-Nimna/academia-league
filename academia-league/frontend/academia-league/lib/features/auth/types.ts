@@ -38,7 +38,6 @@ export interface RegisterUserInput {
   email: string;
   password: string;
   displayName?: string;
-  role?: AuthRole;
 }
 
 export interface ForgotPasswordResponse {

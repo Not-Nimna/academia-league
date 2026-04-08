@@ -27,8 +27,8 @@ export function DraftActionGrid({
   const cards = [
     {
       key: 'start',
-      title: 'Start Draft',
-      description: 'Begin the draft process',
+      title: 'Play Draft',
+      description: 'Start or resume the draft',
       icon: Play,
       tone: 'bg-emerald-100 text-emerald-600',
       disabled: status === 'in_progress',
@@ -64,7 +64,7 @@ export function DraftActionGrid({
   ] as const
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {cards.map((card) => {
         const Icon = card.icon
         const isBusy = busyAction === card.key
@@ -76,23 +76,23 @@ export function DraftActionGrid({
             variant="ghost"
             onClick={card.onClick}
             disabled={card.disabled || isBusy}
-            className="h-auto rounded-[24px] p-0 hover:bg-transparent"
+            className="h-auto rounded-[18px] p-0 hover:bg-transparent"
           >
             <Card
               className={cn(
-                'w-full gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 text-center shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition',
+                'w-full gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 text-center shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition',
                 (card.disabled || isBusy) && 'opacity-45',
               )}
             >
-              <CardContent className="flex flex-col items-center gap-4 px-6 py-7">
-                <span className={`flex h-14 w-14 items-center justify-center rounded-[18px] ${card.tone}`}>
-                  <Icon className="h-7 w-7" />
+              <CardContent className="flex flex-col items-center gap-3 px-4 py-5">
+                <span className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${card.tone}`}>
+                  <Icon className="h-5 w-5" />
                 </span>
                 <div>
-                  <p className="text-2xl font-semibold tracking-[-0.03em] text-slate-900">
+                  <p className="text-base font-semibold text-slate-900">
                     {isBusy ? 'Working...' : card.title}
                   </p>
-                  <p className="text-lg text-slate-400">{card.description}</p>
+                  <p className="text-sm text-slate-400">{card.description}</p>
                 </div>
               </CardContent>
             </Card>

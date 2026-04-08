@@ -34,18 +34,18 @@ export function DraftSettingsCard({
   onSave,
 }: DraftSettingsCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="border-b border-[#efe8db] px-7 py-5">
-        <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+    <Card className="gap-0 rounded-[20px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="border-b border-[#efe8db] px-5 py-4">
+        <CardTitle className="text-xl font-semibold tracking-tight text-slate-900">
           Draft Settings
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="grid gap-6 px-7 py-6">
+      <CardContent className="grid gap-4 px-5 py-4">
         <div className="space-y-2">
-          <Label className="text-lg font-medium text-slate-500">Draft Type</Label>
+          <Label className="text-sm font-medium text-slate-500">Draft Type</Label>
           <Select value={draftType} onValueChange={onDraftTypeChange}>
-            <SelectTrigger className="h-12 rounded-[14px] border-[#e5ddcf] bg-[#f7f3ea] text-lg shadow-none">
+            <SelectTrigger className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -57,9 +57,9 @@ export function DraftSettingsCard({
         </div>
 
         <div className="space-y-2">
-          <Label className="text-lg font-medium text-slate-500">Time Per Pick</Label>
+          <Label className="text-sm font-medium text-slate-500">Time Per Pick</Label>
           <Select value={timePerPick} onValueChange={onTimePerPickChange}>
-            <SelectTrigger className="h-12 rounded-[14px] border-[#e5ddcf] bg-[#f7f3ea] text-lg shadow-none">
+            <SelectTrigger className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -72,19 +72,20 @@ export function DraftSettingsCard({
         </div>
 
         <div className="space-y-2">
-          <Label className="text-lg font-medium text-slate-500">Rounds</Label>
+          <Label className="text-sm font-medium text-slate-500">Rounds</Label>
           <Input
             type="number"
             value={rounds}
             onChange={(event) => onRoundsChange(event.target.value)}
-            className="h-12 rounded-[14px] border-[#e5ddcf] bg-[#f7f3ea] text-lg shadow-none"
+            className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
           />
         </div>
 
         <Button
+          size="sm"
           onClick={onSave}
           disabled={isSaving}
-          className="h-12 w-fit rounded-xl bg-[#458bd1] px-6 text-lg shadow-[0_6px_14px_rgba(69,139,209,0.24)] hover:bg-[#3c7fc1]"
+          className="w-fit rounded-lg bg-[#458bd1] px-4 text-sm shadow-[0_6px_14px_rgba(69,139,209,0.22)] hover:bg-[#3c7fc1]"
         >
           {isSaving ? 'Saving...' : 'Save Draft Settings'}
         </Button>

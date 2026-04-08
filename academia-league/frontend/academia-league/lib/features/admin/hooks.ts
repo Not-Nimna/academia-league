@@ -32,10 +32,34 @@ import type {
 } from './types'
 
 const AdminWorkspaceContext = createContext<AdminWorkspaceContextValue | null>(null)
+const ADMIN_SELECTED_LEAGUE_STORAGE_KEY = 'academia_admin_selected_league_id'
+
+export function readSelectedAdminLeagueId() {
+  if (typeof window === 'undefined') {
+    return null
+  }
+
+  return window.localStorage.getItem(ADMIN_SELECTED_LEAGUE_STORAGE_KEY)
+}
+
+export function persistSelectedAdminLeagueId(leagueId: string | null) {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  if (!leagueId) {
+    window.localStorage.removeItem(ADMIN_SELECTED_LEAGUE_STORAGE_KEY)
+    return
+  }
+
+  window.localStorage.setItem(ADMIN_SELECTED_LEAGUE_STORAGE_KEY, leagueId)
+}
 
 export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps) {
   const [leagues, setLeagues] = useState<League[]>([])
-  const [selectedLeagueId, setSelectedLeagueId] = useState<string>(ADMIN_API.defaultLeagueId)
+  const [selectedLeagueId, setSelectedLeagueId] = useState<string>(
+    readSelectedAdminLeagueId() ?? ADMIN_API.defaultLeagueId,
+  )
   const [isLoading, setIsLoading] = useState(true)
 
   const refreshLeagues = useCallback(async () => {
@@ -46,15 +70,26 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
 
       setLeagues(nextLeagues)
       setSelectedLeagueId((current) => {
+        const preferredLeagueId = readSelectedAdminLeagueId() ?? current
+
+        if (nextLeagues.some((league) => league.id === preferredLeagueId)) {
+          persistSelectedAdminLeagueId(preferredLeagueId)
+
+          return preferredLeagueId
+        }
+
         if (nextLeagues.some((league) => league.id === current)) {
+          persistSelectedAdminLeagueId(current)
           return current
         }
 
-        return (
+        const nextSelectedLeagueId =
           nextLeagues.find((league) => league.id === ADMIN_API.defaultLeagueId)?.id
           ?? nextLeagues[0]?.id
           ?? ''
-        )
+
+        persistSelectedAdminLeagueId(nextSelectedLeagueId)
+        return nextSelectedLeagueId
       })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not load leagues')
@@ -72,12 +107,17 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
     [leagues, selectedLeagueId],
   )
 
+  useEffect(() => {
+    persistSelectedAdminLeagueId(selectedLeagueId || null)
+  }, [selectedLeagueId])
+
   const createLeague = useCallback(async (draft: Partial<League>) => {
     try {
       const nextLeague = await ADMIN_API.createLeague(draft)
 
       setLeagues((current) => [nextLeague, ...current])
       setSelectedLeagueId(nextLeague.id)
+      persistSelectedAdminLeagueId(nextLeague.id)
 
       return nextLeague
     } catch (error) {
@@ -111,12 +151,14 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
     setLeagues((current) => {
       const nextLeagues = current.filter((league) => league.id !== leagueId)
 
-      setSelectedLeagueId((selectedId) => {
-        if (selectedId !== leagueId) {
-          return selectedId
+      setSelectedLeagueId((currentSelectedLeagueId) => {
+        if (currentSelectedLeagueId !== leagueId) {
+          return currentSelectedLeagueId
         }
 
-        return nextLeagues[0]?.id ?? ''
+        const nextLeagueId = nextLeagues[0]?.id ?? ''
+        persistSelectedAdminLeagueId(nextLeagueId || null)
+        return nextLeagueId
       })
 
       return nextLeagues
@@ -129,6 +171,7 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       leagues,
       selectedLeagueId,
       selectedLeague,
+      setSelectedLeagueId,
       selectLeague: setSelectedLeagueId,
       createLeague,
       updateLeague,
@@ -144,6 +187,7 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       removeLeague,
       replaceLeague,
       selectedLeagueId,
+      setSelectedLeagueId,
       selectedLeague,
       updateLeague,
     ],

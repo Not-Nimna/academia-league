@@ -25,6 +25,7 @@ import type {
 } from './types'
 
 export const LEAGUES_SESSION_STORAGE_KEY = 'academia_league_standalone_session'
+export const LEAGUES_SESSION_UPDATED_EVENT = 'academia-league-session-updated'
 
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5001'
@@ -42,6 +43,7 @@ const defaultNotificationSettings = {
 export interface LeaguesAuthSession {
   token?: string
   refreshToken?: string
+  mode?: 'participant' | 'admin'
   user: User
 }
 
@@ -171,6 +173,19 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
       : [],
     semester: deriveSemester(rawLeague.start_date),
     adminId: String(rawLeague.admin_id ?? ''),
+    myRole:
+      rawLeague.my_role === 'admin' ||
+      rawLeague.my_role === 'moderator' ||
+      rawLeague.my_role === 'member'
+        ? rawLeague.my_role
+        : undefined,
+    myStatus:
+      rawLeague.my_status === 'active' ||
+      rawLeague.my_status === 'pending' ||
+      rawLeague.my_status === 'inactive' ||
+      rawLeague.my_status === 'blocked'
+        ? rawLeague.my_status
+        : undefined,
     createdAt: normalizeDateString(rawLeague.created_at, new Date().toISOString().slice(0, 10)),
   }
 }
@@ -440,14 +455,21 @@ export function readLeaguesAuthSession(): LeaguesAuthSession | null {
 
     const parsed = JSON.parse(saved) as Partial<LeaguesAuthSession & User>
     if (parsed && typeof parsed === 'object' && parsed.user) {
+      const mode =
+        parsed.mode === 'admin' || parsed.mode === 'participant'
+          ? parsed.mode
+          : 'participant'
+
       return {
         token: parsed.token,
         refreshToken: parsed.refreshToken,
+        mode,
         user: normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>),
       }
     }
 
     return {
+      mode: 'participant',
       user: normalizeBackendUser(parsed as unknown as Partial<JsonRecord>),
     }
   } catch {
@@ -467,11 +489,13 @@ export function persistLeaguesSession(session: User | LeaguesAuthSession | null)
 
   if (!session) {
     window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
+    window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
     return
   }
 
   if ('user' in session) {
     window.localStorage.setItem(LEAGUES_SESSION_STORAGE_KEY, JSON.stringify(session))
+    window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
     return
   }
 
@@ -479,6 +503,27 @@ export function persistLeaguesSession(session: User | LeaguesAuthSession | null)
     LEAGUES_SESSION_STORAGE_KEY,
     JSON.stringify({ user: session }),
   )
+  window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
+}
+
+export function persistLeaguesMode(mode: 'participant' | 'admin') {
+  if (typeof window === 'undefined') {
+    return
+  }
+
+  const session = readLeaguesAuthSession()
+  if (!session) {
+    return
+  }
+
+  window.localStorage.setItem(
+    LEAGUES_SESSION_STORAGE_KEY,
+    JSON.stringify({
+      ...session,
+      mode,
+    }),
+  )
+  window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
 }
 
 export function clearLeaguesSession() {
@@ -487,6 +532,7 @@ export function clearLeaguesSession() {
   }
 
   window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
+  window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
 }
 
 export function getDemoLeagueUser(
@@ -523,14 +569,14 @@ export const LEAGUES_API = {
     try {
       const payload = await apiFetch<{ leagues: Partial<JsonRecord>[] }>('/api/v1/leagues')
       const session = readLeaguesAuthSession()
-      const isAdmin = session?.user.role === 'admin'
+      const isAdmin = session?.mode === 'admin'
 
       return payload.leagues
         .filter((league) => !isAdmin || league.my_role === 'admin')
         .map((league) => mapLeague(league))
     } catch {
       const session = readLeaguesAuthSession()
-      if (session?.user.role === 'admin') {
+      if (session?.mode === 'admin') {
         return mockLeagues.filter((league) => league.adminId === session.user.id)
       }
       return mockLeagues
@@ -634,6 +680,46 @@ export const LEAGUES_API = {
         sentAt: new Date().toISOString(),
       }
     }
+  },
+
+  async removeParticipant(leagueId: string, participantId: string) {
+    await apiFetch<{ message: string }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({}),
+      },
+    )
+  },
+
+  async updateParticipantRole(
+    leagueId: string,
+    participantId: string,
+    role: Participant['role'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/role`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantStatus(
+    leagueId: string,
+    participantId: string,
+    status: Participant['status'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    )
+    return mapParticipant(payload.participant)
   },
 
   async resendParticipantInvite(leagueId: string, inviteId: string) {

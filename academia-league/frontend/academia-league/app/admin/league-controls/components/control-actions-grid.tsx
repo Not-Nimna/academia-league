@@ -39,23 +39,23 @@ function ActionCard({
   const Icon = icon
 
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="px-7 py-5">
-        <div className="flex items-center gap-4">
-          <span className={`flex h-14 w-14 items-center justify-center rounded-[18px] ${tone}`}>
-            <Icon className="h-7 w-7" />
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="px-5 py-4">
+        <div className="flex items-center gap-3">
+          <span className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${tone}`}>
+            <Icon className="h-5 w-5" />
           </span>
           <div>
-            <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+            <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
               {title}
             </CardTitle>
-            <p className="text-lg text-slate-500">{description}</p>
+            <p className="text-sm text-slate-500">{description}</p>
           </div>
         </div>
       </CardHeader>
 
-      <CardContent className="grid gap-5 px-7 pb-7 pt-0">
-        <p className="text-xl leading-8 text-slate-500">{copy}</p>
+      <CardContent className="grid gap-4 px-5 pb-5 pt-0">
+        <p className="text-sm leading-6 text-slate-500">{copy}</p>
         <Button onClick={onClick} disabled={isBusy} className={buttonClassName}>
           {isBusy ? 'Working...' : buttonLabel}
         </Button>
@@ -73,7 +73,7 @@ export function ControlActionsGrid({
   onReset,
 }: ControlActionsGridProps) {
   return (
-    <div className="grid gap-6 xl:grid-cols-2">
+    <div className="grid gap-4 xl:grid-cols-2">
       <ActionCard
         icon={Lock}
         tone="bg-orange-100 text-orange-500"
@@ -81,7 +81,7 @@ export function ControlActionsGrid({
         description="Prevent all changes to rosters and settings"
         copy="Locking the league freezes team rosters, blocks new grade submissions, and disables scoring updates until the season is archived."
         buttonLabel="Lock League"
-        buttonClassName="h-12 w-fit rounded-xl bg-orange-500 px-6 text-lg hover:bg-orange-600"
+        buttonClassName="h-9 w-fit rounded-lg bg-orange-500 px-4 text-sm hover:bg-orange-600"
         onClick={onLock}
         isBusy={busyAction === 'lock'}
       />
@@ -93,28 +93,28 @@ export function ControlActionsGrid({
         description="Move league to read-only archive"
         copy="Archiving preserves all league data, scores, and history in a read-only state so it can be reviewed after the season ends."
         buttonLabel="Archive League"
-        buttonClassName="h-12 w-fit rounded-xl bg-[#458bd1] px-6 text-lg hover:bg-[#3c7fc1]"
+        buttonClassName="h-9 w-fit rounded-lg bg-[#458bd1] px-4 text-sm hover:bg-[#3c7fc1]"
         onClick={onArchive}
         isBusy={busyAction === 'archive'}
       />
 
-      <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-        <CardHeader className="px-7 py-5">
-          <div className="flex items-center gap-4">
-            <span className="flex h-14 w-14 items-center justify-center rounded-[18px] bg-emerald-100 text-emerald-600">
-              <Download className="h-7 w-7" />
+      <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+        <CardHeader className="px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-[12px] bg-emerald-100 text-emerald-600">
+              <Download className="h-5 w-5" />
             </span>
             <div>
-              <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+              <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
                 Export League Data
               </CardTitle>
-              <p className="text-lg text-slate-500">Download all league data as CSV or JSON</p>
+              <p className="text-sm text-slate-500">Download all league data as CSV or JSON</p>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="grid gap-5 px-7 pb-7 pt-0">
-          <p className="text-xl leading-8 text-slate-500">
+        <CardContent className="grid gap-4 px-5 pb-5 pt-0">
+          <p className="text-sm leading-6 text-slate-500">
             Export complete league records including participant data, grades, scores, audit logs,
             and configuration for reporting or migration.
           </p>
@@ -123,7 +123,7 @@ export function ControlActionsGrid({
               variant="outline"
               onClick={onExportCsv}
               disabled={busyAction === 'export-csv'}
-              className="h-12 rounded-xl border-[#d8d0c1] bg-white px-6 text-lg text-slate-800"
+              className="h-9 rounded-lg border-[#d8d0c1] bg-white px-4 text-sm text-slate-800"
             >
               {busyAction === 'export-csv' ? 'Exporting...' : 'Export CSV'}
             </Button>
@@ -131,7 +131,7 @@ export function ControlActionsGrid({
               variant="outline"
               onClick={onExportJson}
               disabled={busyAction === 'export-json'}
-              className="h-12 rounded-xl border-[#d8d0c1] bg-white px-6 text-lg text-slate-800"
+              className="h-9 rounded-lg border-[#d8d0c1] bg-white px-4 text-sm text-slate-800"
             >
               {busyAction === 'export-json' ? 'Exporting...' : 'Export JSON'}
             </Button>
@@ -146,7 +146,7 @@ export function ControlActionsGrid({
         description="Clear all scores and start fresh"
         copy="Resetting clears grade submissions, scores, draft data, and activity history. Participants and configuration remain in place."
         buttonLabel="Reset League"
-        buttonClassName="h-12 w-fit rounded-xl bg-rose-500 px-6 text-lg hover:bg-rose-600"
+        buttonClassName="h-9 w-fit rounded-lg bg-rose-500 px-4 text-sm hover:bg-rose-600"
         onClick={onReset}
         isBusy={busyAction === 'reset'}
       />

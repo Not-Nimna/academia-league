@@ -32,20 +32,20 @@ export function ParticipantsToolbar({
   onInvite,
 }: ParticipantsToolbarProps) {
   return (
-    <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+    <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
       <div className="flex flex-1 flex-col gap-3 md:flex-row">
         <div className="relative flex-1">
-          <Search className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={searchQuery}
             onChange={(event) => onSearchChange(event.target.value)}
             placeholder="Search participants..."
-            className="h-12 rounded-[16px] border-[#ddd5c6] bg-white pl-11 text-lg shadow-none"
+            className="h-10 rounded-[12px] border-[#ddd5c6] bg-white pl-9 text-sm shadow-none"
           />
         </div>
 
         <Select value={roleFilter} onValueChange={onRoleChange}>
-          <SelectTrigger className="h-12 w-full rounded-[16px] border-[#ddd5c6] bg-white text-lg shadow-none md:w-[160px]">
+          <SelectTrigger className="h-10 w-full rounded-[12px] border-[#ddd5c6] bg-white text-sm shadow-none md:w-[150px]">
             <SelectValue placeholder="All Roles" />
           </SelectTrigger>
           <SelectContent>
@@ -57,7 +57,7 @@ export function ParticipantsToolbar({
         </Select>
 
         <Select value={statusFilter} onValueChange={onStatusChange}>
-          <SelectTrigger className="h-12 w-full rounded-[16px] border-[#ddd5c6] bg-white text-lg shadow-none md:w-[160px]">
+          <SelectTrigger className="h-10 w-full rounded-[12px] border-[#ddd5c6] bg-white text-sm shadow-none md:w-[150px]">
             <SelectValue placeholder="All Status" />
           </SelectTrigger>
           <SelectContent>
@@ -71,10 +71,11 @@ export function ParticipantsToolbar({
       </div>
 
       <Button
+        size="sm"
         onClick={onInvite}
-        className="h-12 rounded-xl bg-[#458bd1] px-5 text-lg shadow-[0_6px_14px_rgba(69,139,209,0.24)] hover:bg-[#3c7fc1]"
+        className="rounded-lg bg-[#458bd1] px-4 text-sm shadow-[0_6px_14px_rgba(69,139,209,0.22)] hover:bg-[#3c7fc1]"
       >
-        <UserPlus className="h-5 w-5" />
+        <UserPlus className="h-4 w-4" />
         Invite User
       </Button>
     </div>

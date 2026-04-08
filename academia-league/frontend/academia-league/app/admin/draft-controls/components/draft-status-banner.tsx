@@ -60,17 +60,17 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
           : Clock3
 
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardContent className="flex flex-col gap-4 px-7 py-6 md:flex-row md:items-center md:justify-between">
-        <div className="flex items-center gap-5">
-          <div className={`flex h-14 w-14 items-center justify-center rounded-[18px] ${tone.icon}`}>
-            <Icon className="h-7 w-7" />
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardContent className="flex flex-col gap-3 px-5 py-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${tone.icon}`}>
+            <Icon className="h-5 w-5" />
           </div>
           <div>
-            <h2 className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
               {tone.title}
             </h2>
-            <p className="text-xl text-slate-500">
+            <p className="text-sm text-slate-500">
               {status === 'completed'
                 ? 'All league selections are locked and ready for scoring.'
                 : `Scheduled for ${formatScheduledFor(draftSettings?.scheduledFor)}`}
@@ -78,7 +78,7 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
           </div>
         </div>
 
-        <span className={`w-fit rounded-full px-4 py-1.5 text-lg font-semibold ${tone.badge}`}>
+        <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${tone.badge}`}>
           {status === 'completed'
             ? 'Completed'
             : status === 'in_progress'
