@@ -1,5 +1,9 @@
-import Link from "next/link";
+ "use client";
+
+import { useRouter } from "next/navigation";
 import { ArrowRight, ShieldCheck, Users } from "lucide-react";
+
+import { persistLeaguesMode, readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
 const homeEntryOptions = [
   {
@@ -29,6 +33,20 @@ const homeEntryOptions = [
 ] as const;
 
 export default function HomePage() {
+  const router = useRouter();
+
+  const handleContinue = (mode: "participant" | "admin", href: string) => {
+    const session = readLeaguesAuthSession();
+
+    if (!session) {
+      router.push(`/login?mode=${mode}`);
+      return;
+    }
+
+    persistLeaguesMode(mode);
+    router.push(href);
+  };
+
   return (
     <main className="min-h-[calc(100vh-5rem)] bg-[#faf8f4] text-slate-900">
       <section className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 lg:px-8">
@@ -61,13 +79,19 @@ export default function HomePage() {
                 </div>
 
                 <div className="mt-8 flex flex-col gap-3 border-t border-slate-200/80 pt-6 sm:flex-row sm:items-center sm:justify-between">
-                  <Link
-                    href={option.href}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleContinue(
+                        option.title === "Administrator" ? "admin" : "participant",
+                        option.href,
+                      )
+                    }
                     className="inline-flex items-center justify-center gap-2 rounded-full bg-[#458bd1] px-6 py-3 text-sm font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition hover:bg-[#3b7fbe]"
                   >
                     {option.cta}
                     <ArrowRight className="h-4 w-4" />
-                  </Link>
+                  </button>
                 </div>
               </article>
             );

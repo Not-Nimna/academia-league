@@ -1,4 +1,20 @@
+'use client'
+
+import { useRouter } from "next/navigation";
+
+import { getDemoLeagueUser, persistLeaguesSession } from "@/lib/features/leagues/api";
+
 export function GetStartedSection() {
+  const router = useRouter();
+
+  const continueAsDemo = (mode: "participant" | "admin") => {
+    persistLeaguesSession({
+      mode,
+      user: getDemoLeagueUser(mode),
+    });
+    router.push("/home");
+  };
+
   return (
     <section
       id="get-started"
@@ -25,6 +41,20 @@ export function GetStartedSection() {
         >
           Create account
         </a>
+        <button
+          type="button"
+          onClick={() => continueAsDemo("participant")}
+          className="rounded-xl border border-[#8ab7dc] bg-[#f3f8fc] px-10 py-3 text-sm font-medium text-[#2f5f88] transition-colors hover:bg-[#e9f2f9]"
+        >
+          Continue as participant
+        </button>
+        <button
+          type="button"
+          onClick={() => continueAsDemo("admin")}
+          className="rounded-xl border border-[#b8b1a7] bg-[#f4f0ea] px-10 py-3 text-sm font-medium text-[#48423a] transition-colors hover:bg-[#ece5dc]"
+        >
+          Continue as admin
+        </button>
       </div>
     </section>
   );

@@ -78,13 +78,13 @@ export function ActivityTimelineCard({
   totalEntries,
 }: ActivityTimelineCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="border-b border-[#efe8db] px-7 py-5">
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="border-b border-[#efe8db] px-5 py-4">
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+          <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
             Activity Timeline
           </CardTitle>
-          <span className="text-lg text-slate-500">
+          <span className="text-sm text-slate-500">
             Showing {entries.length} of {totalEntries} entries
           </span>
         </div>
@@ -92,7 +92,7 @@ export function ActivityTimelineCard({
 
       <CardContent className="px-0 py-0">
         {entries.length === 0 ? (
-          <div className="px-7 py-8 text-lg text-slate-500">
+          <div className="px-5 py-7 text-sm text-slate-500">
             No activity matches the current filters.
           </div>
         ) : (
@@ -103,31 +103,31 @@ export function ActivityTimelineCard({
             return (
               <div
                 key={entry.id}
-                className="flex flex-col gap-4 border-b border-[#efe8db] px-7 py-5 last:border-b-0 md:flex-row md:items-start md:justify-between"
+                className="flex flex-col gap-3 border-b border-[#efe8db] px-5 py-4 last:border-b-0 md:flex-row md:items-start md:justify-between"
               >
-                <div className="flex gap-4">
+                <div className="flex gap-3">
                   <span
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[16px] ${appearance.iconClassName}`}
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${appearance.iconClassName}`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-4 w-4" />
                   </span>
 
                   <div>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <p className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <p className="text-sm font-semibold text-slate-900">
                         {entry.description}
                       </p>
-                      <span className="text-base text-slate-400">
+                      <span className="text-xs text-slate-400">
                         {formatRelativeTime(entry.createdAt)}
                       </span>
                     </div>
-                    <p className="text-xl text-slate-500">
+                    <p className="text-sm text-slate-500">
                       {entry.actor} - {entry.details}
                     </p>
                   </div>
                 </div>
 
-                <span className="rounded-full bg-[#f7f3ea] px-4 py-1 text-base font-semibold text-slate-500">
+                <span className="rounded-full bg-[#f7f3ea] px-3 py-1 text-xs font-semibold text-slate-500">
                   {entry.actor === 'System' ? 'System' : 'Admin'}
                 </span>
               </div>

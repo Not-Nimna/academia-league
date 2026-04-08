@@ -1,6 +1,6 @@
 import { LEAGUES_API } from '@/lib/features/leagues/api'
 import { DEFAULT_LEAGUE_ID } from '@/lib/features/leagues/constants'
-import type { League } from '@/lib/features/leagues/types'
+import type { League, Participant } from '@/lib/features/leagues/types'
 
 function normalizeLeagueDraft(draft: Partial<League>): Partial<League> {
   return {
@@ -31,6 +31,21 @@ export const ADMIN_API = {
   updateLeague: (leagueId: string, draft: Partial<League>) =>
     LEAGUES_API.updateLeague(leagueId, normalizeLeagueDraft(draft)),
   getParticipants: (leagueId: string) => LEAGUES_API.getParticipants(leagueId),
+  getParticipantInvites: (leagueId: string) => LEAGUES_API.getParticipantInvites(leagueId),
+  removeParticipant: (leagueId: string, participantId: string) =>
+    LEAGUES_API.removeParticipant(leagueId, participantId),
+  updateParticipantRole: (
+    leagueId: string,
+    participantId: string,
+    role: Participant['role'],
+  ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
+  updateParticipantStatus: (
+    leagueId: string,
+    participantId: string,
+    status: Participant['status'],
+  ) => LEAGUES_API.updateParticipantStatus(leagueId, participantId, status),
+  resendParticipantInvite: (leagueId: string, inviteId: string) =>
+    LEAGUES_API.resendParticipantInvite(leagueId, inviteId),
   inviteParticipant: (leagueId: string, input: { fullName: string; email: string }) =>
     LEAGUES_API.inviteParticipant(leagueId, input),
   getDraftSettings: (leagueId: string) => LEAGUES_API.getDraftSettings(leagueId),

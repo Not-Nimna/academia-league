@@ -51,22 +51,22 @@ export function VerificationSummary({
   const values = { pendingReview, approved, rejected, totalSubmissions }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {summaryCards.map((card) => {
         const Icon = card.icon
 
         return (
           <Card
             key={card.key}
-            className="gap-0 rounded-[20px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
+            className="gap-0 rounded-[16px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
           >
-            <CardContent className="flex items-center gap-4 px-5 py-4">
-              <span className={`flex h-12 w-12 items-center justify-center rounded-[16px] ${card.tone}`}>
-                <Icon className="h-6 w-6" />
+            <CardContent className="flex items-center gap-3 px-4 py-3">
+              <span className={`flex h-10 w-10 items-center justify-center rounded-[12px] ${card.tone}`}>
+                <Icon className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-lg text-slate-500">{card.label}</p>
-                <p className={`text-[2rem] font-bold tracking-[-0.04em] ${card.valueClassName}`}>
+                <p className="text-sm text-slate-500">{card.label}</p>
+                <p className={`text-2xl font-semibold tracking-tight ${card.valueClassName}`}>
                   {values[card.key]}
                 </p>
               </div>

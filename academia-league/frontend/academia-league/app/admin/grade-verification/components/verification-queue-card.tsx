@@ -49,13 +49,13 @@ export function VerificationQueueCard({
   onReview,
 }: VerificationQueueCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="border-b border-[#efe8db] px-7 py-5">
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="border-b border-[#efe8db] px-5 py-4">
         <div className="flex items-center justify-between gap-3">
-          <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+          <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
             Pending Verification Queue
           </CardTitle>
-          <span className="rounded-full bg-amber-100 px-4 py-1.5 text-lg font-semibold text-amber-700">
+          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
             {queue.length} pending
           </span>
         </div>
@@ -65,22 +65,22 @@ export function VerificationQueueCard({
         <Table>
           <TableHeader>
             <TableRow className="border-[#efe8db]">
-              <TableHead className="px-7 py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="px-5 py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 STUDENT
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 COURSE / ASSIGNMENT
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 GRADE
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 EVIDENCE
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 SUBMITTED
               </TableHead>
-              <TableHead className="py-4 pr-7 text-right text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 pr-5 text-right text-xs font-semibold tracking-[0.12em] text-slate-500">
                 ACTIONS
               </TableHead>
             </TableRow>
@@ -89,51 +89,51 @@ export function VerificationQueueCard({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-7 py-8 text-center text-lg text-slate-500">
+                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
                   Loading verification queue...
                 </TableCell>
               </TableRow>
             ) : queue.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-7 py-8 text-center text-lg text-slate-500">
+                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
                   Nothing is waiting for review right now.
                 </TableCell>
               </TableRow>
             ) : (
               queue.map((submission) => (
                 <TableRow key={submission.id} className="border-[#efe8db]">
-                  <TableCell className="px-7 py-4">
-                    <div className="flex items-center gap-4">
-                      <Avatar className="h-11 w-11 border border-[#ecf0f5] bg-[#f3f7fd]">
+                  <TableCell className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10 border border-[#ecf0f5] bg-[#f3f7fd]">
                         <AvatarFallback className="bg-[#f3f7fd] text-sm font-semibold text-[#458bd1]">
                           {getInitials(submission.studentName)}
                         </AvatarFallback>
                       </Avatar>
-                      <span className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                      <span className="text-sm font-semibold text-slate-900">
                         {submission.studentName}
                       </span>
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-4">
+                  <TableCell className="py-3.5">
                     <div>
-                      <p className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                      <p className="text-sm font-semibold text-slate-900">
                         {submission.course}
                       </p>
-                      <p className="text-base text-slate-500">{submission.courseName}</p>
+                      <p className="text-xs text-slate-500">{submission.courseName}</p>
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-4">
-                    <span className="inline-flex rounded-full bg-[#eaf2ff] px-3 py-1 text-lg font-semibold text-[#458bd1]">
+                  <TableCell className="py-3.5">
+                    <span className="inline-flex rounded-full bg-[#eaf2ff] px-2.5 py-1 text-xs font-semibold text-[#458bd1]">
                       {submission.grade}
                     </span>
                   </TableCell>
 
-                  <TableCell className="py-4">
+                  <TableCell className="py-3.5">
                     <Button
                       variant="link"
-                      className="h-auto p-0 text-lg font-semibold text-[#458bd1]"
+                      className="h-auto p-0 text-sm font-semibold text-[#458bd1]"
                       onClick={() =>
                         window.open(submission.evidenceUrl, '_blank', 'noopener,noreferrer')
                       }
@@ -143,27 +143,27 @@ export function VerificationQueueCard({
                     </Button>
                   </TableCell>
 
-                  <TableCell className="py-4 text-lg text-slate-500">
+                  <TableCell className="py-3.5 text-sm text-slate-500">
                     {submission.submittedAt}
                   </TableCell>
 
-                  <TableCell className="py-4 pr-7">
+                  <TableCell className="py-3.5 pr-5">
                     <div className="flex justify-end gap-2">
                       <Button
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
                         onClick={() => onReview('approve', submission)}
-                        className="h-10 w-10 rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-100"
+                        className="rounded-full bg-emerald-100 text-emerald-600 hover:bg-emerald-100"
                       >
-                        <CheckCircle2 className="h-5 w-5" />
+                        <CheckCircle2 className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
                         onClick={() => onReview('reject', submission)}
-                        className="h-10 w-10 rounded-full bg-rose-100 text-rose-500 hover:bg-rose-100"
+                        className="rounded-full bg-rose-100 text-rose-500 hover:bg-rose-100"
                       >
-                        <XCircle className="h-5 w-5" />
+                        <XCircle className="h-4 w-4" />
                       </Button>
                     </div>
                   </TableCell>

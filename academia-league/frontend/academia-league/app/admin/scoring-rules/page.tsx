@@ -49,8 +49,8 @@ export default function ScoringRulesPage() {
 
   if (!selectedLeague) {
     return (
-      <Card className="rounded-[24px] border-[#e4ddd2] bg-white py-0">
-        <CardContent className="px-7 py-8 text-lg text-slate-500">
+      <Card className="rounded-[28px] border border-[#ddd5c6] bg-white/88 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+        <CardContent className="px-6 py-10 text-sm text-slate-500">
           Create or select a league to manage scoring rules.
         </CardContent>
       </Card>
@@ -130,7 +130,7 @@ export default function ScoringRulesPage() {
         <Button
           onClick={() => void handleSave()}
           disabled={isSaving}
-          className="h-12 rounded-xl bg-[#458bd1] px-6 text-lg shadow-[0_6px_14px_rgba(69,139,209,0.24)] hover:bg-[#3c7fc1]"
+          className="h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] hover:bg-[#3b7fbe]"
         >
           <Save className="h-5 w-5" />
           {isSaving ? 'Saving...' : 'Save Scoring Rules'}

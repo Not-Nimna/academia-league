@@ -365,7 +365,7 @@ router.get('/', verifyToken, async (req, res) => {
               (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count,
               (SELECT COUNT(*) FROM teams WHERE league_id = l.id) as team_count
        FROM leagues l
-       JOIN league_memberships lm ON lm.league_id = l.id AND lm.user_id = $1
+       LEFT JOIN league_memberships lm ON lm.league_id = l.id AND lm.user_id = $1
        ORDER BY l.created_at DESC`,
       [req.user.id]
     );
