@@ -34,15 +34,15 @@ function getDaysRemaining(seasonEnd: string) {
 
 export function LeagueStatusCard({ league }: LeagueStatusCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardContent className="px-7 py-6">
-        <h2 className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardContent className="px-5 py-4">
+        <h2 className="text-lg font-semibold tracking-tight text-slate-900">
           Current League Status
         </h2>
 
-        <div className="mt-3 flex flex-wrap items-center gap-4 text-xl text-slate-500">
-          <span className="inline-flex items-center gap-3 font-semibold text-slate-900">
-            <span className="h-3 w-3 rounded-full bg-emerald-500" />
+        <div className="mt-2.5 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+          <span className="inline-flex items-center gap-2.5 font-semibold text-slate-900">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
             Active
           </span>
           <span>Season started {formatDate(league.seasonStart)}</span>

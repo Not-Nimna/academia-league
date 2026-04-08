@@ -25,15 +25,15 @@ export function ParticipantStats({
   const values = { totalMembers, active, pending, inactive }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
       {statCards.map((stat) => (
         <Card
           key={stat.key}
-          className="gap-0 rounded-[20px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
+          className="gap-0 rounded-[16px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]"
         >
-          <CardContent className="px-5 py-4">
-            <p className="text-lg text-slate-500">{stat.label}</p>
-            <p className={`mt-1 text-[2rem] font-bold tracking-[-0.04em] ${stat.tone}`}>
+          <CardContent className="px-4 py-3">
+            <p className="text-sm text-slate-500">{stat.label}</p>
+            <p className={`mt-1 text-2xl font-semibold tracking-tight ${stat.tone}`}>
               {values[stat.key]}
             </p>
           </CardContent>

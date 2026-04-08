@@ -170,6 +170,19 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
       : [],
     semester: deriveSemester(rawLeague.start_date),
     adminId: String(rawLeague.admin_id ?? ''),
+    myRole:
+      rawLeague.my_role === 'admin' ||
+      rawLeague.my_role === 'moderator' ||
+      rawLeague.my_role === 'member'
+        ? rawLeague.my_role
+        : undefined,
+    myStatus:
+      rawLeague.my_status === 'active' ||
+      rawLeague.my_status === 'pending' ||
+      rawLeague.my_status === 'inactive' ||
+      rawLeague.my_status === 'blocked'
+        ? rawLeague.my_status
+        : undefined,
     createdAt: normalizeDateString(rawLeague.created_at, new Date().toISOString().slice(0, 10)),
   }
 }
@@ -629,6 +642,46 @@ export const LEAGUES_API = {
         sentAt: new Date().toISOString(),
       }
     }
+  },
+
+  async removeParticipant(leagueId: string, participantId: string) {
+    await apiFetch<{ message: string }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({}),
+      },
+    )
+  },
+
+  async updateParticipantRole(
+    leagueId: string,
+    participantId: string,
+    role: Participant['role'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/role`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantStatus(
+    leagueId: string,
+    participantId: string,
+    status: Participant['status'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    )
+    return mapParticipant(payload.participant)
   },
 
   async resendParticipantInvite(leagueId: string, inviteId: string) {

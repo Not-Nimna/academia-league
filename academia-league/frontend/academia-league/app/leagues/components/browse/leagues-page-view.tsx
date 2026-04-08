@@ -53,6 +53,11 @@ export function LeaguesPageView() {
   }, [])
 
   const handleLeagueClick = (league: League) => {
+    if (!isAdmin && league.myRole) {
+      router.push('/dashboard')
+      return
+    }
+
     setSelectedLeague(league)
     setShowJoinDialog(true)
   }
@@ -64,7 +69,7 @@ export function LeaguesPageView() {
       return
     }
 
-    router.push('/teams')
+    router.push('/dashboard')
   }
 
   const handleCreateLeague = async (draft: Partial<League>) => {
@@ -95,6 +100,8 @@ export function LeaguesPageView() {
 
     return true
   })
+  const joinedLeagues = filteredLeagues.filter((league) => Boolean(league.myRole))
+  const availableLeagues = filteredLeagues.filter((league) => !league.myRole)
 
   const leagueActionLabel = isAdmin ? 'Manage League' : 'View League'
 
@@ -179,10 +186,10 @@ export function LeaguesPageView() {
               )}
             </section>
           ) : (
-            <Tabs defaultValue="joined" className="w-full">
+            <Tabs defaultValue="browse" className="w-full">
               <TabsList className="mb-6">
+                <TabsTrigger value="browse">Available</TabsTrigger>
                 <TabsTrigger value="joined">Joined</TabsTrigger>
-                <TabsTrigger value="browse">Browse All</TabsTrigger>
               </TabsList>
 
               <div className="mb-6">
@@ -213,9 +220,13 @@ export function LeaguesPageView() {
                   <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
                     Loading leagues...
                   </div>
+                ) : joinedLeagues.length === 0 ? (
+                  <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+                    You have not joined any leagues yet. Browse available leagues to get started.
+                  </div>
                 ) : (
                   <div className="grid gap-4">
-                    {filteredLeagues.slice(0, 3).map((league) => (
+                    {joinedLeagues.map((league) => (
                       <LeagueCard
                         key={league.id}
                         league={league}
@@ -232,9 +243,13 @@ export function LeaguesPageView() {
                   <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
                     Loading leagues...
                   </div>
+                ) : availableLeagues.length === 0 ? (
+                  <div className="rounded-xl border bg-card p-6 text-sm text-muted-foreground">
+                    You are already in every available league that matches these filters.
+                  </div>
                 ) : (
                   <div className="grid gap-4">
-                    {filteredLeagues.map((league) => (
+                    {availableLeagues.map((league) => (
                       <LeagueCard
                         key={league.id}
                         league={league}

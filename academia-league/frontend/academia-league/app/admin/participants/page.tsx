@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 
 import {
   AlertDialog,
@@ -12,10 +12,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/app/leagues/components/ui/alert-dialog'
+import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import { ADMIN_API } from '@/lib/features/admin/api'
 import { useAdminParticipants, useAdminWorkspace } from '@/lib/features/admin/hooks'
-import type { Participant } from '@/lib/features/leagues/types'
+import type { Participant, ParticipantInvite } from '@/lib/features/leagues/types'
 import { toast } from 'sonner'
 
 import { InviteParticipantDialog } from '../create-new-league/components/invite-participant-dialog'
@@ -31,6 +32,29 @@ export default function ParticipantsPage() {
   const [statusFilter, setStatusFilter] = useState('all')
   const [showInviteDialog, setShowInviteDialog] = useState(false)
   const [selectedParticipant, setSelectedParticipant] = useState<Participant | null>(null)
+  const [pendingInvites, setPendingInvites] = useState<ParticipantInvite[]>([])
+
+  useEffect(() => {
+    if (!selectedLeague) return
+
+    let cancelled = false
+
+    void ADMIN_API.getParticipantInvites(selectedLeague.id)
+      .then((invites) => {
+        if (!cancelled) {
+          setPendingInvites(invites.filter((invite) => invite.status === 'pending'))
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : 'Could not load invitations')
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [selectedLeague])
 
   const filteredParticipants = useMemo(() => {
     return participants.filter((participant) => {
@@ -97,9 +121,109 @@ export default function ParticipantsPage() {
         inactive={stats.inactive}
       />
 
+      {pendingInvites.length > 0 ? (
+        <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+          <CardContent className="px-5 py-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold tracking-tight text-slate-900">
+                  Pending Invites
+                </h3>
+                <p className="text-sm text-slate-500">
+                  Resend outstanding invitations to participants who have not joined yet.
+                </p>
+              </div>
+              <span className="rounded-full bg-[#f7f3ea] px-3 py-1 text-xs font-semibold text-slate-500">
+                {pendingInvites.length} pending
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {pendingInvites.map((invite) => (
+                <div
+                  key={invite.id}
+                  className="flex flex-col gap-3 rounded-[14px] border border-[#efe8db] bg-[#faf7f0] px-4 py-3 md:flex-row md:items-center md:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{invite.fullName}</p>
+                    <p className="text-sm text-slate-500">{invite.email}</p>
+                  </div>
+
+                  <div className="flex items-center gap-3">
+                    <span className="text-xs text-slate-500">Sent {invite.sentAt}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        void ADMIN_API.resendParticipantInvite(selectedLeague.id, invite.id)
+                          .then((updatedInvite) => {
+                            setPendingInvites((current) =>
+                              current.map((item) =>
+                                item.id === invite.id ? updatedInvite : item,
+                              ),
+                            )
+                            toast.success(`Invitation resent to ${invite.email}`)
+                          })
+                          .catch((error) => {
+                            toast.error(
+                              error instanceof Error
+                                ? error.message
+                                : 'Could not resend invitation',
+                            )
+                          })
+                      }}
+                    >
+                      Resend
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       <ParticipantsTable
         participants={filteredParticipants}
         isLoading={isLoading}
+        onRoleChange={(participant, role) => {
+          if (participant.role === role) return
+
+          void ADMIN_API.updateParticipantRole(selectedLeague.id, participant.userId, role)
+            .then((updatedParticipant) => {
+              setParticipants((current) =>
+                current.map((item) =>
+                  item.id === participant.id ? { ...item, role: updatedParticipant.role } : item,
+                ),
+              )
+              toast.success(`${participant.user?.displayName} role updated`)
+            })
+            .catch((error) => {
+              toast.error(
+                error instanceof Error ? error.message : 'Could not update participant role',
+              )
+            })
+        }}
+        onStatusChange={(participant, status) => {
+          if (participant.status === status) return
+
+          void ADMIN_API.updateParticipantStatus(selectedLeague.id, participant.userId, status)
+            .then((updatedParticipant) => {
+              setParticipants((current) =>
+                current.map((item) =>
+                  item.id === participant.id
+                    ? { ...item, status: updatedParticipant.status }
+                    : item,
+                ),
+              )
+              toast.success(`${participant.user?.displayName} status updated`)
+            })
+            .catch((error) => {
+              toast.error(
+                error instanceof Error ? error.message : 'Could not update participant status',
+              )
+            })
+        }}
         onRemove={(participant) => setSelectedParticipant(participant)}
       />
 
@@ -107,7 +231,8 @@ export default function ParticipantsPage() {
         open={showInviteDialog}
         onOpenChange={setShowInviteDialog}
         onSuccess={async (data) => {
-          await ADMIN_API.inviteParticipant(selectedLeague.id, data)
+          const invitation = await ADMIN_API.inviteParticipant(selectedLeague.id, data)
+          setPendingInvites((current) => [invitation, ...current])
         }}
       />
 
@@ -130,11 +255,21 @@ export default function ParticipantsPage() {
               onClick={() => {
                 if (!selectedParticipant) return
 
-                setParticipants((current) =>
-                  current.filter((participant) => participant.id !== selectedParticipant.id),
-                )
-                toast.success(`${selectedParticipant.user?.displayName} removed`)
-                setSelectedParticipant(null)
+                void ADMIN_API.removeParticipant(selectedLeague.id, selectedParticipant.userId)
+                  .then(() => {
+                    setParticipants((current) =>
+                      current.filter((participant) => participant.id !== selectedParticipant.id),
+                    )
+                    toast.success(`${selectedParticipant.user?.displayName} removed`)
+                    setSelectedParticipant(null)
+                  })
+                  .catch((error) => {
+                    toast.error(
+                      error instanceof Error
+                        ? error.message
+                        : 'Could not remove participant',
+                    )
+                  })
               }}
             >
               Remove Participant

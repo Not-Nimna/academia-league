@@ -47,6 +47,8 @@ export interface League {
   courseTags: string[]
   semester: string
   adminId: string
+  myRole?: 'admin' | 'moderator' | 'member'
+  myStatus?: 'active' | 'pending' | 'inactive' | 'blocked'
   createdAt: string
 }
 
