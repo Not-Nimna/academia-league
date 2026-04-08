@@ -10,9 +10,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     pathname === "/" ||
     pathname === "/landing" ||
     pathname === "/register" ||
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/leagues") ||
-    pathname.startsWith("/admin");
+    pathname.startsWith("/login");
 
   return (
     <NotificationInboxProvider>

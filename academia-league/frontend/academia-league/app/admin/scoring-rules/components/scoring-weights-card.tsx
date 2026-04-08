@@ -70,8 +70,8 @@ export function ScoringWeightsCard({
           {categories.map((category) => (
             <div
               key={category.key}
-              className="grid gap-3 rounded-[18px] bg-[#faf7f0] px-4 py-3 md:grid-cols-[110px_1fr_auto_auto]"
-            >
+            className="grid gap-3 rounded-[18px] bg-[#faf7f0] px-4 py-3 md:grid-cols-[110px_1fr_auto_auto]"
+          >
               <span className="self-center text-xl font-semibold tracking-[-0.02em] text-slate-900">
                 {category.label}
               </span>

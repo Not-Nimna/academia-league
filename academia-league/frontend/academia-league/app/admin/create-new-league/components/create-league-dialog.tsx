@@ -83,16 +83,16 @@ export function CreateLeagueDialog({
   if (showSuccess) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="max-w-md border-slate-200/80 bg-white/95 text-center backdrop-blur">
-          <div className="flex flex-col items-center py-5">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-              <Check className="h-8 w-8 text-emerald-600" />
+        <DialogContent className="max-w-sm border-slate-200/80 bg-white/95 text-center backdrop-blur">
+          <div className="flex flex-col items-center py-4">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
+              <Check className="h-6 w-6 text-emerald-600" />
             </div>
-            <Badge className="mb-3 bg-sky-100 text-sky-700 hover:bg-sky-100">
+            <Badge className="mb-2 bg-sky-100 text-xs text-sky-700 hover:bg-sky-100">
               League Ready
             </Badge>
-            <DialogTitle className="mb-2 text-xl">Standalone league created</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="mb-1 text-lg">League created</DialogTitle>
+            <DialogDescription className="text-sm">
               <span className="font-semibold text-slate-800">{formData.name}</span> is ready
               for participants and admin setup.
             </DialogDescription>
@@ -107,30 +107,32 @@ export function CreateLeagueDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl border-slate-200/80 bg-white/95 backdrop-blur">
+      <DialogContent className="max-w-xl border-slate-200/80 bg-white/95 backdrop-blur">
         <DialogHeader>
-          <DialogTitle>Create a standalone league</DialogTitle>
-          <DialogDescription>
-            Capture the basics here. This dialog stays inside the leagues module and no longer
-            depends on shared app components.
+          <DialogTitle className="text-lg">Create league</DialogTitle>
+          <DialogDescription className="text-sm">
+            Set up the basics, then manage the rest from league configuration.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-6 py-4 md:grid-cols-[1.2fr_0.8fr]">
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
+        <div className="grid gap-4 py-3 md:grid-cols-[1.15fr_0.85fr]">
+          <section className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/80 p-4">
             <div>
               <p className="text-sm font-semibold text-slate-900">League details</p>
-              <p className="text-sm text-slate-500">
+              <p className="text-xs text-slate-500">
                 Name the league and set the member cap.
               </p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <Label htmlFor="league-name">League name</Label>
+                <Label htmlFor="league-name" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                  League name
+                </Label>
                 <Input
                   id="league-name"
                   placeholder="Spring Scholars"
+                  className="h-9 text-sm"
                   value={formData.name}
                   onChange={(event) =>
                     setFormData({ ...formData, name: event.target.value })
@@ -138,11 +140,14 @@ export function CreateLeagueDialog({
                 />
               </div>
               <div className="space-y-2">
-                <Label htmlFor="league-capacity">Max participants</Label>
+                <Label htmlFor="league-capacity" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                  Max participants
+                </Label>
                 <Input
                   id="league-capacity"
                   type="number"
                   placeholder="20"
+                  className="h-9 text-sm"
                   value={formData.maxParticipants}
                   onChange={(event) =>
                     setFormData({ ...formData, maxParticipants: event.target.value })
@@ -152,10 +157,13 @@ export function CreateLeagueDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="league-description">Description</Label>
+              <Label htmlFor="league-description" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                Description
+              </Label>
               <Textarea
                 id="league-description"
-                rows={4}
+                rows={3}
+                className="min-h-[96px] text-sm"
                 placeholder="A semester-long league for collaborative competition and academic bragging rights."
                 value={formData.description}
                 onChange={(event) =>
@@ -165,19 +173,22 @@ export function CreateLeagueDialog({
             </div>
           </section>
 
-          <section className="space-y-4 rounded-2xl border border-sky-200 bg-sky-50/80 p-5">
+          <section className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/80 p-4">
             <div>
               <p className="text-sm font-semibold text-slate-900">Schedule and budget</p>
-              <p className="text-sm text-slate-500">
-                Keep the timeline and cap local to this module.
+              <p className="text-xs text-slate-500">
+                Season dates and cap can be refined later.
               </p>
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="league-start">Season start</Label>
+              <Label htmlFor="league-start" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                Season start
+              </Label>
               <Input
                 id="league-start"
                 type="date"
+                className="h-9 text-sm"
                 value={formData.seasonStart}
                 onChange={(event) =>
                   setFormData({ ...formData, seasonStart: event.target.value })
@@ -186,10 +197,13 @@ export function CreateLeagueDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="league-end">Season end</Label>
+              <Label htmlFor="league-end" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                Season end
+              </Label>
               <Input
                 id="league-end"
                 type="date"
+                className="h-9 text-sm"
                 value={formData.seasonEnd}
                 onChange={(event) =>
                   setFormData({ ...formData, seasonEnd: event.target.value })
@@ -198,7 +212,9 @@ export function CreateLeagueDialog({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="league-budget">Team budget cap</Label>
+              <Label htmlFor="league-budget" className="text-xs font-medium uppercase tracking-wide text-slate-600">
+                Team budget cap
+              </Label>
               <div className="relative">
                 <span className="absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
                   $
@@ -206,7 +222,7 @@ export function CreateLeagueDialog({
                 <Input
                   id="league-budget"
                   type="number"
-                  className="pl-7"
+                  className="h-9 pl-7 text-sm"
                   placeholder="1000"
                   value={formData.teamBudgetCap}
                   onChange={(event) =>
@@ -219,10 +235,11 @@ export function CreateLeagueDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)}>
+          <Button size="sm" variant="outline" onClick={() => handleClose(false)}>
             Cancel
           </Button>
           <Button
+            size="sm"
             onClick={() => void handleCreate()}
             disabled={!formData.name.trim() || isSubmitting}
           >

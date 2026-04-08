@@ -19,6 +19,7 @@ interface JoinLeagueDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   league: League | null
+  mode?: 'participant' | 'admin'
   onJoin?: (leagueId: string) => void
 }
 
@@ -26,6 +27,7 @@ export function JoinLeagueDialog({
   open,
   onOpenChange,
   league,
+  mode = 'participant',
   onJoin,
 }: JoinLeagueDialogProps) {
   if (!league) return null
@@ -36,7 +38,11 @@ export function JoinLeagueDialog({
 
   const handleJoin = () => {
     onJoin?.(league.id)
-    toast.success(`Successfully joined ${league.name}!`)
+    toast.success(
+      mode === 'admin'
+        ? `Opened ${league.name} for admin management.`
+        : `Successfully joined ${league.name}!`,
+    )
     onOpenChange(false)
   }
 
@@ -55,7 +61,9 @@ export function JoinLeagueDialog({
             ) : null}
           </div>
           <DialogDescription>
-            Managed by league admin - {league.semester}
+            {mode === 'admin'
+              ? `Select this league to open the admin controls for ${league.semester}.`
+              : `Managed by league admin - ${league.semester}`}
           </DialogDescription>
         </DialogHeader>
 
@@ -75,16 +83,23 @@ export function JoinLeagueDialog({
             ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 pt-2">
-            <div className="text-sm">
-              <span className="text-muted-foreground">Your Rank: </span>
-              <span className="font-medium">Not yet joined</span>
+          {mode === 'participant' ? (
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="text-sm">
+                <span className="text-muted-foreground">Your Rank: </span>
+                <span className="font-medium">Not yet joined</span>
+              </div>
+              <div className="text-sm">
+                <span className="text-muted-foreground">Your Points: </span>
+                <span className="font-medium">-</span>
+              </div>
             </div>
-            <div className="text-sm">
-              <span className="text-muted-foreground">Your Points: </span>
-              <span className="font-medium">-</span>
+          ) : (
+            <div className="rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+              Opening this league takes you into the admin control area for league setup,
+              participants, scoring, and activity.
             </div>
-          </div>
+          )}
 
           {league.status === 'upcoming' ? (
             <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-600">
@@ -98,12 +113,16 @@ export function JoinLeagueDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={handleJoin}>
-              Join League
-            </Button>
-            <Button onClick={handleJoinAndView}>Join and View League</Button>
-          </div>
+          {mode === 'admin' ? (
+            <Button onClick={handleJoin}>Manage League</Button>
+          ) : (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={handleJoin}>
+                Join League
+              </Button>
+              <Button onClick={handleJoinAndView}>Join and View League</Button>
+            </div>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

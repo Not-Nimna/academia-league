@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { Users, Calendar, Trophy } from 'lucide-react'
 
 import { Badge } from '@/app/leagues/components/ui/badge'
@@ -11,10 +10,15 @@ import type { League } from '@/lib/features/leagues/types'
 
 interface LeagueCardProps {
   league: League
+  actionLabel?: string
   onClick?: () => void
 }
 
-export function LeagueCard({ league, onClick }: LeagueCardProps) {
+export function LeagueCard({
+  league,
+  actionLabel = 'View League',
+  onClick,
+}: LeagueCardProps) {
   const capacityPercent = (league.currentParticipants / league.maxParticipants) * 100
   
   return (
@@ -76,10 +80,15 @@ export function LeagueCard({ league, onClick }: LeagueCardProps) {
           }`}>
             {league.status.charAt(0).toUpperCase() + league.status.slice(1)}
           </span>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/leagues/${league.id}`}>
-              View League
-            </Link>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={(event) => {
+              event.stopPropagation()
+              onClick?.()
+            }}
+          >
+            {actionLabel}
           </Button>
         </div>
       </CardContent>
