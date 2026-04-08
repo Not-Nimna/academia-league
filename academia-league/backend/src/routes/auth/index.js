@@ -20,10 +20,6 @@ const USER_PROFILE_SELECT = `
     role,
     display_name,
     avatar_url,
-    major,
-    university,
-    year,
-    bio,
     notifications_enabled,
     profile_private,
     created_at
