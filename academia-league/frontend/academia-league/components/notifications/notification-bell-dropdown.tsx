@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useNotificationInbox } from "@/app/notifications/components/notification-inbox-provider";
+import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
 import { ACTIVITY_ROUTES } from "@/lib/features/activity/constants";
 import { formatNotificationDate } from "@/lib/features/notifications/hooks";
 import type { NotificationType } from "@/lib/features/notifications/types";
