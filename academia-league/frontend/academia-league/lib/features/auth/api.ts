@@ -1,14 +1,17 @@
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import type {
+  AuthMode,
   AuthenticatedSession,
   AuthTokenResponse,
   BasicApiMessage,
   ForgotPasswordResponse,
   RegisterUserInput,
+  UserModeResponse,
 } from "@/lib/features/auth/types";
 import {
   clearLeaguesSession,
   normalizeBackendUser,
+  persistLeaguesSession,
   readLeaguesAuthSession,
 } from "@/lib/features/leagues/api";
 
@@ -22,7 +25,17 @@ type ApiErrorPayload = {
 
 async function parseJsonResponse<T>(response: Response): Promise<T & ApiErrorPayload> {
   const text = await response.text();
-  return text ? (JSON.parse(text) as T & ApiErrorPayload) : ({} as T & ApiErrorPayload);
+  if (!text) {
+    return {} as T & ApiErrorPayload;
+  }
+
+  try {
+    return JSON.parse(text) as T & ApiErrorPayload;
+  } catch {
+    throw new Error(
+      `Expected JSON from ${response.url}, but received a non-JSON response.`,
+    );
+  }
 }
 
 function getAuthHeaders(headers?: HeadersInit) {
@@ -40,12 +53,34 @@ function getAuthHeaders(headers?: HeadersInit) {
   return nextHeaders;
 }
 
-function getModeForUserRole(role: string): AuthenticatedSession["mode"] {
-  return role === "admin" ? "admin" : "participant";
+function getModeForUser(user: ReturnType<typeof normalizeBackendUser>): AuthMode {
+  return user.selectedMode || (user.role === "admin" ? "admin" : "participant");
 }
 
 function getRedirectForUser() {
   return "/home";
+}
+
+function normalizeCourseList(courses: string[]) {
+  const seenCourses = new Set<string>();
+  const nextCourses: string[] = [];
+
+  for (const course of courses) {
+    const courseName = course.trim();
+    if (!courseName) {
+      continue;
+    }
+
+    const courseKey = courseName.toLowerCase();
+    if (seenCourses.has(courseKey)) {
+      continue;
+    }
+
+    seenCourses.add(courseKey);
+    nextCourses.push(courseName);
+  }
+
+  return nextCourses;
 }
 
 function toAuthenticatedSession(
@@ -58,7 +93,10 @@ function toAuthenticatedSession(
     token: payload.token,
     refreshToken: payload.refreshToken,
     redirectTo: getRedirectForUser(),
-    mode: getModeForUserRole(user.role),
+    mode: getModeForUser(user),
+    needsParticipantOnboarding:
+      payload.needsParticipantOnboarding ??
+      (user.selectedMode === "participant" && user.enrolledCourses.length === 0),
   };
 }
 
@@ -82,31 +120,89 @@ async function postAuthRequest<T>(
   return payload;
 }
 
-async function patchAuthRequest<T>(
-  path: string,
-  body: Record<string, unknown>,
-): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    method: "PATCH",
-    headers: getAuthHeaders(),
-    body: JSON.stringify(body),
-  });
+async function retryWithRefreshedSession<T>(
+  request: () => Promise<Response>,
+): Promise<T & ApiErrorPayload> {
+  const initialResponse = await request();
+  let payload = await parseJsonResponse<T>(initialResponse);
 
-  const payload = await parseJsonResponse<T>(response);
-  if (!response.ok) {
+  if (initialResponse.status === 401) {
+    const session = readLeaguesAuthSession();
+    if (session?.refreshToken) {
+      try {
+        const refreshedSession = await refreshAuthSession(session.refreshToken);
+        persistLeaguesSession({
+          mode: refreshedSession.mode,
+          user: refreshedSession.user,
+          token: refreshedSession.token,
+          refreshToken: refreshedSession.refreshToken,
+        });
+
+        const retryResponse = await request();
+        payload = await parseJsonResponse<T>(retryResponse);
+
+        if (!retryResponse.ok) {
+          throw new Error(payload.error || payload.message || "Request failed");
+        }
+
+        return payload;
+      } catch {
+        clearLeaguesSession();
+        throw new Error("Your session expired. Please sign in again.");
+      }
+    }
+  }
+
+  if (!initialResponse.ok) {
     throw new Error(payload.error || payload.message || "Request failed");
   }
 
   return payload;
 }
 
+async function patchAuthRequest<T>(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  return retryWithRefreshedSession<T>(() =>
+    fetch(`${API_BASE_URL}${path}`, {
+      method: "PATCH",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+async function putAuthRequest<T>(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<T> {
+  return retryWithRefreshedSession<T>(() =>
+    fetch(`${API_BASE_URL}${path}`, {
+      method: "PUT",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+async function getAuthRequest<T>(path: string): Promise<T & ApiErrorPayload> {
+  return retryWithRefreshedSession<T>(() =>
+    fetch(`${API_BASE_URL}${path}`, {
+      headers: getAuthHeaders(),
+    }),
+  );
+}
+
 export async function authenticateUser(
   identifier: string,
   password: string,
+  selectedMode?: AuthMode,
 ): Promise<AuthenticatedSession> {
   const payload = await postAuthRequest<AuthTokenResponse>("/api/v1/auth/login", {
     identifier: identifier.trim(),
     password: password.trim(),
+    selectedMode,
   });
 
   return toAuthenticatedSession(payload);
@@ -120,6 +216,7 @@ export async function registerUser(
     email: input.email.trim().toLowerCase(),
     password: input.password,
     displayName: input.displayName?.trim() || undefined,
+    major: input.major?.trim() || undefined,
   });
 
   return toAuthenticatedSession(payload);
@@ -136,6 +233,8 @@ export async function logoutUser() {
     await postAuthRequest<BasicApiMessage>("/api/v1/auth/logout", {
       refreshToken: session.refreshToken,
     });
+  } catch {
+    // A stale access token should not block client-side logout.
   } finally {
     clearLeaguesSession();
   }
@@ -155,16 +254,135 @@ export async function refreshAuthSession(refreshToken?: string) {
 }
 
 export async function getCurrentUser() {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
-    headers: getAuthHeaders(),
-  });
-
-  const payload = await parseJsonResponse<{ user?: AuthTokenResponse["user"] }>(response);
-  if (!response.ok || !payload.user) {
+  const payload = await getAuthRequest<{
+    user?: AuthTokenResponse["user"];
+    needsParticipantOnboarding?: boolean;
+  }>("/api/v1/auth/me");
+  if (!payload.user) {
     throw new Error(payload.error || payload.message || "Could not load current user");
   }
 
   return normalizeBackendUser(payload.user);
+}
+
+function syncStoredSessionFromUserModePayload(payload: UserModeResponse) {
+  const session = readLeaguesAuthSession();
+  const user = normalizeBackendUser(payload.user);
+
+  if (!session) {
+    return {
+      ...payload,
+      user,
+    };
+  }
+
+  persistLeaguesSession({
+    ...session,
+    mode: payload.selectedMode,
+    user,
+  });
+
+  return {
+    ...payload,
+    user,
+  };
+}
+
+function syncLocalSessionState(
+  selectedMode: AuthMode,
+  options?: {
+    courses?: string[];
+    major?: string;
+  },
+) {
+  const session = readLeaguesAuthSession();
+  if (!session) {
+    throw new Error("No active session");
+  }
+
+  const nextCourses = options?.courses
+    ? normalizeCourseList(options.courses)
+    : session.user.enrolledCourses;
+  const user = {
+    ...session.user,
+    selectedMode,
+    major:
+      options?.major !== undefined ? options.major.trim() : session.user.major,
+    enrolledCourses: nextCourses,
+  };
+
+  persistLeaguesSession({
+    ...session,
+    mode: selectedMode,
+    user,
+  });
+
+  return {
+    user,
+    selectedMode,
+    courses: nextCourses,
+    needsParticipantOnboarding:
+      selectedMode === "participant" && nextCourses.length === 0,
+  };
+}
+
+export async function updateSelectedMode(selectedMode: AuthMode) {
+  const session = readLeaguesAuthSession();
+  if (session && !session.token) {
+    return syncLocalSessionState(selectedMode);
+  }
+
+  const payload = await patchAuthRequest<UserModeResponse>("/api/v1/users/me/mode", {
+    selectedMode,
+  });
+
+  return syncStoredSessionFromUserModePayload(payload);
+}
+
+export async function getParticipantOnboardingState() {
+  const session = readLeaguesAuthSession();
+  if (session && !session.token) {
+    return syncLocalSessionState(session.user.selectedMode || session.mode || "participant");
+  }
+
+  const payload = await getAuthRequest<UserModeResponse>("/api/v1/users/me/courses");
+
+  return syncStoredSessionFromUserModePayload(payload);
+}
+
+export async function saveParticipantCourses(courses: string[]) {
+  const session = readLeaguesAuthSession();
+  if (session && !session.token) {
+    return syncLocalSessionState("participant", { courses });
+  }
+
+  const payload = await putAuthRequest<UserModeResponse>("/api/v1/users/me/courses", {
+    courses,
+  });
+
+  return syncStoredSessionFromUserModePayload(payload);
+}
+
+export async function saveParticipantSetup(input: {
+  courses: string[];
+  major: string;
+}) {
+  const session = readLeaguesAuthSession();
+  const major = input.major.trim();
+
+  if (session && !session.token) {
+    return syncLocalSessionState("participant", {
+      courses: input.courses,
+      major,
+    });
+  }
+
+  const payload = await putAuthRequest<UserModeResponse>("/api/v1/users/me/courses", {
+    courses: input.courses,
+    major,
+  });
+
+  return syncStoredSessionFromUserModePayload(payload);
 }
 
 export async function requestPasswordReset(

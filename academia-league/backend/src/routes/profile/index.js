@@ -1,16 +1,368 @@
 const router = require('express').Router();
+
+const pool = require('../../db');
 const { verifyToken } = require('../../middleware/auth');
+
+const USER_PROFILE_SELECT = `
+  SELECT
+    id,
+    username,
+    email,
+    role,
+    display_name,
+    avatar_url,
+    major,
+    university,
+    year,
+    bio,
+    notifications_enabled,
+    profile_private,
+    selected_mode,
+    created_at
+  FROM users
+`;
+
+function normalizeSelectedMode(selectedMode) {
+  return selectedMode === 'admin' ? 'admin' : 'participant';
+}
+
+function sanitizeCourseList(rawCourses) {
+  if (!Array.isArray(rawCourses)) {
+    return [];
+  }
+
+  const seenCourses = new Set();
+  const courses = [];
+
+  for (const rawCourse of rawCourses) {
+    const courseName = String(rawCourse || '').trim().slice(0, 150);
+    if (!courseName) {
+      continue;
+    }
+
+    const courseKey = courseName.toLowerCase();
+    if (seenCourses.has(courseKey)) {
+      continue;
+    }
+
+    seenCourses.add(courseKey);
+    courses.push(courseName);
+  }
+
+  return courses;
+}
+
+function normalizeYear(year) {
+  if (year === undefined) {
+    return undefined;
+  }
+
+  const normalizedYear = String(year || '').trim().toLowerCase();
+  if (!normalizedYear) {
+    return null;
+  }
+
+  const allowedYears = new Set([
+    'freshman',
+    'sophomore',
+    'junior',
+    'senior',
+    'graduate',
+    'faculty',
+  ]);
+
+  if (!allowedYears.has(normalizedYear)) {
+    throw new Error('Year must be one of freshman, sophomore, junior, senior, graduate, or faculty');
+  }
+
+  return normalizedYear;
+}
+
+async function getUserById(userId, db = pool) {
+  const result = await db.query(`${USER_PROFILE_SELECT} WHERE id = $1`, [userId]);
+  return result.rows[0] || null;
+}
+
+async function getUserCourses(userId, db = pool) {
+  const result = await db.query(
+    `SELECT course_name
+     FROM user_courses
+     WHERE user_id = $1
+     ORDER BY created_at ASC, id ASC`,
+    [userId],
+  );
+
+  return result.rows.map((row) => row.course_name);
+}
+
+function toUserPayload(user, courses) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    role: user.role,
+    display_name: user.display_name,
+    avatar_url: user.avatar_url,
+    major: user.major,
+    university: user.university,
+    year: user.year,
+    bio: user.bio,
+    notifications_enabled: user.notifications_enabled,
+    profile_private: user.profile_private,
+    selected_mode: user.selected_mode,
+    courses,
+    created_at: user.created_at,
+  };
+}
+
+async function buildProfileResponse(userId, db = pool) {
+  const user = await getUserById(userId, db);
+  if (!user) {
+    return null;
+  }
+
+  const courses = await getUserCourses(userId, db);
+
+  return {
+    user: toUserPayload(user, courses),
+    selectedMode: user.selected_mode,
+    courses,
+    needsParticipantOnboarding: user.selected_mode === 'participant' && courses.length === 0,
+  };
+}
 
 // GET /api/v1/users/me
 // GET /api/v1/profiles/me
-router.get('/me', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/me', verifyToken, async (req, res) => {
+  try {
+    const payload = await buildProfileResponse(req.user.id);
+    if (!payload) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    return res.json(payload);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// PATCH /api/v1/users/me/mode
+// PATCH /api/v1/profiles/me/mode
+router.patch('/me/mode', verifyToken, async (req, res) => {
+  const selectedMode = req.body?.selectedMode;
+
+  if (selectedMode !== 'participant' && selectedMode !== 'admin') {
+    return res.status(400).json({ error: 'selectedMode must be participant or admin' });
+  }
+
+  try {
+    const result = await pool.query(
+      `UPDATE users
+          SET selected_mode = $1
+        WHERE id = $2
+        RETURNING id`,
+      [normalizeSelectedMode(selectedMode), req.user.id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const payload = await buildProfileResponse(req.user.id);
+    return res.json(payload);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/v1/users/me/courses
+// GET /api/v1/profiles/me/courses
+router.get('/me/courses', verifyToken, async (req, res) => {
+  try {
+    const payload = await buildProfileResponse(req.user.id);
+    if (!payload) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    return res.json({
+      selectedMode: payload.selectedMode,
+      courses: payload.courses,
+      needsParticipantOnboarding: payload.needsParticipantOnboarding,
+      user: payload.user,
+    });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// PUT /api/v1/users/me/courses
+// PUT /api/v1/profiles/me/courses
+router.put('/me/courses', verifyToken, async (req, res) => {
+  const courses = sanitizeCourseList(req.body?.courses);
+  const major =
+    req.body?.major !== undefined ? String(req.body.major || '').trim().slice(0, 100) : undefined;
+
+  if (courses.length === 0) {
+    return res.status(400).json({ error: 'At least one course is required' });
+  }
+
+  if (major !== undefined && !major) {
+    return res.status(400).json({ error: 'Major is required when provided' });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const userResult = await client.query('SELECT id FROM users WHERE id = $1 FOR UPDATE', [req.user.id]);
+    if (userResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    await client.query('DELETE FROM user_courses WHERE user_id = $1', [req.user.id]);
+
+    for (const courseName of courses) {
+      await client.query(
+        `INSERT INTO user_courses (user_id, course_name)
+         VALUES ($1, $2)`,
+        [req.user.id, courseName],
+      );
+    }
+
+    await client.query(
+      `UPDATE users
+          SET selected_mode = 'participant',
+              major = COALESCE($2, major)
+        WHERE id = $1`,
+      [req.user.id, major || null],
+    );
+
+    const payload = await buildProfileResponse(req.user.id, client);
+    await client.query('COMMIT');
+    return res.json(payload);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
 });
 
 // PATCH /api/v1/users/me
 // PATCH /api/v1/profiles/me
-router.patch('/me', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.patch('/me', verifyToken, async (req, res) => {
+  const username =
+    req.body?.username !== undefined ? String(req.body.username || '').trim() : undefined;
+  const email =
+    req.body?.email !== undefined ? String(req.body.email || '').trim().toLowerCase() : undefined;
+  const displayName =
+    req.body?.displayName !== undefined ? String(req.body.displayName || '').trim() : undefined;
+  const major =
+    req.body?.major !== undefined ? String(req.body.major || '').trim() : undefined;
+  const university =
+    req.body?.university !== undefined ? String(req.body.university || '').trim() : undefined;
+  const bio =
+    req.body?.bio !== undefined ? String(req.body.bio || '').trim() : undefined;
+  const notificationsEnabled =
+    req.body?.notificationsEnabled !== undefined
+      ? Boolean(req.body.notificationsEnabled)
+      : undefined;
+  const profilePrivate =
+    req.body?.profilePrivate !== undefined ? Boolean(req.body.profilePrivate) : undefined;
+
+  let year;
+  try {
+    year = normalizeYear(req.body?.year);
+  } catch (error) {
+    return res.status(400).json({
+      error: error instanceof Error ? error.message : 'Invalid year value',
+    });
+  }
+
+  if (username !== undefined && !username) {
+    return res.status(400).json({ error: 'Username cannot be empty' });
+  }
+
+  if (email !== undefined && !email) {
+    return res.status(400).json({ error: 'Email cannot be empty' });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const currentUserResult = await client.query(
+      'SELECT id, username, email FROM users WHERE id = $1 FOR UPDATE',
+      [req.user.id],
+    );
+
+    if (currentUserResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    if (username !== undefined || email !== undefined) {
+      const conflictResult = await client.query(
+        `SELECT id
+         FROM users
+         WHERE id <> $1
+           AND (
+             ($2::text IS NOT NULL AND LOWER(username) = LOWER($2::text))
+             OR ($3::text IS NOT NULL AND LOWER(email) = LOWER($3::text))
+           )
+         LIMIT 1`,
+        [req.user.id, username || null, email || null],
+      );
+
+      if (conflictResult.rows.length > 0) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Email or username is already in use' });
+      }
+    }
+
+    await client.query(
+      `UPDATE users
+          SET username = COALESCE($1, username),
+              email = COALESCE($2, email),
+              display_name = COALESCE($3, display_name),
+              major = COALESCE($4, major),
+              university = COALESCE($5, university),
+              year = COALESCE($6, year),
+              bio = COALESCE($7, bio),
+              notifications_enabled = COALESCE($8, notifications_enabled),
+              profile_private = COALESCE($9, profile_private)
+        WHERE id = $10`,
+      [
+        username || null,
+        email || null,
+        displayName === undefined ? null : displayName || null,
+        major === undefined ? null : major || null,
+        university === undefined ? null : university || null,
+        year === undefined ? null : year,
+        bio === undefined ? null : bio || null,
+        notificationsEnabled === undefined ? null : notificationsEnabled,
+        profilePrivate === undefined ? null : profilePrivate,
+        req.user.id,
+      ],
+    );
+
+    const payload = await buildProfileResponse(req.user.id, client);
+    await client.query('COMMIT');
+    return res.json(payload);
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
 });
 
 // DELETE /api/v1/users/me

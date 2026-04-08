@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
 import {
   fetchNotifications,
   markNotificationRead,
@@ -40,6 +41,23 @@ export function useNotifications(): UseNotificationsResult {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const handleSessionUpdate = () => {
+      void load();
+    };
+
+    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleSessionUpdate);
+    window.addEventListener("storage", handleSessionUpdate);
+
+    return () => {
+      window.removeEventListener(
+        LEAGUES_SESSION_UPDATED_EVENT,
+        handleSessionUpdate,
+      );
+      window.removeEventListener("storage", handleSessionUpdate);
+    };
   }, [load]);
 
   const handleMarkAsRead = useCallback(

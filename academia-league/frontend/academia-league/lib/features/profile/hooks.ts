@@ -2,7 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { getProfileUser, saveNotificationPreferences, savePrivacyPreferences, saveProfileDetails } from "@/lib/features/profile/api";
+import {
+  getProfileUser,
+  saveNotificationPreferences,
+  savePrivacyPreferences,
+  saveProfileCourses,
+  saveProfileDetails,
+} from "@/lib/features/profile/api";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_PRIVACY_SETTINGS, DEFAULT_PROFILE_FORM, PROFILE_ROUTES, PROFILE_TABS } from "@/lib/features/profile/constants";
 import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabId, ProfileUser } from "@/lib/features/profile/types";
 
@@ -17,6 +23,8 @@ export function useProfileSettings() {
   const [formData, setFormData] = useState<ProfileFormData>(DEFAULT_PROFILE_FORM);
   const [notificationSettings, setNotificationSettings] = useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   const [privacySettings, setPrivacySettings] = useState<PrivacySettings>(DEFAULT_PRIVACY_SETTINGS);
+  const [courses, setCourses] = useState<string[]>([""]);
+  const [coursesErrorMessage, setCoursesErrorMessage] = useState("");
 
   useEffect(() => {
     let isMounted = true;
@@ -42,6 +50,8 @@ export function useProfileSettings() {
         showGpaOnProfile: profileUser.settings.showGpaOnProfile,
         allowLeagueInvitations: profileUser.settings.allowLeagueInvitations,
       });
+      setCourses(profileUser.courses.length > 0 ? profileUser.courses : [""]);
+      setCoursesErrorMessage("");
     });
 
     return () => {
@@ -51,6 +61,9 @@ export function useProfileSettings() {
 
   const currentTab: ProfileTabId = useMemo(() => {
     const tab = searchParams.get("tab");
+    if (tab === "notifications") {
+      return "privacy";
+    }
     return isProfileTab(tab) ? tab : "personal";
   }, [searchParams]);
 
@@ -96,6 +109,35 @@ export function useProfileSettings() {
     );
   };
 
+  const handleSaveCourses = async () => {
+    const normalizedCourses = courses
+      .map((course) => course.trim())
+      .filter((course, index, list) => course && list.indexOf(course) === index);
+
+    if (normalizedCourses.length === 0) {
+      setCoursesErrorMessage("Add at least one course before saving.");
+      return;
+    }
+
+    try {
+      const savedCourses = await saveProfileCourses(normalizedCourses);
+      setCourses(savedCourses.length > 0 ? savedCourses : [""]);
+      setCoursesErrorMessage("");
+      setUser((currentUser) =>
+        currentUser
+          ? {
+              ...currentUser,
+              courses: savedCourses,
+            }
+          : currentUser,
+      );
+    } catch (error) {
+      setCoursesErrorMessage(
+        error instanceof Error ? error.message : "Could not save your courses.",
+      );
+    }
+  };
+
   const resetProfileForm = () => {
     if (!user) {
       return;
@@ -132,19 +174,36 @@ export function useProfileSettings() {
     });
   };
 
+  const resetCourses = () => {
+    if (!user) {
+      setCourses([""]);
+      setCoursesErrorMessage("");
+      return;
+    }
+
+    setCourses(user.courses.length > 0 ? user.courses : [""]);
+    setCoursesErrorMessage("");
+  };
+
   return {
     currentTab,
+    courses,
+    coursesErrorMessage,
     formData,
     notificationSettings,
     privacySettings,
+    setCourses,
+    setCoursesErrorMessage,
     setFormData,
     setNotificationSettings,
     setPrivacySettings,
     setTab,
     user,
+    handleSaveCourses,
     handleSaveNotifications,
     handleSavePrivacy,
     handleSaveProfile,
+    resetCourses,
     resetNotificationSettings,
     resetPrivacySettings,
     resetProfileForm,

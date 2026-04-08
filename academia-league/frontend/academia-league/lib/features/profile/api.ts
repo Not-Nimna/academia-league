@@ -1,3 +1,4 @@
+import { saveParticipantCourses } from "@/lib/features/auth/api";
 import {
   persistLeaguesSession,
   readLeaguesAuthSession,
@@ -15,6 +16,28 @@ import type {
   ProfileUser,
 } from "@/lib/features/profile/types";
 
+function normalizeCourses(courses: string[]): string[] {
+  const seenCourses = new Set<string>();
+  const nextCourses: string[] = [];
+
+  for (const course of courses) {
+    const courseName = course.trim();
+    if (!courseName) {
+      continue;
+    }
+
+    const courseKey = courseName.toLowerCase();
+    if (seenCourses.has(courseKey)) {
+      continue;
+    }
+
+    seenCourses.add(courseKey);
+    nextCourses.push(courseName);
+  }
+
+  return nextCourses;
+}
+
 function mapSessionUserToProfile(user: User): ProfileUser {
   return {
     displayName: user.displayName,
@@ -25,6 +48,7 @@ function mapSessionUserToProfile(user: User): ProfileUser {
     year: user.year.charAt(0).toUpperCase() + user.year.slice(1),
     bio: user.bio,
     avatarUrl: user.avatarUrl,
+    courses: [...user.enrolledCourses],
     settings: {
       showProfilePublicly: user.settings.showProfilePublicly,
       showGpaOnProfile: user.settings.showGpaOnProfile,
@@ -58,6 +82,7 @@ export async function getProfileUser(): Promise<ProfileUser> {
     return {
       ...DEFAULT_PROFILE_FORM,
       avatarUrl: "",
+      courses: [],
       settings: {
         ...DEFAULT_PRIVACY_SETTINGS,
         notifications: DEFAULT_NOTIFICATION_SETTINGS,
@@ -112,6 +137,18 @@ export async function savePrivacyPreferences(
   }));
 
   return Promise.resolve(settings);
+}
+
+export async function saveProfileCourses(courses: string[]): Promise<string[]> {
+  const normalizedCourses = normalizeCourses(courses);
+  const session = readLeaguesAuthSession();
+
+  if (!session) {
+    return normalizedCourses;
+  }
+
+  const payload = await saveParticipantCourses(normalizedCourses);
+  return [...payload.user.enrolledCourses];
 }
 
 export function getProfileInitials(name: string): string {

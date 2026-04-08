@@ -11,6 +11,7 @@ DROP TABLE  IF EXISTS notifications         CASCADE;
 DROP TABLE  IF EXISTS activity_feed         CASCADE;
 DROP TABLE  IF EXISTS user_preferences      CASCADE;
 DROP TABLE  IF EXISTS invitations           CASCADE;
+DROP TABLE  IF EXISTS user_courses          CASCADE;
 DROP TABLE  IF EXISTS submissions           CASCADE;
 DROP TABLE  IF EXISTS scoring_rules         CASCADE;
 DROP TABLE  IF EXISTS points                CASCADE;
@@ -37,7 +38,17 @@ CREATE TABLE users (
   bio                   TEXT,
   notifications_enabled BOOLEAN       NOT NULL DEFAULT TRUE,
   profile_private       BOOLEAN       NOT NULL DEFAULT FALSE,
+  selected_mode         VARCHAR(20)   NOT NULL DEFAULT 'participant'
+                          CHECK (selected_mode IN ('participant', 'admin')),
   created_at            TIMESTAMPTZ   NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE user_courses (
+  id          SERIAL       PRIMARY KEY,
+  user_id     INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  course_name VARCHAR(150) NOT NULL,
+  created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, course_name)
 );
 
 CREATE TABLE leagues (

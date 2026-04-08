@@ -6,9 +6,9 @@ export const PROFILE_ROUTES = {
 import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabDefinition } from "@/lib/features/profile/types";
 
 export const PROFILE_TABS: readonly ProfileTabDefinition[] = [
-  { id: "personal", label: "Personal Information", shortLabel: "Personal" },
+  { id: "personal", label: "Personal", shortLabel: "Personal" },
   { id: "account", label: "Account", shortLabel: "Account" },
-  { id: "notifications", label: "Notifications", shortLabel: "Notifications" },
+  { id: "courses", label: "Courses", shortLabel: "Courses" },
   { id: "privacy", label: "Privacy", shortLabel: "Privacy" },
 ];
 

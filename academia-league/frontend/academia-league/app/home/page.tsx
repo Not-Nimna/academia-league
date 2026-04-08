@@ -1,9 +1,11 @@
- "use client";
+"use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { ArrowRight, ShieldCheck, Users } from "lucide-react";
 
-import { persistLeaguesMode, readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import { updateSelectedMode } from "@/lib/features/auth/api";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
 const homeEntryOptions = [
   {
@@ -34,8 +36,10 @@ const homeEntryOptions = [
 
 export default function HomePage() {
   const router = useRouter();
+  const [pendingMode, setPendingMode] = useState<"participant" | "admin" | null>(null);
+  const [errorMessage, setErrorMessage] = useState("");
 
-  const handleContinue = (mode: "participant" | "admin", href: string) => {
+  const handleContinue = async (mode: "participant" | "admin", href: string) => {
     const session = readLeaguesAuthSession();
 
     if (!session) {
@@ -43,16 +47,42 @@ export default function HomePage() {
       return;
     }
 
-    persistLeaguesMode(mode);
-    router.push(href);
+    setPendingMode(mode);
+
+    try {
+      const profileState = await updateSelectedMode(mode);
+      setErrorMessage("");
+
+      if (mode === "participant" && profileState.needsParticipantOnboarding) {
+        router.push("/participant-onboarding");
+        return;
+      }
+
+      router.push(href);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not update your access mode right now.",
+      );
+    } finally {
+      setPendingMode(null);
+    }
   };
 
   return (
     <main className="min-h-[calc(100vh-5rem)] bg-[#faf8f4] text-slate-900">
       <section className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6 lg:px-8">
+        {errorMessage ? (
+          <div className="mb-6 rounded-[1.5rem] border border-rose-200 bg-rose-50/80 px-5 py-4 text-sm text-rose-700 shadow-sm">
+            {errorMessage}
+          </div>
+        ) : null}
         <div className="grid gap-6 lg:grid-cols-2">
           {homeEntryOptions.map((option) => {
             const Icon = option.icon;
+            const mode = option.title === "Administrator" ? "admin" : "participant";
+            const isPending = pendingMode === mode;
 
             return (
               <article
@@ -81,15 +111,13 @@ export default function HomePage() {
                 <div className="mt-8 flex flex-col gap-3 border-t border-slate-200/80 pt-6 sm:flex-row sm:items-center sm:justify-between">
                   <button
                     type="button"
-                    onClick={() =>
-                      handleContinue(
-                        option.title === "Administrator" ? "admin" : "participant",
-                        option.href,
-                      )
-                    }
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#458bd1] px-6 py-3 text-sm font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition hover:bg-[#3b7fbe]"
+                    onClick={() => {
+                      void handleContinue(mode, option.href);
+                    }}
+                    disabled={pendingMode !== null}
+                    className="inline-flex items-center justify-center gap-2 rounded-full bg-[#458bd1] px-6 py-3 text-sm font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition hover:bg-[#3b7fbe] disabled:cursor-not-allowed disabled:opacity-70"
                   >
-                    {option.cta}
+                    {isPending ? "Checking setup..." : option.cta}
                     <ArrowRight className="h-4 w-4" />
                   </button>
                 </div>

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { Plus, Trash2 } from "lucide-react";
 
 import {
   Avatar,
@@ -19,22 +20,11 @@ import {
 import { cn } from "@/app/leagues/components/ui/cn";
 import { Input } from "@/app/leagues/components/ui/input";
 import { Label } from "@/app/leagues/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/app/leagues/components/ui/select";
 import { Switch } from "@/app/leagues/components/ui/switch";
 import { Textarea } from "@/app/leagues/components/ui/textarea";
 import { logoutUser } from "@/lib/features/auth/api";
 import { getProfileInitials } from "@/lib/features/profile/api";
-import {
-  PROFILE_TABS,
-  UNIVERSITY_OPTIONS,
-  YEAR_OPTIONS,
-} from "@/lib/features/profile/constants";
+import { PROFILE_TABS } from "@/lib/features/profile/constants";
 import { useProfileSettings } from "@/lib/features/profile/hooks";
 
 function ActionRow({
@@ -92,18 +82,16 @@ function SettingToggle({
 function TabButton({
   active,
   label,
-  shortLabel,
   onClick,
 }: Readonly<{
   active: boolean;
   label: string;
-  shortLabel: string;
   onClick: () => void;
 }>) {
   return (
     <button
       className={cn(
-        "flex w-full items-center justify-between rounded-[18px] px-4 py-3 text-left transition",
+        "flex w-full items-center rounded-[18px] px-4 py-3 text-left transition",
         active
           ? "bg-[#458bd1] text-white shadow-[0_10px_25px_-18px_rgba(69,139,209,0.7)]"
           : "bg-transparent text-slate-600 hover:bg-slate-100 hover:text-slate-900",
@@ -112,9 +100,6 @@ function TabButton({
       type="button"
     >
       <span className="text-sm font-semibold">{label}</span>
-      <span className="text-[11px] uppercase tracking-[0.18em] opacity-70">
-        {shortLabel}
-      </span>
     </button>
   );
 }
@@ -155,26 +140,85 @@ const fieldClassName =
 const readOnlyFieldClassName =
   "h-12 rounded-2xl border-slate-200 bg-slate-50/80 px-4 text-base text-slate-600 shadow-sm";
 
+function hasEnabledNotifications(settings: Record<string, boolean>) {
+  return Object.values(settings).some(Boolean);
+}
+
+function toggleAllSettings<T extends Record<string, boolean>>(
+  settings: T,
+  enabled: boolean,
+): T {
+  const nextSettings = { ...settings };
+
+  Object.keys(nextSettings).forEach((key) => {
+    nextSettings[key as keyof T] = enabled as T[keyof T];
+  });
+
+  return nextSettings;
+}
+
 export function ProfileView() {
   const router = useRouter();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const {
     currentTab,
+    courses,
+    coursesErrorMessage,
     formData,
     notificationSettings,
     privacySettings,
+    setCourses,
+    setCoursesErrorMessage,
     setFormData,
     setNotificationSettings,
     setPrivacySettings,
     setTab,
     user,
+    handleSaveCourses,
     handleSaveNotifications,
     handleSavePrivacy,
     handleSaveProfile,
+    resetCourses,
     resetNotificationSettings,
     resetPrivacySettings,
     resetProfileForm,
   } = useProfileSettings();
+  const notificationsEnabled = hasEnabledNotifications(notificationSettings);
+
+  const handleSavePrivacyTab = async () => {
+    await handleSavePrivacy();
+    await handleSaveNotifications();
+  };
+
+  const handleResetPrivacyTab = () => {
+    resetPrivacySettings();
+    resetNotificationSettings();
+  };
+
+  const updateCourse = (index: number, value: string) => {
+    setCourses(
+      courses.map((course, courseIndex) =>
+        courseIndex === index ? value : course,
+      ),
+    );
+    setCoursesErrorMessage("");
+  };
+
+  const addCourse = () => {
+    setCourses([...courses, ""]);
+    setCoursesErrorMessage("");
+  };
+
+  const removeCourse = (index: number) => {
+    if (courses.length === 1) {
+      setCourses([""]);
+      setCoursesErrorMessage("");
+      return;
+    }
+
+    setCourses(courses.filter((_, courseIndex) => courseIndex !== index));
+    setCoursesErrorMessage("");
+  };
 
   async function handleLogout() {
     if (isLoggingOut) {
@@ -207,7 +251,6 @@ export function ProfileView() {
                   active={currentTab === tab.id}
                   label={tab.label}
                   onClick={() => setTab(tab.id)}
-                  shortLabel={tab.shortLabel}
                 />
               ))}
             </div>
@@ -287,50 +330,6 @@ export function ProfileView() {
                     />
                   </label>
 
-                  <div className="space-y-2.5">
-                    <Label className="text-sm font-semibold text-slate-800">
-                      University
-                    </Label>
-                    <Select
-                      onValueChange={(value) =>
-                        setFormData({ ...formData, university: value })
-                      }
-                      value={formData.university}
-                    >
-                      <SelectTrigger className={fieldClassName}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {UNIVERSITY_OPTIONS.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    <Label className="text-sm font-semibold text-slate-800">Year</Label>
-                    <Select
-                      onValueChange={(value) =>
-                        setFormData({ ...formData, year: value })
-                      }
-                      value={formData.year}
-                    >
-                      <SelectTrigger className={fieldClassName}>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {YEAR_OPTIONS.map((option) => (
-                          <SelectItem key={option} value={option}>
-                            {option}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-
                   <label className="space-y-2.5 md:col-span-2">
                     <Label className="text-sm font-semibold text-slate-800">Bio</Label>
                     <Textarea
@@ -353,15 +352,15 @@ export function ProfileView() {
                 description="Review your current login details."
                 title="Account"
               >
-                <div className="space-y-6">
-                  <label className="space-y-2.5">
+                <div className="flex flex-col gap-6">
+                  <label className="flex flex-col gap-2.5">
                     <Label className="text-sm font-semibold text-slate-800">
                       Username
                     </Label>
                     <Input className={readOnlyFieldClassName} readOnly value={formData.username} />
                   </label>
 
-                  <label className="space-y-2.5">
+                  <label className="flex flex-col gap-2.5">
                     <Label className="text-sm font-semibold text-slate-800">Email</Label>
                     <Input className={readOnlyFieldClassName} readOnly value={formData.email} />
                   </label>
@@ -388,74 +387,79 @@ export function ProfileView() {
               </SurfaceCard>
             ) : null}
 
-            {currentTab === "notifications" ? (
+            {currentTab === "courses" ? (
               <SurfaceCard
-                className="max-w-4xl"
-                description="Control how the app contacts you about league activity."
-                title="Notifications"
+                className="max-w-5xl"
+                description="Add or remove the courses tied to your participant profile."
+                title="Course Enrollment"
               >
-                <div className="space-y-4">
-                  <SettingToggle
-                    checked={notificationSettings.scoreUpdates}
-                    description="Get notified when new scores are posted."
-                    label="Score Updates"
-                    onChange={(checked) =>
-                      setNotificationSettings({
-                        ...notificationSettings,
-                        scoreUpdates: checked,
-                      })
-                    }
-                  />
-                  <SettingToggle
-                    checked={notificationSettings.leaderboardChanges}
-                    description="Alert when your ranking changes."
-                    label="Leaderboard Changes"
-                    onChange={(checked) =>
-                      setNotificationSettings({
-                        ...notificationSettings,
-                        leaderboardChanges: checked,
-                      })
-                    }
-                  />
-                  <SettingToggle
-                    checked={notificationSettings.draftReminders}
-                    description="Reminders before draft deadlines."
-                    label="Draft Reminders"
-                    onChange={(checked) =>
-                      setNotificationSettings({
-                        ...notificationSettings,
-                        draftReminders: checked,
-                      })
-                    }
-                  />
-                  <SettingToggle
-                    checked={notificationSettings.leagueInvitations}
-                    description="Notifications for new league invites."
-                    label="League Invitations"
-                    onChange={(checked) =>
-                      setNotificationSettings({
-                        ...notificationSettings,
-                        leagueInvitations: checked,
-                      })
-                    }
-                  />
-                  <SettingToggle
-                    checked={notificationSettings.weeklySummary}
-                    description="Weekly performance summary emails."
-                    label="Weekly Summary"
-                    onChange={(checked) =>
-                      setNotificationSettings({
-                        ...notificationSettings,
-                        weeklySummary: checked,
-                      })
-                    }
-                  />
+                <div className="space-y-5">
+                  {courses.map((course, index) => (
+                    <div
+                      key={index}
+                      className="rounded-[28px] border border-slate-200 bg-slate-50/70 p-5 shadow-sm"
+                    >
+                      <Label className="text-sm font-semibold text-slate-800">
+                        Course {index + 1}
+                      </Label>
+                      <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center">
+                        <Input
+                          className="h-14 flex-1 rounded-[22px] border-slate-200 bg-white px-5 text-base shadow-sm"
+                          onChange={(event) => updateCourse(index, event.target.value)}
+                          placeholder="Example: SENG 513"
+                          value={course}
+                        />
+                        <Button
+                          className="rounded-full border-slate-200 bg-white px-5 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                          onClick={() => removeCourse(index)}
+                          type="button"
+                          variant="outline"
+                        >
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <ActionRow
-                  onCancel={resetNotificationSettings}
-                  onSave={handleSaveNotifications}
-                />
+                {coursesErrorMessage ? (
+                  <p className="mt-5 rounded-[20px] border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+                    {coursesErrorMessage}
+                  </p>
+                ) : null}
+
+                <div className="mt-8 flex flex-col gap-3 border-t border-slate-200/80 pt-6 xl:flex-row xl:items-center xl:justify-between">
+                  <Button
+                    className="rounded-full border-slate-200 bg-white px-5 text-slate-700 hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700"
+                    onClick={addCourse}
+                    type="button"
+                    variant="outline"
+                  >
+                    <Plus className="mr-2 h-4 w-4" />
+                    Add another course
+                  </Button>
+
+                  <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                    <Button
+                      className="rounded-full border-[#ddd5c6] bg-white px-5 text-slate-700 hover:bg-slate-50"
+                      onClick={resetCourses}
+                      type="button"
+                      variant="outline"
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      className="rounded-full bg-[#458bd1] px-6 text-white hover:bg-[#3b7fbe]"
+                      onClick={() => {
+                        void handleSaveCourses();
+                      }}
+                      type="button"
+                    >
+                      Save Courses
+                    </Button>
+                  </div>
+                </div>
               </SurfaceCard>
             ) : null}
 
@@ -466,6 +470,16 @@ export function ProfileView() {
                 title="Privacy"
               >
                 <div className="space-y-4">
+                  <SettingToggle
+                    checked={notificationsEnabled}
+                    description="Turn all league notifications on or off."
+                    label="Notifications"
+                    onChange={(checked) =>
+                      setNotificationSettings(
+                        toggleAllSettings(notificationSettings, checked),
+                      )
+                    }
+                  />
                   <SettingToggle
                     checked={privacySettings.showProfilePublicly}
                     description="Allow other players to view your profile."
@@ -501,7 +515,10 @@ export function ProfileView() {
                   />
                 </div>
 
-                <ActionRow onCancel={resetPrivacySettings} onSave={handleSavePrivacy} />
+                <ActionRow
+                  onCancel={handleResetPrivacyTab}
+                  onSave={handleSavePrivacyTab}
+                />
               </SurfaceCard>
             ) : null}
           </main>

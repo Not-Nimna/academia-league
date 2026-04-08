@@ -20,8 +20,13 @@ const USER_PROFILE_SELECT = `
     role,
     display_name,
     avatar_url,
+    major,
+    university,
+    year,
+    bio,
     notifications_enabled,
     profile_private,
+    selected_mode,
     created_at
   FROM users
 `;
@@ -38,6 +43,10 @@ function validatePassword(password) {
   return typeof password === 'string' && password.trim().length >= MIN_PASSWORD_LENGTH;
 }
 
+function normalizeSelectedMode(selectedMode) {
+  return selectedMode === 'admin' ? 'admin' : 'participant';
+}
+
 function getJwtSecret() {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured');
@@ -46,7 +55,19 @@ function getJwtSecret() {
   return process.env.JWT_SECRET;
 }
 
-function toUserPayload(user) {
+async function getUserCourses(userId, db = pool) {
+  const result = await db.query(
+    `SELECT course_name
+     FROM user_courses
+     WHERE user_id = $1
+     ORDER BY created_at ASC, id ASC`,
+    [userId],
+  );
+
+  return result.rows.map((row) => row.course_name);
+}
+
+function toUserPayload(user, courses = []) {
   return {
     id: user.id,
     username: user.username,
@@ -60,6 +81,8 @@ function toUserPayload(user) {
     bio: user.bio,
     notifications_enabled: user.notifications_enabled,
     profile_private: user.profile_private,
+    selected_mode: user.selected_mode,
+    courses,
     created_at: user.created_at,
   };
 }
@@ -91,6 +114,8 @@ async function createSessionForUser(userId, db = pool) {
     throw new Error('User not found');
   }
 
+  const courses = await getUserCourses(user.id, db);
+
   const token = buildAccessToken(user);
   const refreshToken = buildRefreshToken(user.id);
 
@@ -103,7 +128,8 @@ async function createSessionForUser(userId, db = pool) {
   return {
     token,
     refreshToken,
-    user: toUserPayload(user),
+    user: toUserPayload(user, courses),
+    needsParticipantOnboarding: user.selected_mode === 'participant' && courses.length === 0,
   };
 }
 
@@ -141,7 +167,9 @@ router.post('/register', async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   const password = String(req.body?.password || '');
   const displayName = String(req.body?.displayName || '').trim();
+  const major = String(req.body?.major || '').trim().slice(0, 100);
   const requestedRole = req.body?.role === 'league_admin' ? 'league_admin' : 'student';
+  const selectedMode = normalizeSelectedMode(req.body?.selectedMode);
 
   if (!username || !email || !password) {
     return res.status(400).json({ error: 'Username, email, and password are required' });
@@ -173,10 +201,18 @@ router.post('/register', async (req, res) => {
 
     const passwordHash = await bcrypt.hash(password, 10);
     const createdUser = await client.query(
-      `INSERT INTO users (username, email, password_hash, role, display_name)
-       VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO users (username, email, password_hash, role, display_name, major, selected_mode)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id`,
-      [username, email, passwordHash, requestedRole, displayName || null],
+      [
+        username,
+        email,
+        passwordHash,
+        requestedRole,
+        displayName || null,
+        major || null,
+        selectedMode,
+      ],
     );
 
     const session = await createSessionForUser(createdUser.rows[0].id, client);
@@ -195,6 +231,7 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   const identifier = req.body?.identifier || req.body?.email || req.body?.username;
   const password = String(req.body?.password || '');
+  const selectedMode = req.body?.selectedMode;
 
   if (!identifier || !password) {
     return res.status(400).json({ error: 'Username or email and password are required' });
@@ -209,6 +246,13 @@ router.post('/login', async (req, res) => {
     const validPassword = await passwordMatches(user, password);
     if (!validPassword) {
       return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    if (selectedMode === 'participant' || selectedMode === 'admin') {
+      await pool.query('UPDATE users SET selected_mode = $1 WHERE id = $2', [
+        normalizeSelectedMode(selectedMode),
+        user.id,
+      ]);
     }
 
     const session = await createSessionForUser(user.id);
@@ -298,7 +342,11 @@ router.get('/me', verifyToken, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    return res.json({ user: toUserPayload(user) });
+    const courses = await getUserCourses(user.id);
+    return res.json({
+      user: toUserPayload(user, courses),
+      needsParticipantOnboarding: user.selected_mode === 'participant' && courses.length === 0,
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: 'Server error' });

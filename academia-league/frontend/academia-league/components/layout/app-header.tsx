@@ -31,7 +31,7 @@ function isActivePath(pathname: string, matches: readonly string[]) {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const [session, setSession] = useState(() => readLeaguesAuthSession());
+  const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
   const username = session?.user.username ?? null;
   const isAdmin = session?.mode === "admin";
   const isAuthRoute =
@@ -60,7 +60,7 @@ export function AppHeader() {
       window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
       window.removeEventListener("storage", syncSession);
     };
-  }, [pathname]);
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#ddd5c6] bg-[#faf8f4]/95 backdrop-blur">

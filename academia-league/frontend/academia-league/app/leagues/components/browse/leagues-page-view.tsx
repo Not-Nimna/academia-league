@@ -8,7 +8,11 @@ import { CreateLeagueDialog } from "@/app/admin/create-new-league/components/cre
 import { Button } from "@/app/leagues/components/ui/button";
 import { Input } from "@/app/leagues/components/ui/input";
 import { persistSelectedAdminLeagueId } from "@/lib/features/admin/hooks";
-import { LEAGUES_API, readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import {
+  LEAGUES_API,
+  LEAGUES_SESSION_UPDATED_EVENT,
+  readLeaguesAuthSession,
+} from "@/lib/features/leagues/api";
 import type { League } from "@/lib/features/leagues/types";
 
 import { LeagueCard } from "./league-card";
@@ -252,7 +256,33 @@ function ParticipantLeaguesView() {
 }
 
 export function LeaguesPageView() {
-  const session = readLeaguesAuthSession();
+  const [hasHydrated, setHasHydrated] = useState(false);
+  const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
+
+  useEffect(() => {
+    const syncSession = () => {
+      setSession(readLeaguesAuthSession());
+      setHasHydrated(true);
+    };
+
+    syncSession();
+    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
+    window.addEventListener("storage", syncSession);
+
+    return () => {
+      window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
+      window.removeEventListener("storage", syncSession);
+    };
+  }, []);
+
+  if (!hasHydrated) {
+    return (
+      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#faf8f4] text-slate-500">
+        Loading leagues...
+      </div>
+    );
+  }
+
   const isAdmin = session?.mode === "admin";
 
   if (isAdmin) {

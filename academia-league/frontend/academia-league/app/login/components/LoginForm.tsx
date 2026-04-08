@@ -24,15 +24,19 @@ export function LoginForm({
     setIsSubmitting(true);
 
     try {
-      const authenticatedUser = await authenticateUser(identifier, password);
+      const authenticatedUser = await authenticateUser(
+        identifier,
+        password,
+        selectedMode,
+      );
       setErrorMessage("");
       persistLeaguesSession({
-        mode: selectedMode,
+        mode: authenticatedUser.mode,
         user: authenticatedUser.user,
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
       });
-      router.push(selectedMode === "admin" ? "/admin" : "/home");
+      router.push(authenticatedUser.redirectTo);
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -74,13 +78,25 @@ export function LoginForm({
           <p className="text-sm text-destructive">{errorMessage}</p>
         ) : null}
 
-        <div className="text-center">
-          <Link
-            href={AUTH_ROUTES.recoverPassword}
-            className="text-sm font-medium text-sky-600 underline underline-offset-4"
-          >
-            Recover password
-          </Link>
+        <div className="space-y-3 pt-2 text-center">
+          <p className="text-sm text-slate-500">
+            Forgot password?{" "}
+            <Link
+              href={AUTH_ROUTES.recoverPassword}
+              className="font-medium text-sky-600 underline underline-offset-4"
+            >
+              Recover password
+            </Link>
+          </p>
+          <p className="text-sm text-slate-500">
+            Don&apos;t have an account?{" "}
+            <Link
+              href={AUTH_ROUTES.signUp}
+              className="font-medium text-sky-600 underline underline-offset-4"
+            >
+              Register here
+            </Link>
+          </p>
         </div>
 
         <button

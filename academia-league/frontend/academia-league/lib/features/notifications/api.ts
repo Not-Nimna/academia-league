@@ -1,4 +1,5 @@
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import type { NotificationSettings as UserNotificationSettings } from "@/lib/features/leagues/types";
 import type { Notification } from "@/lib/features/notifications/types";
 
 const API_BASE_URL =
@@ -104,6 +105,17 @@ function mapNotification(raw: Record<string, unknown>): Notification {
   };
 }
 
+function notificationsAreEnabled(
+  settings: UserNotificationSettings | undefined,
+): boolean {
+  if (!settings) {
+    return true;
+  }
+
+  const values = Object.values(settings);
+  return values.length === 0 ? true : values.some(Boolean);
+}
+
 async function notificationsFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const session = readLeaguesAuthSession();
   if (!session?.token) {
@@ -128,13 +140,18 @@ async function notificationsFetch<T>(path: string, init?: RequestInit): Promise<
 }
 
 export async function fetchNotifications(): Promise<Notification[]> {
+  const session = readLeaguesAuthSession();
+
+  if (!notificationsAreEnabled(session?.user.settings.notifications)) {
+    return [];
+  }
+
   try {
     const payload = await notificationsFetch<{ notifications: Record<string, unknown>[] }>(
       "/api/v1/notifications",
     );
     return payload.notifications.map((notification) => mapNotification(notification));
   } catch {
-    const session = readLeaguesAuthSession();
     const currentUserId = session?.user.id;
 
     return mockNotifications

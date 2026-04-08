@@ -61,6 +61,17 @@ function normalizeUserRole(role: unknown): User['role'] {
   return 'participant'
 }
 
+function normalizeSelectedMode(
+  selectedMode: unknown,
+  fallbackRole?: unknown,
+): User['selectedMode'] {
+  if (selectedMode === 'admin' || selectedMode === 'participant') {
+    return selectedMode
+  }
+
+  return normalizeUserRole(fallbackRole) === 'admin' ? 'admin' : 'participant'
+}
+
 function normalizeDateString(value: unknown, fallback = '') {
   if (typeof value === 'string') {
     return value.slice(0, 10)
@@ -119,6 +130,15 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
         ? rawUser.gpa
         : undefined,
     role: normalizeUserRole(rawUser?.role),
+    selectedMode: normalizeSelectedMode(
+      rawUser?.selected_mode ?? rawUser?.selectedMode,
+      rawUser?.role,
+    ),
+    enrolledCourses: Array.isArray(rawUser?.courses)
+      ? rawUser.courses.map((course) => String(course))
+      : Array.isArray(rawUser?.enrolledCourses)
+        ? rawUser.enrolledCourses.map((course) => String(course))
+        : [],
     settings: {
       showProfilePublicly: true,
       showGpaOnProfile: true,
@@ -455,22 +475,24 @@ export function readLeaguesAuthSession(): LeaguesAuthSession | null {
 
     const parsed = JSON.parse(saved) as Partial<LeaguesAuthSession & User>
     if (parsed && typeof parsed === 'object' && parsed.user) {
+      const user = normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>)
       const mode =
         parsed.mode === 'admin' || parsed.mode === 'participant'
           ? parsed.mode
-          : 'participant'
+          : user.selectedMode
 
       return {
         token: parsed.token,
         refreshToken: parsed.refreshToken,
         mode,
-        user: normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>),
+        user,
       }
     }
 
+    const user = normalizeBackendUser(parsed as unknown as Partial<JsonRecord>)
     return {
-      mode: 'participant',
-      user: normalizeBackendUser(parsed as unknown as Partial<JsonRecord>),
+      mode: user.selectedMode,
+      user,
     }
   } catch {
     window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
@@ -494,14 +516,20 @@ export function persistLeaguesSession(session: User | LeaguesAuthSession | null)
   }
 
   if ('user' in session) {
-    window.localStorage.setItem(LEAGUES_SESSION_STORAGE_KEY, JSON.stringify(session))
+    window.localStorage.setItem(
+      LEAGUES_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        ...session,
+        mode: session.mode ?? session.user.selectedMode,
+      }),
+    )
     window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
     return
   }
 
   window.localStorage.setItem(
     LEAGUES_SESSION_STORAGE_KEY,
-    JSON.stringify({ user: session }),
+    JSON.stringify({ mode: session.selectedMode, user: session }),
   )
   window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
 }
@@ -521,6 +549,10 @@ export function persistLeaguesMode(mode: 'participant' | 'admin') {
     JSON.stringify({
       ...session,
       mode,
+      user: {
+        ...session.user,
+        selectedMode: mode,
+      },
     }),
   )
   window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
