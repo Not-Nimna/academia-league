@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react'
 
 import { Button } from '@/app/leagues/components/ui/button'
 import { cn } from '@/app/leagues/components/ui/cn'
+
 import {
   Select,
   SelectContent,
@@ -14,6 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/app/leagues/components/ui/select'
+
+import { Switch } from '@/app/leagues/components/ui/switch'
+import { ACTIVITY_ROUTES } from '@/lib/features/activity/constants'
+
 import { ADMIN_TABS } from '@/lib/features/admin/constants'
 import { AdminWorkspaceProvider, useAdminWorkspace } from '@/lib/features/admin/hooks'
 import { NotificationBellDropdown } from '@/components/notifications/notification-bell-dropdown'
@@ -51,6 +56,7 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
               href="/home"
               className="flex items-center gap-3 text-slate-800 transition-opacity hover:opacity-90"
             >
+
               <span className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-[0_8px_22px_rgba(15,23,42,0.12)]">
                 <Image
                   src="/grad_cap.png"
@@ -89,6 +95,7 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
                   <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
                   <circle cx="12" cy="7" r="4" />
                 </svg>
+
               </Link>
             </div>
           </div>

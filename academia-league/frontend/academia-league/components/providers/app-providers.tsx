@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { NotificationInboxProvider } from "@/app/notifications/components/notification-inbox-provider";
+import { NotificationInboxProvider } from "@/components/notifications/notification-inbox-provider";
 import { AppHeader } from "@/components/layout/app-header";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {

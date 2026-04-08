@@ -8,10 +8,6 @@ import type {
 type NotificationMappedTypeFilter = Exclude<NotificationTypeFilter, "all">;
 
 export const NOTIFICATIONS_FEATURE_KEY = "notifications" as const;
-export const NOTIFICATIONS_ROUTES = {
-  inbox: "/notifications",
-  profile: "/profile",
-} as const;
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferenceSettings = {
   scoreUpdates: true,

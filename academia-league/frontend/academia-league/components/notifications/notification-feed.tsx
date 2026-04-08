@@ -14,7 +14,7 @@ import {
   formatNotificationDate,
   notificationTypeLabel,
 } from "@/lib/features/notifications/hooks";
-import { useNotificationInbox } from "@/app/notifications/components/notification-inbox-provider";
+import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
 import type { NotificationType } from "@/lib/features/notifications/types";
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
