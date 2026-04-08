@@ -63,59 +63,59 @@ export function GradeSubmissionsTab() {
     return (
         <div className="space-y-6">
             <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="bg-card border border-border">
+                <TabsList className="rounded-full border border-[#ddd5c6] bg-white/92 p-1 shadow-sm">
                     <TabsTrigger
                         value="my"
-                        className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        className="rounded-full data-[state=active]:bg-[#458bd1] data-[state=active]:text-white"
                     >
                         My Submissions
                     </TabsTrigger>
                     <TabsTrigger
                         value="team"
-                        className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        className="rounded-full data-[state=active]:bg-[#458bd1] data-[state=active]:text-white"
                     >
                         Team Submissions
                     </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="my" className="mt-6">
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">My Grade Submissions</CardTitle>
+                    <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+                        <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+                            <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">My Grade Submissions</CardTitle>
                         </CardHeader>
                         <CardContent className="p-0">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>COURSE / ASSESSMENT</TableHead>
-                                        <TableHead>GRADE</TableHead>
-                                        <TableHead>EVIDENCE</TableHead>
-                                        <TableHead>STATUS</TableHead>
-                                        <TableHead>SUBMITTED</TableHead>
-                                        <TableHead>ACTIONS</TableHead>
+                                        <TableHead className="px-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Course / Assessment</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Grade</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Evidence</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Status</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Submitted</TableHead>
+                                        <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {mockGradeSubmissions.map(submission => (
                                         <TableRow key={submission.id}>
-                                            <TableCell>
+                                            <TableCell className="px-6">
                                                 <div>
-                                                    <p className="font-medium">{submission.courseCode}</p>
-                                                    <p className="text-sm text-muted-foreground">{submission.courseName}</p>
+                                                    <p className="font-medium text-slate-900">{submission.courseCode}</p>
+                                                    <p className="text-sm text-slate-500">{submission.courseName}</p>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
                                                 <span className="font-semibold">{submission.grade}</span>
                                             </TableCell>
                                             <TableCell>
-                                                <Button variant="link" size="sm" className="p-0 h-auto text-primary">
+                                                <Button variant="link" size="sm" className="p-0 h-auto text-sky-600">
                                                     <Paperclip className="h-3 w-3 mr-1" />
                                                     {submission.evidenceUrl}
                                                 </Button>
                                             </TableCell>
                                             <TableCell>{getStatusBadge(submission.status)}</TableCell>
-                                            <TableCell className="text-muted-foreground">{submission.submittedAt}</TableCell>
-                                            <TableCell>
+                                            <TableCell className="text-slate-500">{submission.submittedAt}</TableCell>
+                                            <TableCell className="pr-6">
                                                 <div className="flex items-center gap-1">
                                                     <Button variant="ghost" size="icon" className="h-8 w-8">
                                                         <Eye className="h-4 w-4" />
@@ -141,7 +141,7 @@ export function GradeSubmissionsTab() {
 
                     {/* Rejected submission detail */}
                     {mockGradeSubmissions.filter((s) => s.status === 'rejected').map(submission => (
-                        <Card key={submission.id} className="border-destructive/30 bg-destructive/5">
+                        <Card key={submission.id} className="rounded-[24px] border-rose-200 bg-rose-50/70 py-0 shadow-sm">
                             <CardContent className="p-4">
                                 <div className="flex items-start gap-3">
                                     <div className="h-8 w-8 rounded-full bg-destructive/10 flex items-center justify-center">
@@ -152,7 +152,7 @@ export function GradeSubmissionsTab() {
                                         <p className="text-sm text-muted-foreground mt-1">
                                             {submission.rejectionReason}
                                         </p>
-                                        <Button variant="outline" size="sm" className="mt-3">
+                                        <Button variant="outline" size="sm" className="mt-3 rounded-full border-[#ddd5c6] bg-white">
                                             Resubmit Evidence
                                         </Button>
                                     </div>
@@ -163,38 +163,38 @@ export function GradeSubmissionsTab() {
                 </TabsContent>
 
                 <TabsContent value="team" className="mt-6">
-                    <Card>
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-base">Team Grade Submissions</CardTitle>
+                    <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+                        <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+                            <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">Team Grade Submissions</CardTitle>
                         </CardHeader>
                         <CardContent className="p-0">
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>PLAYER</TableHead>
-                                        <TableHead>COURSE / ASSESSMENT</TableHead>
-                                        <TableHead>GRADE</TableHead>
-                                        <TableHead>STATUS</TableHead>
-                                        <TableHead>SUBMITTED</TableHead>
+                                        <TableHead className="px-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Player</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Course / Assessment</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Grade</TableHead>
+                                        <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Status</TableHead>
+                                        <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Submitted</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {teamSubmissions.map((submission, idx) => (
                                         <TableRow key={`${submission.id}-${idx}`}>
-                                            <TableCell>
-                                                <span className="font-medium">{submission.playerName}</span>
+                                            <TableCell className="px-6">
+                                                <span className="font-medium text-slate-900">{submission.playerName}</span>
                                             </TableCell>
                                             <TableCell>
                                                 <div>
-                                                    <p className="font-medium">{submission.courseCode}</p>
-                                                    <p className="text-sm text-muted-foreground">{submission.courseName}</p>
+                                                    <p className="font-medium text-slate-900">{submission.courseCode}</p>
+                                                    <p className="text-sm text-slate-500">{submission.courseName}</p>
                                                 </div>
                                             </TableCell>
                                             <TableCell>
                                                 <span className="font-semibold">{submission.grade}</span>
                                             </TableCell>
                                             <TableCell>{getStatusBadge(submission.status)}</TableCell>
-                                            <TableCell className="text-muted-foreground">{submission.submittedAt}</TableCell>
+                                            <TableCell className="pr-6 text-slate-500">{submission.submittedAt}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>

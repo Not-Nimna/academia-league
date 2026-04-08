@@ -108,15 +108,28 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
   }, [])
 
   const removeLeague = useCallback((leagueId: string) => {
-    setLeagues((current) => current.filter((league) => league.id !== leagueId))
-    setSelectedLeagueId((current) => (current === leagueId ? '' : current))
+    setLeagues((current) => {
+      const nextLeagues = current.filter((league) => league.id !== leagueId)
+
+      setSelectedLeagueId((selectedId) => {
+        if (selectedId !== leagueId) {
+          return selectedId
+        }
+
+        return nextLeagues[0]?.id ?? ''
+      })
+
+      return nextLeagues
+    })
   }, [])
 
   const value = useMemo<AdminWorkspaceContextValue>(
     () => ({
       isLoading,
       leagues,
+      selectedLeagueId,
       selectedLeague,
+      selectLeague: setSelectedLeagueId,
       createLeague,
       updateLeague,
       replaceLeague,
@@ -130,6 +143,7 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       refreshLeagues,
       removeLeague,
       replaceLeague,
+      selectedLeagueId,
       selectedLeague,
       updateLeague,
     ],

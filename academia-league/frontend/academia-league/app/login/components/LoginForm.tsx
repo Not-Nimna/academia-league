@@ -2,21 +2,44 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 
 import { authenticateUser } from "@/lib/features/auth/api";
-import {
-  AUTH_DEMO_CREDENTIALS,
-  AUTH_ROUTES,
-} from "@/lib/features/auth/constants";
+import { AUTH_DEMO_CREDENTIALS, AUTH_ROUTES } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
 
-export function LoginForm() {
+interface LoginFormProps {
+  presetRole?: "admin" | "participant" | null;
+}
+
+export function LoginForm({ presetRole = null }: LoginFormProps) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const presetAccount = useMemo(() => {
+    if (presetRole === "admin") {
+      return AUTH_DEMO_CREDENTIALS.adminExisting;
+    }
+
+    if (presetRole === "participant") {
+      return AUTH_DEMO_CREDENTIALS.participant;
+    }
+
+    return null;
+  }, [presetRole]);
+
+  useEffect(() => {
+    if (!presetAccount) {
+      return;
+    }
+
+    setIdentifier(presetAccount.identifier);
+    setPassword(presetAccount.password);
+    setErrorMessage("");
+  }, [presetAccount]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,25 +58,32 @@ export function LoginForm() {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Sign in failed. Use one of the seeded accounts below.",
+          : "Sign in failed. Please check your credentials and try again.",
       );
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const fillDemoAccount = (mode: "participant" | "admin") => {
-    const account = AUTH_DEMO_CREDENTIALS[mode];
-    setIdentifier(account.identifier);
-    setPassword(account.password);
-    setErrorMessage("");
-  };
-
   return (
-    <div className="mt-10 w-full max-w-[33rem] rounded-[1.75rem] border bg-card/95 p-8 shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur sm:p-10">
-      <p className="text-center text-[2.35rem] font-light tracking-[-0.04em] text-muted-foreground sm:text-[2.7rem]">
+    <div className="w-full max-w-[36rem] rounded-[28px] border border-[#ddd5c6] bg-white/92 p-8 shadow-[0_24px_70px_-38px_rgba(15,23,42,0.18)] sm:p-10">
+      <p className="text-center text-[2.2rem] font-light tracking-[-0.04em] text-slate-500 sm:text-[2.5rem]">
         Welcome! Login to continue
       </p>
+
+      {presetAccount ? (
+        <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 text-sm text-sky-800">
+          <p className="font-medium">
+            {presetRole === "admin"
+              ? "Administrator login selected"
+              : "League participant login selected"}
+          </p>
+          <p className="mt-1 text-sky-700/90">
+            The form has been prefilled with the matching demo account. Sign in
+            to continue to the correct workspace.
+          </p>
+        </div>
+      ) : null}
 
       <form className="mt-12 space-y-6" onSubmit={handleSubmit}>
         <input
@@ -61,7 +91,7 @@ export function LoginForm() {
           placeholder="enter username / email"
           value={identifier}
           onChange={(event) => setIdentifier(event.target.value)}
-          className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+          className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-5 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
         />
 
         <input
@@ -69,7 +99,7 @@ export function LoginForm() {
           placeholder="password"
           value={password}
           onChange={(event) => setPassword(event.target.value)}
-          className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
+          className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-5 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
         />
 
         {errorMessage ? (
@@ -79,7 +109,7 @@ export function LoginForm() {
         <div className="text-center">
           <Link
             href={AUTH_ROUTES.recoverPassword}
-            className="text-sm font-medium text-primary underline underline-offset-4"
+            className="text-sm font-medium text-sky-600 underline underline-offset-4"
           >
             Recover password
           </Link>
@@ -88,62 +118,11 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={isSubmitting}
-          className="mx-auto block h-12 w-full rounded-xl bg-primary px-6 text-base font-medium text-primary-foreground shadow-sm transition-colors hover:bg-primary/90"
+          className="mx-auto block h-12 w-full rounded-full bg-[#458bd1] px-6 text-base font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition-colors hover:bg-[#3b7fbe]"
         >
           {isSubmitting ? "Logging in..." : "Login"}
         </button>
       </form>
-
-      <div className="mt-8 rounded-2xl border border-border bg-muted/40 p-4">
-        <p className="text-sm font-medium text-foreground">Demo accounts</p>
-        <div className="mt-3 grid gap-3">
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("participant")}
-            className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent"
-          >
-            <p className="text-sm font-medium text-foreground">
-              {AUTH_DEMO_CREDENTIALS.participant.label}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.participant.identifier} /{" "}
-              {AUTH_DEMO_CREDENTIALS.participant.password}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => fillDemoAccount("admin")}
-            className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent"
-          >
-            <p className="text-sm font-medium text-foreground">
-              {AUTH_DEMO_CREDENTIALS.admin.label}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.admin.identifier} /{" "}
-              {AUTH_DEMO_CREDENTIALS.admin.password}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIdentifier(AUTH_DEMO_CREDENTIALS.adminExisting.identifier);
-              setPassword(AUTH_DEMO_CREDENTIALS.adminExisting.password);
-              setErrorMessage("");
-            }}
-            className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent"
-          >
-            <p className="text-sm font-medium text-foreground">
-              {AUTH_DEMO_CREDENTIALS.adminExisting.label}
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.adminExisting.identifier} /{" "}
-              {AUTH_DEMO_CREDENTIALS.adminExisting.password}
-            </p>
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-10 h-px w-full bg-border" />
     </div>
   );
 }
