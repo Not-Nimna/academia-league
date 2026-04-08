@@ -1,8 +1,6 @@
+import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type { Notification } from "@/lib/features/notifications/types";
-
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
 
 const mockNotifications: Notification[] = [
   {
@@ -104,27 +102,8 @@ function mapNotification(raw: Record<string, unknown>): Notification {
   };
 }
 
-async function notificationsFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const session = readLeaguesAuthSession();
-  if (!session?.token) {
-    throw new Error("No authenticated session");
-  }
-
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.token}`,
-      ...(init?.headers ?? {}),
-    },
-  });
-
-  const payload = (await response.json()) as T & { error?: string };
-  if (!response.ok) {
-    throw new Error(payload.error || "Request failed");
-  }
-
-  return payload;
+function notificationsFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  return authenticatedJsonFetch<T>(path, init);
 }
 
 export async function fetchNotifications(): Promise<Notification[]> {

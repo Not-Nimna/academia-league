@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
+import { ACTIVITY_ROUTES } from "@/lib/features/activity/constants";
 import {
   NOTIFICATION_STATUS_FILTERS,
   NOTIFICATION_TYPE_FILTERS,
@@ -10,9 +12,14 @@ import {
   filterNotifications,
   formatNotificationDate,
   notificationTypeLabel,
+  type UseNotificationsResult,
 } from "@/lib/features/notifications/hooks";
 import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
-import type { NotificationType } from "@/lib/features/notifications/types";
+import type { Notification, NotificationType } from "@/lib/features/notifications/types";
+
+const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS.filter(
+  (f) => f.value === "all" || f.value === "grades",
+);
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
   const className = "h-5 w-5 shrink-0";
@@ -113,33 +120,104 @@ const chipActive = "border-primary bg-primary text-primary-foreground";
 const chipInactive = "border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground";
 const cardShell = "rounded-xl border bg-card p-4 shadow-sm";
 
+export type NotificationFeedVariant = "notifications" | "activity";
+
+function NotificationFeedItem({
+  notification,
+  feedVariant,
+  markAsRead,
+}: {
+  notification: Notification;
+  feedVariant: NotificationFeedVariant;
+  markAsRead: (id: string) => void;
+}) {
+  const shellClass = `${cardShell} transition-colors ${!notification.isRead ? "border-primary/40 bg-accent/30" : ""}${feedVariant === "activity" ? " block hover:bg-accent/15" : ""}`;
+
+  const body = (
+    <div className="flex items-start gap-4">
+      <div className="mt-0.5">
+        <NotificationTypeIcon type={notification.type} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <span className={`font-semibold ${notification.type === "grade_approved" ? "text-emerald-600" : notification.type === "grade_rejected" ? "text-red-600" : "text-foreground"}`}>
+            {notification.title}
+          </span>
+          {!notification.isRead ? <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" /> : null}
+          <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            {notificationTypeLabel(notification.type)}
+          </span>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">{notification.message}</p>
+        {!notification.isRead ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              void markAsRead(notification.id);
+            }}
+            className="mt-2 p-0 text-sm font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Mark as read
+          </button>
+        ) : null}
+      </div>
+      <time className="whitespace-nowrap text-xs text-muted-foreground" dateTime={notification.createdAt}>
+        {formatNotificationDate(notification.createdAt)}
+      </time>
+    </div>
+  );
+
+  if (feedVariant === "activity") {
+    return (
+      <Link href={ACTIVITY_ROUTES.submission(notification.id)} className={shellClass}>
+        {body}
+      </Link>
+    );
+  }
+
+  return <article className={shellClass}>{body}</article>;
+}
+
 export interface NotificationFeedProps {
   title?: string;
   description?: string;
   loadingMessage?: string;
   emptyMessage?: string;
+  /** When set, load feed from this hook instead of the global notification inbox. */
+  useInbox?: () => UseNotificationsResult;
+  feedVariant?: NotificationFeedVariant;
 }
 
-export function NotificationFeed({
+type NotificationFeedBodyProps = Omit<NotificationFeedProps, "useInbox"> & {
+  inbox: UseNotificationsResult;
+};
+
+function NotificationFeedBody({
   title = "Notifications",
   description = "Stay up to date with all your league notifications",
   loadingMessage = "Loading notifications...",
   emptyMessage = 'No notifications match your search or filters. Try clearing filters or changing the status to "All".',
-}: NotificationFeedProps) {
-  const { notifications, isLoading, error, refetch, markAsRead } =
-    useNotificationInbox();
+  feedVariant = "notifications",
+  inbox,
+}: NotificationFeedBodyProps) {
+  const { notifications, isLoading, error, refetch, markAsRead } = inbox;
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<(typeof NOTIFICATION_TYPE_FILTERS)[number]["value"]>("all");
   const [statusFilter, setStatusFilter] = useState<(typeof NOTIFICATION_STATUS_FILTERS)[number]["value"]>("all");
+
+  const typeFilters =
+    feedVariant === "activity" ? ACTIVITY_TYPE_FILTERS : NOTIFICATION_TYPE_FILTERS;
 
   const filtered = useMemo(
     () =>
       filterNotifications(notifications, {
         searchQuery,
         typeFilter,
-        statusFilter,
+        statusFilter:
+          feedVariant === "activity" ? "all" : statusFilter,
       }),
-    [notifications, searchQuery, typeFilter, statusFilter],
+    [notifications, searchQuery, typeFilter, statusFilter, feedVariant],
   );
 
   if (isLoading) {
@@ -173,11 +251,19 @@ export function NotificationFeed({
             </span>
             <input
               type="search"
-              placeholder="Search notifications..."
+              placeholder={
+                feedVariant === "activity"
+                  ? "Search activity..."
+                  : "Search notifications..."
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full rounded-md border border-input bg-input py-2 pl-9 pr-3 text-sm"
-              aria-label="Search notifications"
+              aria-label={
+                feedVariant === "activity"
+                  ? "Search activity"
+                  : "Search notifications"
+              }
             />
           </div>
         </div>
@@ -186,23 +272,25 @@ export function NotificationFeed({
           <div>
             <span className="mb-2 block text-sm text-muted-foreground">Type:</span>
             <div className="flex flex-wrap gap-2">
-              {NOTIFICATION_TYPE_FILTERS.map((filter) => (
+              {typeFilters.map((filter) => (
                 <button key={filter.value} type="button" onClick={() => setTypeFilter(filter.value)} className={`${chipBase} ${typeFilter === filter.value ? chipActive : chipInactive}`}>
                   {filter.label}
                 </button>
               ))}
             </div>
           </div>
-          <div>
-            <span className="mb-2 block text-sm text-muted-foreground">Status:</span>
-            <div className="flex flex-wrap gap-2">
-              {NOTIFICATION_STATUS_FILTERS.map((filter) => (
-                <button key={filter.value} type="button" onClick={() => setStatusFilter(filter.value)} className={`${chipBase} ${statusFilter === filter.value ? chipActive : chipInactive}`}>
-                  {filter.label}
-                </button>
-              ))}
+          {feedVariant === "notifications" ? (
+            <div>
+              <span className="mb-2 block text-sm text-muted-foreground">Status:</span>
+              <div className="flex flex-wrap gap-2">
+                {NOTIFICATION_STATUS_FILTERS.map((filter) => (
+                  <button key={filter.value} type="button" onClick={() => setStatusFilter(filter.value)} className={`${chipBase} ${statusFilter === filter.value ? chipActive : chipInactive}`}>
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          ) : null}
         </div>
       </div>
 
@@ -213,39 +301,43 @@ export function NotificationFeed({
           </p>
         ) : null}
         {filtered.map((notification) => (
-          <article key={notification.id} className={`${cardShell} transition-colors ${!notification.isRead ? "border-primary/40 bg-accent/30" : ""}`}>
-            <div className="flex items-start gap-4">
-              <div className="mt-0.5">
-                <NotificationTypeIcon type={notification.type} />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="mb-1 flex flex-wrap items-center gap-2">
-                  <span className={`font-semibold ${notification.type === "grade_approved" ? "text-emerald-600" : notification.type === "grade_rejected" ? "text-red-600" : "text-foreground"}`}>
-                    {notification.title}
-                  </span>
-                  {!notification.isRead ? <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" /> : null}
-                  <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
-                    {notificationTypeLabel(notification.type)}
-                  </span>
-                </div>
-                <p className="text-sm leading-relaxed text-muted-foreground">{notification.message}</p>
-                {!notification.isRead ? (
-                  <button
-                    type="button"
-                    onClick={() => void markAsRead(notification.id)}
-                    className="mt-2 p-0 text-sm font-medium text-primary underline-offset-2 hover:underline"
-                  >
-                    Mark as read
-                  </button>
-                ) : null}
-              </div>
-              <time className="whitespace-nowrap text-xs text-muted-foreground" dateTime={notification.createdAt}>
-                {formatNotificationDate(notification.createdAt)}
-              </time>
-            </div>
-          </article>
+          <NotificationFeedItem
+            key={notification.id}
+            notification={notification}
+            feedVariant={feedVariant}
+            markAsRead={markAsRead}
+          />
         ))}
       </div>
     </div>
   );
+}
+
+function NotificationFeedDefaultInbox(
+  props: Omit<NotificationFeedProps, "useInbox">,
+) {
+  const inbox = useNotificationInbox();
+  return <NotificationFeedBody {...props} inbox={inbox} />;
+}
+
+function NotificationFeedCustomInbox({
+  useInbox,
+  ...rest
+}: Omit<NotificationFeedProps, "useInbox"> & {
+  useInbox: () => UseNotificationsResult;
+}) {
+  const inbox = useInbox();
+  return <NotificationFeedBody {...rest} inbox={inbox} />;
+}
+
+export function NotificationFeed({
+  useInbox: useInboxProp,
+  ...props
+}: NotificationFeedProps) {
+  if (useInboxProp) {
+    return (
+      <NotificationFeedCustomInbox {...props} useInbox={useInboxProp} />
+    );
+  }
+  return <NotificationFeedDefaultInbox {...props} />;
 }

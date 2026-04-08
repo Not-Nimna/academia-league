@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { authenticateUser } from "@/lib/features/auth/api";
@@ -11,8 +11,16 @@ import {
 } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
 
+function safeInternalPath(next: string | null): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//")) {
+    return null;
+  }
+  return next;
+}
+
 export function LoginForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -30,7 +38,8 @@ export function LoginForm() {
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
       });
-      router.push(authenticatedUser.redirectTo);
+      const next = safeInternalPath(searchParams.get("next"));
+      router.push(next ?? authenticatedUser.redirectTo);
     } catch (error) {
       setErrorMessage(
         error instanceof Error

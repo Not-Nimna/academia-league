@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+
 import { LoginForm } from "./components/LoginForm";
 import { LoginHeader } from "./components/LoginHeader";
 import { LoginIllustration } from "./components/LoginIllustration";
@@ -10,7 +12,15 @@ export default function LoginPage() {
           <div className="pt-6">
             <LoginHeader />
             <div className="mt-8 flex justify-center lg:justify-start lg:pl-28">
-              <LoginForm />
+              <Suspense
+                fallback={
+                  <div className="mt-10 w-full max-w-[33rem] rounded-[1.75rem] border bg-card/95 p-8 text-center text-muted-foreground shadow-[0_18px_48px_rgba(15,23,42,0.08)] backdrop-blur sm:p-10">
+                    Loading…
+                  </div>
+                }
+              >
+                <LoginForm />
+              </Suspense>
             </div>
           </div>
 
