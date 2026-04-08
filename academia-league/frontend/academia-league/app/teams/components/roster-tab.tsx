@@ -38,30 +38,30 @@ function gradeBadgeClassName(status: string) {
 
 export function RosterTab() {
   return (
-    <Card>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-base">Team Roster</CardTitle>
+    <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+      <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+        <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">Team Roster</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>PLAYER</TableHead>
-              <TableHead>STATUS</TableHead>
-              <TableHead>COURSE LOAD</TableHead>
-              <TableHead>WORTH</TableHead>
-              <TableHead>POINTS</TableHead>
-              <TableHead>GRADE STATUS</TableHead>
-              <TableHead>LAST UPDATE</TableHead>
+              <TableHead className="px-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Player</TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Status</TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Course Load</TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Worth</TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Points</TableHead>
+              <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Grade Status</TableHead>
+              <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Last Update</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {mockRoster.map((player) => (
               <TableRow key={player.id}>
-                <TableCell>
+                <TableCell className="px-6">
                   <div>
-                    <p className="font-medium">{player.user.displayName}</p>
-                    <p className="text-sm text-muted-foreground">{player.user.email}</p>
+                    <p className="font-medium text-slate-900">{player.user.displayName}</p>
+                    <p className="text-sm text-slate-500">{player.user.email}</p>
                   </div>
                 </TableCell>
                 <TableCell>
@@ -77,7 +77,7 @@ export function RosterTab() {
                     {player.gradeStatus}
                   </Badge>
                 </TableCell>
-                <TableCell className="text-muted-foreground">{player.lastUpdate}</TableCell>
+                <TableCell className="pr-6 text-slate-500">{player.lastUpdate}</TableCell>
               </TableRow>
             ))}
           </TableBody>

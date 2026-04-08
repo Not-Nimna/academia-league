@@ -30,19 +30,19 @@ export function HowItWorksSection() {
           />
         </div>
 
-        <div className="bg-[#eef5ff] px-7 py-8 shadow-[0_24px_50px_rgba(76,68,58,0.14)]">
-          <h2 className="text-4xl font-light tracking-[-0.05em] text-[#2b2723]">
+        <div className="rounded-[32px] border border-[#ddd5c6] bg-white/92 px-7 py-8 shadow-[0_24px_70px_-38px_rgba(15,23,42,0.22)]">
+          <h2 className="text-4xl font-semibold tracking-[-0.05em] text-slate-950">
             How it works
           </h2>
           <div className="mt-6 space-y-5">
             {howItWorks.map((item) => (
               <div key={item.title} className="flex gap-4">
-                <div className="mt-1 h-2.5 w-2.5 rounded-full bg-[#5baef3]" />
+                <div className="mt-2 h-2.5 w-2.5 rounded-full bg-[#458bd1]" />
                 <div>
-                  <p className="text-lg font-medium text-[#2b2723]">
+                  <p className="text-lg font-medium text-slate-900">
                     {item.title}
                   </p>
-                  <p className="mt-1 text-[1.02rem] leading-7 text-[#666059]">
+                  <p className="mt-1 text-[1.02rem] leading-7 text-slate-500">
                     {item.body}
                   </p>
                 </div>

@@ -1,143 +1,91 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { useRouter } from 'next/navigation'
-import { Search } from 'lucide-react'
+import { Search } from "lucide-react";
 
-import { Button } from '@/app/leagues/components/ui/button'
-import { Input } from '@/app/leagues/components/ui/input'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/app/leagues/components/ui/tabs'
-import { LeagueCard } from './league-card'
-import { LeagueFilters } from './league-filters'
-import { JoinLeagueDialog } from './join-league-dialog'
-import { mockLeagues, mockPendingInvites } from '@/lib/features/leagues/data/mock'
-import type { League } from '@/lib/features/leagues/types'
+import { LeagueCard } from "./league-card";
+import { LeagueFiltersSidebar } from "./league-filters-sidebar";
+import { PendingInvitesPanel } from "./pending-invites-panel";
+import { Button } from "@/app/leagues/components/ui/button";
+import { Input } from "@/app/leagues/components/ui/input";
+import { useLeaguesBrowseState } from "@/lib/features/leagues";
 
 export function LeaguesPageView() {
-  const router = useRouter()
-  const [searchQuery, setSearchQuery] = useState('')
-  const [selectedLeague, setSelectedLeague] = useState<League | null>(null)
-  const [showJoinDialog, setShowJoinDialog] = useState(false)
-  const [selectedSemesters, setSelectedSemesters] = useState<string[]>([])
-  const [selectedTags, setSelectedTags] = useState<string[]>([])
-  const [selectedCapacity, setSelectedCapacity] = useState<string[]>([])
-  const [selectedTypes, setSelectedTypes] = useState<string[]>([])
+  const {
+    isLoading,
+    filters,
+    leagues,
+    pendingInvites,
+    setSearch,
+    toggleFilter,
+    clearFilters,
+    acceptInvite,
+    declineInvite,
+    acceptAllInvites,
+    declineAllInvites,
+  } = useLeaguesBrowseState();
 
-  const handleLeagueClick = (league: League) => {
-    setSelectedLeague(league)
-    setShowJoinDialog(true)
+  if (isLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-12rem)] items-center justify-center">
+        <div className="flex items-center gap-3 rounded-full border border-[#ddd5c6] bg-white/92 px-5 py-3 shadow-sm">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
+          <span className="text-sm font-medium text-slate-600">Loading leagues...</span>
+        </div>
+      </div>
+    );
   }
-
-  const handleJoinLeague = (leagueId: string) => {
-    router.push(`/leagues/${leagueId}`)
-  }
-
-  const toggleFilter = (
-    current: string[],
-    value: string,
-    setter: (value: string[]) => void,
-  ) => {
-    if (current.includes(value)) {
-      setter(current.filter((item) => item !== value))
-      return
-    }
-
-    setter([...current, value])
-  }
-
-  const filteredLeagues = mockLeagues.filter((league) => {
-    if (searchQuery && !league.name.toLowerCase().includes(searchQuery.toLowerCase())) {
-      return false
-    }
-
-    return true
-  })
 
   return (
-    <div className="p-6">
-      <div className="flex gap-8">
-        <aside className="w-64 shrink-0">
-          <div className="mb-6">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+    <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
+      <LeagueFiltersSidebar
+        filters={filters}
+        onClear={clearFilters}
+        onToggleFilter={toggleFilter}
+      />
+
+      <div className="space-y-6">
+        <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-4 shadow-[0_20px_60px_-40px_rgba(15,23,42,0.22)]">
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <Input
-                type="search"
-                placeholder="Search leagues..."
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="pl-9"
+                className="h-12 rounded-[18px] border-[#ddd5c6] bg-white pl-11 text-base shadow-sm"
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search leagues by name, course tag, or semester"
+                value={filters.search}
               />
             </div>
-            <Button className="w-full mt-3">Search</Button>
+            <Button
+              className="h-12 rounded-[18px] bg-[#458bd1] px-5 text-base text-white hover:bg-[#3b7fbe]"
+              onClick={clearFilters}
+              type="button"
+            >
+              Clear
+            </Button>
           </div>
+        </div>
 
-          <LeagueFilters
-            selectedSemesters={selectedSemesters}
-            selectedTags={selectedTags}
-            selectedCapacity={selectedCapacity}
-            selectedTypes={selectedTypes}
-            onSemesterChange={(value) => toggleFilter(selectedSemesters, value, setSelectedSemesters)}
-            onTagChange={(value) => toggleFilter(selectedTags, value, setSelectedTags)}
-            onCapacityChange={(value) => toggleFilter(selectedCapacity, value, setSelectedCapacity)}
-            onTypeChange={(value) => toggleFilter(selectedTypes, value, setSelectedTypes)}
+        {pendingInvites.length > 0 ? (
+          <PendingInvitesPanel
+            invites={pendingInvites}
+            onAccept={acceptInvite}
+            onAcceptAll={acceptAllInvites}
+            onDecline={declineInvite}
+            onDeclineAll={declineAllInvites}
           />
-        </aside>
+        ) : null}
 
-        <main className="flex-1">
-          <Tabs defaultValue="joined" className="w-full">
-            <TabsList className="mb-6">
-              <TabsTrigger value="joined">Joined</TabsTrigger>
-              <TabsTrigger value="browse">Browse All</TabsTrigger>
-            </TabsList>
-
-            <div className="mb-6">
-              <div className="flex items-center gap-2 mb-3">
-                <span className="text-sm font-medium">Pending League Invites</span>
-              </div>
-              <div className="flex gap-3">
-                {mockPendingInvites.map((invite) => (
-                  <div
-                    key={invite.id}
-                    className="flex items-center gap-3 px-4 py-2 bg-card rounded-lg border"
-                  >
-                    <div>
-                      <p className="font-medium text-sm">{invite.leagueName}</p>
-                      <p className="text-xs text-muted-foreground">{invite.inviteCount} members</p>
-                    </div>
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="outline">Decline</Button>
-                      <Button size="sm">Join</Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+        <div className="space-y-5">
+          {leagues.map((league) => (
+            <LeagueCard key={league.id} league={league} />
+          ))}
+          {leagues.length === 0 ? (
+            <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 px-6 py-12 text-center text-slate-500 shadow-sm">
+              No leagues match the current search or filters.
             </div>
-
-            <TabsContent value="joined" className="mt-0">
-              <div className="grid gap-4">
-                {filteredLeagues.slice(0, 3).map((league) => (
-                  <LeagueCard key={league.id} league={league} onClick={() => handleLeagueClick(league)} />
-                ))}
-              </div>
-            </TabsContent>
-
-            <TabsContent value="browse" className="mt-0">
-              <div className="grid gap-4">
-                {filteredLeagues.map((league) => (
-                  <LeagueCard key={league.id} league={league} onClick={() => handleLeagueClick(league)} />
-                ))}
-              </div>
-            </TabsContent>
-          </Tabs>
-        </main>
+          ) : null}
+        </div>
       </div>
-
-      <JoinLeagueDialog
-        open={showJoinDialog}
-        onOpenChange={setShowJoinDialog}
-        league={selectedLeague}
-        onJoin={handleJoinLeague}
-      />
     </div>
-  )
+  );
 }

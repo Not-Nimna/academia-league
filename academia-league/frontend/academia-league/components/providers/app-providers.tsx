@@ -11,7 +11,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     pathname === "/landing" ||
     pathname === "/register" ||
     pathname.startsWith("/login") ||
-    pathname.startsWith("/leagues") ||
     pathname.startsWith("/admin");
 
   return (

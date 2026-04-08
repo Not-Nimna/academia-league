@@ -6,7 +6,7 @@ export function ProblemSection() {
     <section className="mt-10 px-3 sm:px-5 lg:px-8">
       <div className="grid gap-10 lg:grid-cols-[0.98fr_1.12fr] lg:items-start">
         <div>
-          <p className="ml-4 text-[3rem] font-light tracking-[-0.055em] text-[#2b2723] sm:text-[4rem]">
+          <p className="ml-4 text-[3rem] font-semibold tracking-[-0.06em] text-slate-950 sm:text-[4rem]">
             The Problem?
           </p>
           <div className="mt-10">
