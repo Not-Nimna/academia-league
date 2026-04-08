@@ -38,5 +38,14 @@ services:
     ports:
       - "3000:3000"
 
+  metabase:
+    image: metabase/metabase:latest
+    container_name: academia-metabase
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "3001:3000"
+
 volumes:
   pgdata:

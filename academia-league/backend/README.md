@@ -12,9 +12,9 @@ This backend is a Node.js + Express API that connects to PostgreSQL.
 
 All commands below assume these paths:
 
-- repo root: `/Users/nimnawijedasa/Desktop/winter/513/seng513-202601-pg-6`
-- app root: `/Users/nimnawijedasa/Desktop/winter/513/seng513-202601-pg-6/academia-league`
-- backend root: `/Users/nimnawijedasa/Desktop/winter/513/seng513-202601-pg-6/academia-league/backend`
+- repo root: `/seng513-202601-pg-6`
+- app root: `/seng513-202601-pg-6/academia-league`
+- backend root: `/seng513-202601-pg-6/academia-league/backend`
 
 ## Environment Variables
 
@@ -69,7 +69,7 @@ docker compose exec -T db psql -U academia_user -d academialeague -c '\dt'
 From the `backend/` directory:
 
 ```bash
-cd /Users/nimnawijedasa/Desktop/winter/513/seng513-202601-pg-6/academia-league/backend
+cd /seng513-202601-pg-6/academia-league/backend
 npm install
 ```
 
@@ -152,3 +152,27 @@ docker compose exec -T db psql -U academia_user -d academialeague -c '\dt'
 
 - Port `5432` or `5000` already in use
   Stop the conflicting process or container, then restart.
+
+## quick summary
+
+this initilaizes the db with only tables
+
+```bash
+docker compose exec -T db psql -U academia_user -d academialeague -c 'SELECT COUNT(*) FROM users;'
+```
+
+this seeds it with data
+
+```bash
+docker compose exec -T db psql -U academia_user -d academialeague -c '\dt'
+```
+
+Then open `http://localhost:3001` and go through first-time setup.
+
+When it asks to connect Postgres, use:
+
+Host: db
+Port: 5432
+Database: academialeague
+Username: academia_user
+Password: your POSTGRES_PASSWORD from .env, or placeholder_password if you are using defaults
