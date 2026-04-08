@@ -26,14 +26,14 @@ export function DashboardCalendarCard({
       </CardHeader>
       <CardContent className="px-6 py-6">
         <div className="grid grid-cols-7 gap-2 text-center text-sm font-medium text-slate-400">
-          {DASHBOARD_WEEKDAY_LABELS.map((label) => (
-            <span key={label}>{label}</span>
+          {DASHBOARD_WEEKDAY_LABELS.map((label, index) => (
+            <span key={`${label}-${index}`}>{label}</span>
           ))}
         </div>
         <div className="mt-4 grid grid-cols-7 gap-2">
-          {days.map((day) => (
+          {days.map((day, index) => (
             <div
-              key={day.day}
+              key={`${day.day}-${day.highlighted ? "highlighted" : "default"}-${day.muted ? "muted" : "active"}-${index}`}
               className={cn(
                 "flex h-11 items-center justify-center rounded-xl text-sm font-medium",
                 day.highlighted

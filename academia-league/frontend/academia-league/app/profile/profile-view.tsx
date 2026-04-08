@@ -1,5 +1,8 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+
 import {
   Avatar,
   AvatarFallback,
@@ -25,6 +28,7 @@ import {
 } from "@/app/leagues/components/ui/select";
 import { Switch } from "@/app/leagues/components/ui/switch";
 import { Textarea } from "@/app/leagues/components/ui/textarea";
+import { logoutUser } from "@/lib/features/auth/api";
 import { getProfileInitials } from "@/lib/features/profile/api";
 import {
   PROFILE_TABS,
@@ -152,6 +156,8 @@ const readOnlyFieldClassName =
   "h-12 rounded-2xl border-slate-200 bg-slate-50/80 px-4 text-base text-slate-600 shadow-sm";
 
 export function ProfileView() {
+  const router = useRouter();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const {
     currentTab,
     formData,
@@ -169,6 +175,22 @@ export function ProfileView() {
     resetPrivacySettings,
     resetProfileForm,
   } = useProfileSettings();
+
+  async function handleLogout() {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      await logoutUser();
+      router.push("/login");
+      router.refresh();
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
@@ -347,11 +369,21 @@ export function ProfileView() {
 
                 <div className="mt-8 rounded-[24px] border border-red-200/80 bg-red-50/90 p-5">
                   <h3 className="text-lg font-semibold text-red-700">
-                    Deactivate Account
+                    Log out
                   </h3>
                   <p className="mt-2 text-sm leading-6 text-red-600">
-                    This is a placeholder action until the backend flow exists.
+                    End your current session and return to the login page.
                   </p>
+                  <Button
+                    className="mt-5 rounded-full bg-red-600 px-6 text-white hover:bg-red-700"
+                    disabled={isLoggingOut}
+                    onClick={() => {
+                      void handleLogout();
+                    }}
+                    type="button"
+                  >
+                    {isLoggingOut ? "Logging out..." : "Log out"}
+                  </Button>
                 </div>
               </SurfaceCard>
             ) : null}
