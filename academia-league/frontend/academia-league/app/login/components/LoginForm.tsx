@@ -8,7 +8,11 @@ import { authenticateUser } from "@/lib/features/auth/api";
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
 
-export function LoginForm() {
+export function LoginForm({
+  selectedMode,
+}: Readonly<{
+  selectedMode: "admin" | "participant";
+}>) {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
@@ -23,11 +27,12 @@ export function LoginForm() {
       const authenticatedUser = await authenticateUser(identifier, password);
       setErrorMessage("");
       persistLeaguesSession({
+        mode: selectedMode,
         user: authenticatedUser.user,
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
       });
-      router.push(authenticatedUser.redirectTo);
+      router.push(selectedMode === "admin" ? "/admin" : "/home");
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -44,8 +49,11 @@ export function LoginForm() {
       <p className="text-center text-[2.2rem] font-light tracking-[-0.04em] text-slate-500 sm:text-[2.5rem]">
         Welcome! Login to continue
       </p>
+      <p className="mt-3 text-center text-sm text-slate-500">
+        {selectedMode === "admin" ? "Administrator mode" : "Participant mode"}
+      </p>
 
-      <form className="mt-12 space-y-6" onSubmit={handleSubmit}>
+      <form className="mt-10 space-y-6" onSubmit={handleSubmit}>
         <input
           type="text"
           placeholder="enter username / email"

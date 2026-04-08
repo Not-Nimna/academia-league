@@ -83,22 +83,22 @@ export function CreateLeagueDialog({
   if (showSuccess) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="max-w-sm border-slate-200/80 bg-white/95 text-center backdrop-blur">
-          <div className="flex flex-col items-center py-4">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100">
-              <Check className="h-6 w-6 text-emerald-600" />
+        <DialogContent className="max-w-sm rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur">
+          <div className="flex flex-col items-center py-3">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
+              <Check className="h-7 w-7 text-emerald-600" />
             </div>
-            <Badge className="mb-2 bg-sky-100 text-xs text-sky-700 hover:bg-sky-100">
+            <Badge className="mb-3 bg-sky-100 px-3 py-1 text-xs text-sky-700 hover:bg-sky-100">
               League Ready
             </Badge>
-            <DialogTitle className="mb-1 text-lg">League created</DialogTitle>
-            <DialogDescription className="text-sm">
+            <DialogTitle className="mb-2 text-xl tracking-tight">League created</DialogTitle>
+            <DialogDescription className="text-sm leading-6">
               <span className="font-semibold text-slate-800">{formData.name}</span> is ready
               for participants and admin setup.
             </DialogDescription>
           </div>
           <DialogFooter className="sm:justify-center">
-            <Button onClick={() => handleClose(false)}>Done</Button>
+            <Button className="h-11 rounded-[16px] px-6" onClick={() => handleClose(false)}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -107,15 +107,15 @@ export function CreateLeagueDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-3xl border-[#e4ddd2] bg-[#faf8f4] backdrop-blur">
-        <DialogHeader className="border-b border-[#efe8db] pb-4">
-          <DialogTitle className="text-lg">Create league</DialogTitle>
-          <DialogDescription className="text-sm">
+      <DialogContent className="max-w-[860px] rounded-[28px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur">
+        <DialogHeader className="border-b border-[#efe8db] px-6 py-6">
+          <DialogTitle className="text-xl tracking-tight">Create league</DialogTitle>
+          <DialogDescription className="text-sm leading-6">
             Set up the basics, then manage the rest from league configuration.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 py-1 md:grid-cols-2">
+        <div className="grid gap-4 px-6 py-6 md:grid-cols-2">
           <section className="gap-0 rounded-[20px] border border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
             <div className="flex items-center gap-2.5 border-b border-[#efe8db] px-5 py-4">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaf2ff] text-[#458bd1]">
@@ -244,12 +244,13 @@ export function CreateLeagueDialog({
           </section>
         </div>
 
-        <DialogFooter className="border-t border-[#efe8db] pt-4">
-          <Button size="sm" variant="outline" onClick={() => handleClose(false)}>
+        <DialogFooter className="border-t border-[#efe8db] px-6 py-4">
+          <Button size="sm" variant="outline" className="h-11 rounded-[16px] px-5" onClick={() => handleClose(false)}>
             Cancel
           </Button>
           <Button
             size="sm"
+            className="h-11 rounded-[16px] px-6"
             onClick={() => void handleCreate()}
             disabled={!formData.name.trim() || isSubmitting}
           >

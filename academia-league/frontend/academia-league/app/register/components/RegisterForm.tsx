@@ -18,7 +18,6 @@ export function RegisterForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<"student" | "league_admin">("student");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -45,10 +44,10 @@ export function RegisterForm() {
         displayName,
         email,
         password,
-        role,
       });
 
       persistLeaguesSession({
+        mode: authenticatedUser.mode,
         user: authenticatedUser.user,
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
@@ -92,25 +91,14 @@ export function RegisterForm() {
           />
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            required
-            className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
-          />
-
-          <select
-            value={role}
-            onChange={(event) => setRole(event.target.value as "student" | "league_admin")}
-            className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
-          >
-            <option value="student">Student account</option>
-            <option value="league_admin">League admin account</option>
-          </select>
-        </div>
+        <input
+          type="email"
+          placeholder="Email"
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+          required
+          className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
+        />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <input

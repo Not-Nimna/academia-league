@@ -162,8 +162,8 @@ export default function LeagueControlsPage() {
 
   if (!selectedLeague) {
     return (
-      <Card className="rounded-[24px] border-[#e4ddd2] bg-white py-0">
-        <CardContent className="px-7 py-8 text-lg text-slate-500">
+      <Card className="rounded-[28px] border border-[#ddd5c6] bg-white/88 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+        <CardContent className="px-6 py-10 text-sm text-slate-500">
           Create or select a league to manage control actions.
         </CardContent>
       </Card>

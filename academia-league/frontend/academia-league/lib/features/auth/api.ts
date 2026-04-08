@@ -44,17 +44,12 @@ function getModeForUserRole(role: string): AuthenticatedSession["mode"] {
   return role === "admin" ? "admin" : "participant";
 }
 
-function getRedirectForUser(role: string, identifier?: string) {
-  if (role === "admin") {
-    return "/admin";
-  }
-
-  return "/leagues";
+function getRedirectForUser() {
+  return "/home";
 }
 
 function toAuthenticatedSession(
   payload: AuthTokenResponse,
-  identifier?: string,
 ): AuthenticatedSession {
   const user = normalizeBackendUser(payload.user);
 
@@ -62,7 +57,7 @@ function toAuthenticatedSession(
     user,
     token: payload.token,
     refreshToken: payload.refreshToken,
-    redirectTo: getRedirectForUser(user.role, identifier),
+    redirectTo: getRedirectForUser(),
     mode: getModeForUserRole(user.role),
   };
 }
@@ -114,7 +109,7 @@ export async function authenticateUser(
     password: password.trim(),
   });
 
-  return toAuthenticatedSession(payload, identifier);
+  return toAuthenticatedSession(payload);
 }
 
 export async function registerUser(
@@ -125,10 +120,9 @@ export async function registerUser(
     email: input.email.trim().toLowerCase(),
     password: input.password,
     displayName: input.displayName?.trim() || undefined,
-    role: input.role,
   });
 
-  return toAuthenticatedSession(payload, input.email);
+  return toAuthenticatedSession(payload);
 }
 
 export async function logoutUser() {
@@ -157,7 +151,7 @@ export async function refreshAuthSession(refreshToken?: string) {
     refreshToken: tokenToUse,
   });
 
-  return toAuthenticatedSession(payload, payload.user.email);
+  return toAuthenticatedSession(payload);
 }
 
 export async function getCurrentUser() {

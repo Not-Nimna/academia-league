@@ -27,8 +27,8 @@ export function DraftActionGrid({
   const cards = [
     {
       key: 'start',
-      title: 'Start Draft',
-      description: 'Begin the draft process',
+      title: 'Play Draft',
+      description: 'Start or resume the draft',
       icon: Play,
       tone: 'bg-emerald-100 text-emerald-600',
       disabled: status === 'in_progress',

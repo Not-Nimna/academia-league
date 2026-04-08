@@ -9,9 +9,10 @@ export function GetStartedSection() {
 
   const continueAsDemo = (mode: "participant" | "admin") => {
     persistLeaguesSession({
+      mode,
       user: getDemoLeagueUser(mode),
     });
-    router.push(mode === "admin" ? "/admin" : "/leagues");
+    router.push("/home");
   };
 
   return (
