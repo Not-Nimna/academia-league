@@ -1,89 +1,83 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import type { League } from "@/lib/features/leagues/types";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
 import { ANALYTICS_API } from "./api";
-import type { DashboardSnapshot, DashboardState } from "./types";
+import type { DashboardSnapshot } from "./types";
+
+export interface DashboardState {
+  isLoading: boolean;
+  error: string | null;
+  leagues: { id: string; name: string }[];
+  selectedLeagueId: string;
+  setSelectedLeagueId: (id: string) => void;
+  snapshot: DashboardSnapshot | null;
+}
 
 export function useDashboardState(): DashboardState {
-  const [leagues, setLeagues] = useState<League[]>([]);
+  const [leagues, setLeagues] = useState<{ id: string; name: string }[]>([]);
   const [selectedLeagueId, setSelectedLeagueId] = useState("");
   const [snapshot, setSnapshot] = useState<DashboardSnapshot | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
+  // Load leagues once on mount
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadLeagues() {
-      setIsLoading(true);
-
-      try {
-        const nextLeagues = await ANALYTICS_API.getDashboardLeagues();
-
-        if (cancelled) {
-          return;
-        }
-
-        setLeagues(nextLeagues);
-        setSelectedLeagueId((current) => current || nextLeagues[0]?.id || "");
-        if (nextLeagues.length === 0) {
-          setIsLoading(false);
-        }
-      } finally {
-        // Snapshot loading owns the steady-state loading flag once a league is selected.
-      }
-    }
-
-    void loadLeagues();
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!selectedLeagueId) {
+    const session = readLeaguesAuthSession();
+    if (!session?.token) {
+      setIsLoading(false);
+      setError("Not authenticated");
       return;
     }
 
     let cancelled = false;
+    setIsLoading(true);
 
-    async function loadSnapshot() {
-      setIsLoading(true);
+    ANALYTICS_API.getMyLeagues()
+      .then((data) => {
+        if (cancelled) return;
+        setLeagues(data);
+        if (data.length > 0) setSelectedLeagueId(data[0].id);
+        else setIsLoading(false);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load leagues");
+        setIsLoading(false);
+      });
 
-      try {
-        const nextSnapshot = await ANALYTICS_API.getDashboardSnapshot(selectedLeagueId);
+    return () => { cancelled = true; };
+  }, []);
 
-        if (!cancelled) {
-          setSnapshot(nextSnapshot);
-        }
-      } finally {
-        if (!cancelled) {
-          setIsLoading(false);
-        }
-      }
-    }
+  // Load snapshot whenever league changes
+  useEffect(() => {
+    if (!selectedLeagueId) return;
 
-    void loadSnapshot();
+    const session = readLeaguesAuthSession();
+    if (!session?.token) return;
 
-    return () => {
-      cancelled = true;
-    };
+    const currentUserId = session.user.id;
+    let cancelled = false;
+    setIsLoading(true);
+    setError(null);
+
+    ANALYTICS_API.getSnapshot(selectedLeagueId, currentUserId)
+      .then((data) => {
+        if (cancelled) return;
+        setSnapshot(data);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        setError(err instanceof Error ? err.message : "Failed to load dashboard");
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false);
+      });
+
+    return () => { cancelled = true; };
   }, [selectedLeagueId]);
 
-  const selectedLeague = useMemo(
-    () => leagues.find((league) => league.id === selectedLeagueId) ?? null,
-    [leagues, selectedLeagueId],
-  );
-
-  return {
-    isLoading,
-    leagues,
-    selectedLeagueId,
-    selectedLeague,
-    snapshot,
-    setSelectedLeagueId,
-  };
+  return { isLoading, error, leagues, selectedLeagueId, setSelectedLeagueId, snapshot };
 }
