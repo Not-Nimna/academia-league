@@ -1,16 +1,42 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { requestPasswordReset } from "@/lib/features/auth/api";
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 
 export function RecoverPasswordForm() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [showSentPopup, setShowSentPopup] = useState(false);
+  const [resetPath, setResetPath] = useState<string | null>(null);
+  const [responseMessage, setResponseMessage] = useState(
+    "If an account exists for that email, a reset link has been generated.",
+  );
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setShowSentPopup(true);
+    setIsSubmitting(true);
+
+    try {
+      const response = await requestPasswordReset(email);
+      setErrorMessage("");
+      setResponseMessage(response.message);
+      setResetPath(response.resetPath ?? null);
+      setShowSentPopup(true);
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not request a password reset right now.",
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return (
@@ -28,14 +54,22 @@ export function RecoverPasswordForm() {
           <input
             type="email"
             placeholder="enter email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
             className="h-14 w-full rounded-2xl border border-slate-200 bg-white px-5 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
           />
 
+          {errorMessage ? (
+            <p className="text-sm text-destructive">{errorMessage}</p>
+          ) : null}
+
           <button
             type="submit"
-            className="mx-auto block h-12 w-full rounded-full bg-[#458bd1] px-6 text-base font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition-colors hover:bg-[#3b7fbe]"
+            disabled={isSubmitting}
+            className="mx-auto block h-12 w-full rounded-full bg-[#458bd1] px-6 text-base font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] transition-colors hover:bg-[#3b7fbe] disabled:cursor-not-allowed disabled:opacity-70"
           >
-            Send reset link
+            {isSubmitting ? "Sending..." : "Send reset link"}
           </button>
         </form>
 
@@ -55,10 +89,22 @@ export function RecoverPasswordForm() {
             <p className="text-[2rem] font-medium tracking-[-0.04em] text-slate-900">
               Sent
             </p>
+            <p className="mt-4 text-sm leading-6 text-slate-600">
+              {responseMessage}
+            </p>
+            {resetPath ? (
+              <button
+                type="button"
+                onClick={() => router.push(resetPath)}
+                className="mt-6 inline-flex rounded-full border border-[#458bd1] px-6 py-3 text-[1rem] font-medium text-[#458bd1]"
+              >
+                Continue to reset password
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setShowSentPopup(false)}
-              className="mt-6 inline-flex rounded-full bg-[#458bd1] px-8 py-3 text-[1rem] font-medium text-white"
+              className="mt-4 inline-flex rounded-full bg-[#458bd1] px-8 py-3 text-[1rem] font-medium text-white"
             >
               OK
             </button>
