@@ -158,13 +158,14 @@ docker compose exec -T db psql -U academia_user -d academialeague -c '\dt'
 this initilaizes the db with only tables
 
 ```bash
-docker compose exec -T db psql -U academia_user -d academialeague -c 'SELECT COUNT(*) FROM users;'
+docker compose exec -T db psql -U academia_user -d academialeague -f /docker-entrypoint-initdb.d/01_schema.sql
+
 ```
 
 this seeds it with data
 
 ```bash
-docker compose exec -T db psql -U academia_user -d academialeague -c '\dt'
+docker compose exec -T db psql -U academia_user -d academialeague -f /docker-entrypoint-initdb.d/02_seed.sql
 ```
 
 Then open `http://localhost:3001` and go through first-time setup.

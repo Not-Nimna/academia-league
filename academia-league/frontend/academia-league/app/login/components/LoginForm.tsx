@@ -2,44 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
 import { authenticateUser } from "@/lib/features/auth/api";
-import { AUTH_DEMO_CREDENTIALS, AUTH_ROUTES } from "@/lib/features/auth/constants";
+import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
 
-interface LoginFormProps {
-  presetRole?: "admin" | "participant" | null;
-}
-
-export function LoginForm({ presetRole = null }: LoginFormProps) {
+export function LoginForm() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const presetAccount = useMemo(() => {
-    if (presetRole === "admin") {
-      return AUTH_DEMO_CREDENTIALS.adminExisting;
-    }
-
-    if (presetRole === "participant") {
-      return AUTH_DEMO_CREDENTIALS.participant;
-    }
-
-    return null;
-  }, [presetRole]);
-
-  useEffect(() => {
-    if (!presetAccount) {
-      return;
-    }
-
-    setIdentifier(presetAccount.identifier);
-    setPassword(presetAccount.password);
-    setErrorMessage("");
-  }, [presetAccount]);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -70,20 +44,6 @@ export function LoginForm({ presetRole = null }: LoginFormProps) {
       <p className="text-center text-[2.2rem] font-light tracking-[-0.04em] text-slate-500 sm:text-[2.5rem]">
         Welcome! Login to continue
       </p>
-
-      {presetAccount ? (
-        <div className="mt-6 rounded-2xl border border-sky-200 bg-sky-50/90 px-4 py-3 text-sm text-sky-800">
-          <p className="font-medium">
-            {presetRole === "admin"
-              ? "Administrator login selected"
-              : "League participant login selected"}
-          </p>
-          <p className="mt-1 text-sky-700/90">
-            The form has been prefilled with the matching demo account. Sign in
-            to continue to the correct workspace.
-          </p>
-        </div>
-      ) : null}
 
       <form className="mt-12 space-y-6" onSubmit={handleSubmit}>
         <input
