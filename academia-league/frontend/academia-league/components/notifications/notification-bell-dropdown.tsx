@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useNotificationInbox } from "@/app/notifications/components/notification-inbox-provider";
+import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
+import { ACTIVITY_ROUTES } from "@/lib/features/activity/constants";
 import { formatNotificationDate } from "@/lib/features/notifications/hooks";
-import { NOTIFICATIONS_ROUTES } from "@/lib/features/notifications/constants";
 import type { NotificationType } from "@/lib/features/notifications/types";
 
 const INITIAL_VISIBLE = 4;
@@ -231,7 +231,7 @@ export function NotificationBellDropdown() {
 
           <div className="border-t px-4 py-3 text-center">
             <Link
-              href={NOTIFICATIONS_ROUTES.inbox}
+              href={ACTIVITY_ROUTES.feed}
               className="text-sm font-medium text-primary hover:underline"
               onClick={close}
             >

@@ -9,6 +9,7 @@ import { useState, type ReactNode } from 'react'
 import { Button } from '@/app/leagues/components/ui/button'
 import { cn } from '@/app/leagues/components/ui/cn'
 import { Switch } from '@/app/leagues/components/ui/switch'
+import { ACTIVITY_ROUTES } from '@/lib/features/activity/constants'
 import { ADMIN_TABS } from '@/lib/features/admin/constants'
 import { AdminWorkspaceProvider, useAdminWorkspace } from '@/lib/features/admin/hooks'
 import type { League } from '@/lib/features/leagues/types'
@@ -69,7 +70,7 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
               size="icon"
               className="rounded-full text-slate-700 hover:bg-white/80"
             >
-              <Link href="/notifications" aria-label="Notifications">
+              <Link href={ACTIVITY_ROUTES.feed} aria-label="Notifications">
                 <Bell className="h-7 w-7" />
               </Link>
             </Button>

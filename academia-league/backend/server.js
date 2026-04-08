@@ -14,7 +14,7 @@ const playerdetailsRouter = require('./playerdetails');
 const submissionsRouter  = require('./submissions');
 const draftsRouter       = require('./drafts');
 const scoringRulesRouter = require('./scoring-rules');
-const activityRouter     = require('./activity');
+const { leagueActivityRouter, userActivityRouter } = require('./activity');
 const leagueControlsRouter = require('./league-controls');
 
 const app = express();
@@ -31,6 +31,7 @@ app.use('/api/v1/notifications', notificationsRouter);
 app.use('/api/v1/leagues',       leaguesRouter);
 app.use('/api/v1/submissions',   submissionsRouter);
 app.use('/api/v1/teams',         teamsRouter);
+app.use('/api/v1/activity',      userActivityRouter);
 
 // nested under /api/v1/leagues/:leagueId
 app.use('/api/v1/leagues/:leagueId/analytics',     analyticsRouter);
@@ -38,7 +39,7 @@ app.use('/api/v1/leagues/:leagueId/teams',          teamsRouter);
 app.use('/api/v1/leagues/:leagueId/participants',   participantsRouter);
 app.use('/api/v1/leagues/:leagueId/draft',          draftsRouter);
 app.use('/api/v1/leagues/:leagueId/scoring-rules',  scoringRulesRouter);
-app.use('/api/v1/leagues/:leagueId/activity',       activityRouter);
+app.use('/api/v1/leagues/:leagueId/activity',       leagueActivityRouter);
 app.use('/api/v1/leagues/:leagueId/submissions',    submissionsRouter);
 app.use('/api/v1/leagues/:leagueId',                leagueControlsRouter);
 
