@@ -7,9 +7,9 @@ services:
       - path: .env
         required: false
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-academia}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-academialeague}
+      POSTGRES_USER: ${POSTGRES_USER:-academia_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placeholder_password}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
