@@ -7,7 +7,7 @@ import { SummarySection } from "./components/SummarySection";
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-[#d8d5d2] text-[#24201d]">
+    <main className="min-h-screen bg-[#faf8f4] text-slate-900">
       <div className="w-full pb-20">
         <HeroSection />
         <ProblemSection />

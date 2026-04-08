@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check } from 'lucide-react'
+import { CalendarDays, Check, Settings2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import { Badge } from '@/app/leagues/components/ui/badge'
@@ -83,22 +83,22 @@ export function CreateLeagueDialog({
   if (showSuccess) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="max-w-md border-slate-200/80 bg-white/95 text-center backdrop-blur">
-          <div className="flex flex-col items-center py-5">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100">
-              <Check className="h-8 w-8 text-emerald-600" />
+        <DialogContent className="max-w-sm rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur">
+          <div className="flex flex-col items-center py-3">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
+              <Check className="h-7 w-7 text-emerald-600" />
             </div>
-            <Badge className="mb-3 bg-sky-100 text-sky-700 hover:bg-sky-100">
+            <Badge className="mb-3 bg-sky-100 px-3 py-1 text-xs text-sky-700 hover:bg-sky-100">
               League Ready
             </Badge>
-            <DialogTitle className="mb-2 text-xl">Standalone league created</DialogTitle>
-            <DialogDescription>
+            <DialogTitle className="mb-2 text-xl tracking-tight">League created</DialogTitle>
+            <DialogDescription className="text-sm leading-6">
               <span className="font-semibold text-slate-800">{formData.name}</span> is ready
               for participants and admin setup.
             </DialogDescription>
           </div>
           <DialogFooter className="sm:justify-center">
-            <Button onClick={() => handleClose(false)}>Done</Button>
+            <Button className="h-11 rounded-[16px] px-6" onClick={() => handleClose(false)}>Done</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -107,122 +107,150 @@ export function CreateLeagueDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-w-2xl border-slate-200/80 bg-white/95 backdrop-blur">
-        <DialogHeader>
-          <DialogTitle>Create a standalone league</DialogTitle>
-          <DialogDescription>
-            Capture the basics here. This dialog stays inside the leagues module and no longer
-            depends on shared app components.
+      <DialogContent className="max-w-[860px] rounded-[28px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur">
+        <DialogHeader className="border-b border-[#efe8db] px-6 py-6">
+          <DialogTitle className="text-xl tracking-tight">Create league</DialogTitle>
+          <DialogDescription className="text-sm leading-6">
+            Set up the basics, then manage the rest from league configuration.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-6 py-4 md:grid-cols-[1.2fr_0.8fr]">
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-slate-50/80 p-5">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">League details</p>
-              <p className="text-sm text-slate-500">
-                Name the league and set the member cap.
-              </p>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="league-name">League name</Label>
-                <Input
-                  id="league-name"
-                  placeholder="Spring Scholars"
-                  value={formData.name}
-                  onChange={(event) =>
-                    setFormData({ ...formData, name: event.target.value })
-                  }
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="league-capacity">Max participants</Label>
-                <Input
-                  id="league-capacity"
-                  type="number"
-                  placeholder="20"
-                  value={formData.maxParticipants}
-                  onChange={(event) =>
-                    setFormData({ ...formData, maxParticipants: event.target.value })
-                  }
-                />
+        <div className="grid gap-4 px-6 py-6 md:grid-cols-2">
+          <section className="gap-0 rounded-[20px] border border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <div className="flex items-center gap-2.5 border-b border-[#efe8db] px-5 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaf2ff] text-[#458bd1]">
+                <Settings2 className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xl font-semibold tracking-tight text-slate-900">League Details</p>
+                <p className="text-xs text-slate-500">Name the league and set the member cap.</p>
               </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="league-description">Description</Label>
-              <Textarea
-                id="league-description"
-                rows={4}
-                placeholder="A semester-long league for collaborative competition and academic bragging rights."
-                value={formData.description}
-                onChange={(event) =>
-                  setFormData({ ...formData, description: event.target.value })
-                }
-              />
+            <div className="grid gap-4 px-5 py-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="league-name" className="text-sm font-medium text-slate-500">
+                    League Name
+                  </Label>
+                  <Input
+                    id="league-name"
+                    placeholder="Spring Scholars"
+                    className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                    value={formData.name}
+                    onChange={(event) =>
+                      setFormData({ ...formData, name: event.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="league-capacity" className="text-sm font-medium text-slate-500">
+                    Max Participants
+                  </Label>
+                  <Input
+                    id="league-capacity"
+                    type="number"
+                    placeholder="20"
+                    className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                    value={formData.maxParticipants}
+                    onChange={(event) =>
+                      setFormData({ ...formData, maxParticipants: event.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="league-description" className="text-sm font-medium text-slate-500">
+                  Description
+                </Label>
+                <Textarea
+                  id="league-description"
+                  rows={4}
+                  className="min-h-[112px] rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                  placeholder="A semester-long league for collaborative competition and academic bragging rights."
+                  value={formData.description}
+                  onChange={(event) =>
+                    setFormData({ ...formData, description: event.target.value })
+                  }
+                />
+              </div>
             </div>
           </section>
 
-          <section className="space-y-4 rounded-2xl border border-sky-200 bg-sky-50/80 p-5">
-            <div>
-              <p className="text-sm font-semibold text-slate-900">Schedule and budget</p>
-              <p className="text-sm text-slate-500">
-                Keep the timeline and cap local to this module.
-              </p>
+          <section className="gap-0 rounded-[20px] border border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <div className="flex items-center gap-2.5 border-b border-[#efe8db] px-5 py-4">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#eaf2ff] text-[#458bd1]">
+                <CalendarDays className="h-4 w-4" />
+              </span>
+              <div>
+                <p className="text-xl font-semibold tracking-tight text-slate-900">Season &amp; Budget</p>
+                <p className="text-xs text-slate-500">Season dates and cap can be refined later.</p>
+              </div>
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="league-start">Season start</Label>
-              <Input
-                id="league-start"
-                type="date"
-                value={formData.seasonStart}
-                onChange={(event) =>
-                  setFormData({ ...formData, seasonStart: event.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="league-end">Season end</Label>
-              <Input
-                id="league-end"
-                type="date"
-                value={formData.seasonEnd}
-                onChange={(event) =>
-                  setFormData({ ...formData, seasonEnd: event.target.value })
-                }
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="league-budget">Team budget cap</Label>
-              <div className="relative">
-                <span className="absolute top-1/2 left-3 -translate-y-1/2 text-sm text-slate-400">
-                  $
-                </span>
+            <div className="grid gap-4 px-5 py-4">
+              <div className="space-y-2">
+                <Label htmlFor="league-start" className="text-sm font-medium text-slate-500">
+                  Season Start
+                </Label>
                 <Input
-                  id="league-budget"
-                  type="number"
-                  className="pl-7"
-                  placeholder="1000"
-                  value={formData.teamBudgetCap}
+                  id="league-start"
+                  type="date"
+                  className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                  value={formData.seasonStart}
                   onChange={(event) =>
-                    setFormData({ ...formData, teamBudgetCap: event.target.value })
+                    setFormData({ ...formData, seasonStart: event.target.value })
                   }
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="league-end" className="text-sm font-medium text-slate-500">
+                  Season End
+                </Label>
+                <Input
+                  id="league-end"
+                  type="date"
+                  className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                  value={formData.seasonEnd}
+                  onChange={(event) =>
+                    setFormData({ ...formData, seasonEnd: event.target.value })
+                  }
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="league-budget" className="text-sm font-medium text-slate-500">
+                  Team Budget Cap
+                </Label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base text-slate-500">
+                    $
+                  </span>
+                  <Input
+                    id="league-budget"
+                    type="number"
+                    className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] pl-8 text-sm shadow-none"
+                    placeholder="1000"
+                    value={formData.teamBudgetCap}
+                    onChange={(event) =>
+                      setFormData({ ...formData, teamBudgetCap: event.target.value })
+                    }
+                  />
+                </div>
               </div>
             </div>
           </section>
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)}>
+        <DialogFooter className="border-t border-[#efe8db] px-6 py-4">
+          <Button size="sm" variant="outline" className="h-11 rounded-[16px] px-5" onClick={() => handleClose(false)}>
             Cancel
           </Button>
           <Button
+            size="sm"
+            className="h-11 rounded-[16px] px-6"
             onClick={() => void handleCreate()}
             disabled={!formData.name.trim() || isSubmitting}
           >

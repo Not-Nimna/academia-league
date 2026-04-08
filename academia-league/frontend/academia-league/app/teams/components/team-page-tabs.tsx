@@ -27,12 +27,12 @@ export function TeamPageTabs({
 }: TeamPageTabsProps) {
   return (
     <Tabs value={activeTab} onValueChange={onTabChange}>
-      <TabsList className="mb-6 h-auto w-auto justify-start rounded-lg border border-border bg-card p-1">
+      <TabsList className="mb-6 h-auto w-auto justify-start rounded-full border border-[#ddd5c6] bg-white/92 p-1 shadow-sm">
         {tabs.map((tab) => (
           <TabsTrigger
             key={tab.value}
             value={tab.value}
-            className="rounded-md px-4 py-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
+            className="rounded-full px-4 py-2 text-slate-600 data-[state=active]:bg-[#458bd1] data-[state=active]:text-white data-[state=active]:shadow-none"
           >
             {tab.label}
           </TabsTrigger>

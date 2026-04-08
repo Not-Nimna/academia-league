@@ -43,3 +43,46 @@ export interface RosterFeatureData {
   upcomingDeadlines: UpcomingDeadline[];
   availablePlayers: FindPlayerCandidate[];
 }
+
+export type PlayerAssessmentTab = "overview" | "submitted" | "history";
+
+export interface PlayerRecentChange {
+  id: string;
+  title: string;
+  dateLabel: string;
+  worthImpact: number;
+}
+
+export interface PlayerAssessment {
+  id: string;
+  course: string;
+  type: string;
+  assessment: string;
+  grade: string;
+  points: number;
+  worthImpact: number;
+  evidence: string;
+  status: "approved" | "pending" | "rejected";
+  tab: PlayerAssessmentTab;
+}
+
+export interface PlayerDetailStats {
+  currentWorth: number;
+  seasonPoints: number;
+  recentChangePercent: number;
+  pendingItems: number;
+}
+
+export interface PlayerDetailSnapshot {
+  player: RosterMember;
+  team: Team;
+  isOnRoster: boolean;
+  stats: PlayerDetailStats;
+  recentChanges: PlayerRecentChange[];
+  assessments: PlayerAssessment[];
+}
+
+export interface PlayerDetailState {
+  isLoading: boolean;
+  snapshot: PlayerDetailSnapshot | null;
+}

@@ -47,6 +47,8 @@ export interface League {
   courseTags: string[]
   semester: string
   adminId: string
+  myRole?: 'admin' | 'moderator' | 'member'
+  myStatus?: 'active' | 'pending' | 'inactive' | 'blocked'
   createdAt: string
 }
 
@@ -259,6 +261,26 @@ export interface LeagueFilterState {
   capacity: string[]
   leagueType: string[]
   search: string
+}
+
+export interface PendingLeagueInvite {
+  id: string
+  leagueName: string
+  inviteCount: number
+}
+
+export interface LeaguesBrowseState {
+  isLoading: boolean
+  filters: LeagueFilterState
+  leagues: League[]
+  pendingInvites: PendingLeagueInvite[]
+  setSearch: (search: string) => void
+  toggleFilter: (group: Exclude<keyof LeagueFilterState, 'search'>, value: string) => void
+  clearFilters: () => void
+  acceptInvite: (inviteId: string) => void
+  declineInvite: (inviteId: string) => void
+  acceptAllInvites: () => void
+  declineAllInvites: () => void
 }
 
 export interface VerificationQueueItem extends GradeSubmission {

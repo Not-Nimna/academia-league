@@ -24,9 +24,9 @@ function getDecisionClassName(status: VerificationQueueItem['status']) {
 
 export function ReviewHistoryCard({ history, isLoading }: ReviewHistoryCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="border-b border-[#efe8db] px-7 py-5">
-        <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-slate-900">
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="border-b border-[#efe8db] px-5 py-4">
+        <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
           Recent Review History
         </CardTitle>
       </CardHeader>
@@ -35,19 +35,19 @@ export function ReviewHistoryCard({ history, isLoading }: ReviewHistoryCardProps
         <Table>
           <TableHeader>
             <TableRow className="border-[#efe8db]">
-              <TableHead className="px-7 py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="px-5 py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 STUDENT
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 COURSE / ASSIGNMENT
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 GRADE
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 DECISION
               </TableHead>
-              <TableHead className="py-4 pr-7 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 pr-5 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 REVIEWED
               </TableHead>
             </TableRow>
@@ -56,42 +56,44 @@ export function ReviewHistoryCard({ history, isLoading }: ReviewHistoryCardProps
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="px-7 py-8 text-center text-lg text-slate-500">
+                <TableCell colSpan={5} className="px-5 py-7 text-center text-sm text-slate-500">
                   Loading review history...
                 </TableCell>
               </TableRow>
             ) : history.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={5} className="px-7 py-8 text-center text-lg text-slate-500">
+                <TableCell colSpan={5} className="px-5 py-7 text-center text-sm text-slate-500">
                   No reviewed submissions yet.
                 </TableCell>
               </TableRow>
             ) : (
               history.map((submission) => (
                 <TableRow key={submission.id} className="border-[#efe8db]">
-                  <TableCell className="px-7 py-4 text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                  <TableCell className="px-5 py-3.5 text-sm font-semibold text-slate-900">
                     {submission.studentName}
                   </TableCell>
-                  <TableCell className="py-4">
+                  <TableCell className="py-3.5">
                     <div>
-                      <p className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+                      <p className="text-sm font-semibold text-slate-900">
                         {submission.course}
                       </p>
-                      <p className="text-base text-slate-500">{submission.courseName}</p>
+                      <p className="text-xs text-slate-500">{submission.courseName}</p>
                     </div>
                   </TableCell>
-                  <TableCell className="py-4 text-xl font-semibold text-slate-900">
+                  <TableCell className="py-3.5 text-sm font-semibold text-slate-900">
                     {submission.grade}
                   </TableCell>
-                  <TableCell className="py-4">
+                  <TableCell className="py-3.5">
                     <span
-                      className={`inline-flex rounded-full px-3 py-1 text-lg font-semibold ${getDecisionClassName(submission.status)}`}
+                      className={`inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${getDecisionClassName(submission.status)}`}
                     >
                       {submission.status === 'approved' ? 'Approved' : 'Rejected'}
                     </span>
                   </TableCell>
-                  <TableCell className="py-4 pr-7 text-lg text-slate-500">
-                    {submission.reviewedBy ? `${submission.reviewedBy} · ${submission.reviewedAt}` : 'Pending'}
+                  <TableCell className="py-3.5 pr-5 text-sm text-slate-500">
+                    {submission.reviewedBy
+                      ? `${submission.reviewedBy} · ${submission.reviewedAt}`
+                      : 'Pending'}
                   </TableCell>
                 </TableRow>
               ))

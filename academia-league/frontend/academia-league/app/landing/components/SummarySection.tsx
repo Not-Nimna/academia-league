@@ -12,9 +12,9 @@ const solutionPoints = [
 
 export function SummarySection() {
   return (
-    <section className="mt-16 grid gap-8 px-3 text-sm text-[#6f675e] sm:grid-cols-2 sm:px-5 lg:grid-cols-4 lg:px-8">
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-[#8d857b]">
+    <section className="mt-16 grid gap-8 px-3 text-sm text-slate-600 sm:grid-cols-2 sm:px-5 lg:grid-cols-4 lg:px-8">
+      <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.18)]">
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
           Problem area
         </p>
         <ul className="mt-3 space-y-2">
@@ -23,8 +23,8 @@ export function SummarySection() {
           ))}
         </ul>
       </div>
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-[#8d857b]">
+      <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.18)]">
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
           Solution themes
         </p>
         <ul className="mt-3 space-y-2">
@@ -33,8 +33,8 @@ export function SummarySection() {
           ))}
         </ul>
       </div>
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-[#8d857b]">
+      <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.18)]">
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
           League model
         </p>
         <ul className="mt-3 space-y-2">
@@ -43,8 +43,8 @@ export function SummarySection() {
           <li>Live standings built around academic outcomes.</li>
         </ul>
       </div>
-      <div>
-        <p className="text-xs uppercase tracking-[0.2em] text-[#8d857b]">
+      <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.18)]">
+        <p className="text-xs uppercase tracking-[0.2em] text-slate-400">
           Student value
         </p>
         <ul className="mt-3 space-y-2">

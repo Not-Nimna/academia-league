@@ -6,6 +6,13 @@ import { Avatar, AvatarFallback } from '@/app/leagues/components/ui/avatar'
 import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/leagues/components/ui/card'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/leagues/components/ui/select'
+import {
   Table,
   TableBody,
   TableCell,
@@ -18,6 +25,8 @@ import type { Participant } from '@/lib/features/leagues/types'
 interface ParticipantsTableProps {
   participants: Participant[]
   isLoading: boolean
+  onRoleChange: (participant: Participant, role: Participant['role']) => void
+  onStatusChange: (participant: Participant, status: Participant['status']) => void
   onRemove: (participant: Participant) => void
 }
 
@@ -32,10 +41,6 @@ function getInitials(name?: string) {
     .toUpperCase()
 }
 
-function formatRole(role: Participant['role']) {
-  return role.charAt(0).toUpperCase() + role.slice(1)
-}
-
 function getStatusTone(status: Participant['status']) {
   if (status === 'active') return 'bg-emerald-500'
   if (status === 'pending') return 'bg-amber-400'
@@ -45,12 +50,14 @@ function getStatusTone(status: Participant['status']) {
 export function ParticipantsTable({
   participants,
   isLoading,
+  onRoleChange,
+  onStatusChange,
   onRemove,
 }: ParticipantsTableProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="border-b border-[#efe8db] px-6 py-5">
-        <CardTitle className="text-xl font-semibold tracking-[-0.02em] text-slate-900">
+    <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="border-b border-[#efe8db] px-5 py-4">
+        <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
           League Participants
         </CardTitle>
       </CardHeader>
@@ -59,22 +66,22 @@ export function ParticipantsTable({
         <Table>
           <TableHeader>
             <TableRow className="border-[#efe8db]">
-              <TableHead className="px-6 py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="px-5 py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 PARTICIPANT
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 ROLE
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 STATUS
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 TEAM
               </TableHead>
-              <TableHead className="py-4 text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 JOINED
               </TableHead>
-              <TableHead className="py-4 pr-6 text-right text-sm font-semibold tracking-[0.12em] text-slate-500">
+              <TableHead className="py-3 pr-5 text-right text-xs font-semibold tracking-[0.12em] text-slate-500">
                 ACTIONS
               </TableHead>
             </TableRow>
@@ -82,60 +89,87 @@ export function ParticipantsTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-6 py-8 text-center text-base text-slate-500">
+                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
                   Loading participants...
                 </TableCell>
               </TableRow>
             ) : participants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-6 py-8 text-center text-base text-slate-500">
+                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
                   No participants match the current filters.
                 </TableCell>
               </TableRow>
             ) : (
               participants.map((participant) => (
                 <TableRow key={participant.id} className="border-[#efe8db]">
-                  <TableCell className="px-6 py-4">
-                    <div className="flex items-center gap-4">
-                      <Avatar className="h-11 w-11 border border-[#ecf0f5] bg-[#f3f7fd]">
+                  <TableCell className="px-5 py-3.5">
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-10 w-10 border border-[#ecf0f5] bg-[#f3f7fd]">
                         <AvatarFallback className="bg-[#f3f7fd] text-sm font-semibold text-[#458bd1]">
                           {getInitials(participant.user?.displayName)}
                         </AvatarFallback>
                       </Avatar>
 
                       <div>
-                        <p className="text-lg font-semibold text-slate-900">
+                        <p className="text-sm font-semibold text-slate-900">
                           {participant.user?.displayName ?? 'Unknown Participant'}
                         </p>
-                        <p className="text-base text-slate-500">
+                        <p className="text-xs text-slate-500">
                           {participant.user?.email ?? 'No email available'}
                         </p>
                       </div>
                     </div>
                   </TableCell>
 
-                  <TableCell className="py-4">
-                    <span className="inline-flex items-center rounded-full border border-[#e7e1d6] bg-[#f7f3ea] px-3 py-1 text-sm font-semibold text-slate-500">
-                      {formatRole(participant.role)}
-                    </span>
+                  <TableCell className="py-3.5">
+                    <Select
+                      value={participant.role}
+                      onValueChange={(value) =>
+                        onRoleChange(participant, value as Participant['role'])
+                      }
+                    >
+                      <SelectTrigger className="h-8 w-[120px] rounded-[10px] border-[#e7e1d6] bg-[#f7f3ea] text-xs font-semibold text-slate-600 shadow-none">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="moderator">Moderator</SelectItem>
+                        <SelectItem value="member">Member</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </TableCell>
 
-                  <TableCell className="py-4">
-                    <span className="inline-flex items-center gap-2 text-lg text-slate-800">
-                      <span className={`h-2.5 w-2.5 rounded-full ${getStatusTone(participant.status)}`} />
-                      {formatRole(participant.status as Participant['role'])}
-                    </span>
+                  <TableCell className="py-3.5">
+                    <div className="flex items-center gap-2">
+                      <span className={`h-2 w-2 rounded-full ${getStatusTone(participant.status)}`} />
+                      <Select
+                        value={participant.status}
+                        onValueChange={(value) =>
+                          onStatusChange(participant, value as Participant['status'])
+                        }
+                      >
+                        <SelectTrigger className="h-8 w-[120px] rounded-[10px] border-[#e7e1d6] bg-[#f7f3ea] text-xs font-semibold text-slate-600 shadow-none">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="active">Active</SelectItem>
+                          <SelectItem value="pending">Pending</SelectItem>
+                          <SelectItem value="inactive">Inactive</SelectItem>
+                          <SelectItem value="blocked">Blocked</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
                   </TableCell>
 
-                  <TableCell className="py-4 text-lg text-slate-800">
+                  <TableCell className="py-3.5 text-sm text-slate-800">
                     {participant.teamName ?? 'Unassigned'}
                   </TableCell>
 
-                  <TableCell className="py-4 text-lg text-slate-500">
+                  <TableCell className="py-3.5 text-sm text-slate-500">
                     {participant.joinedAt}
                   </TableCell>
 
-                  <TableCell className="py-4 pr-6 text-right">
+                  <TableCell className="py-3.5 pr-5 text-right">
                     <Button
                       variant="ghost"
                       size="icon"
