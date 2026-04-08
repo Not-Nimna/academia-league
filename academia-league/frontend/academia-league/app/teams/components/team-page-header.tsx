@@ -31,30 +31,39 @@ export function TeamPageHeader({
       : 'bg-amber-100 text-amber-700 hover:bg-amber-100'
 
   return (
-    <div className="mb-6 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-4">
-        <h1 className="text-2xl font-bold">Manage Your Team</h1>
-        <Select value={selectedLeagueId} onValueChange={onLeagueChange}>
-          <SelectTrigger className="w-48 border-border bg-card">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {leagues.map((league) => (
-              <SelectItem key={league.id} value={league.id}>
-                {league.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Badge className={badgeClassName}>
-          {currentLeague.status.charAt(0).toUpperCase() + currentLeague.status.slice(1)}
-        </Badge>
-      </div>
+    <div className="mb-6 rounded-[28px] border border-[#ddd5c6] bg-white/92 px-6 py-6 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)] sm:px-8">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-slate-400">
+              Team Workspace
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-slate-950">
+              Manage Your Team
+            </h1>
+          </div>
+          <Select value={selectedLeagueId} onValueChange={onLeagueChange}>
+            <SelectTrigger className="h-12 w-full rounded-[18px] border-[#ddd5c6] bg-white px-4 text-base text-slate-800 shadow-sm md:w-56">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {leagues.map((league) => (
+                <SelectItem key={league.id} value={league.id}>
+                  {league.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Badge className={`rounded-full px-3 py-1 ${badgeClassName}`}>
+            {currentLeague.status.charAt(0).toUpperCase() + currentLeague.status.slice(1)}
+          </Badge>
+        </div>
 
-      <Button>
-        <ExternalLink className="mr-2 h-4 w-4" />
-        View League Dashboard
-      </Button>
+        <Button className="rounded-full bg-[#458bd1] px-5 text-white hover:bg-[#3b7fbe]">
+          <ExternalLink className="mr-2 h-4 w-4" />
+          View League Dashboard
+        </Button>
+      </div>
     </div>
   )
 }

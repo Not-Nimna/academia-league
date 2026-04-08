@@ -42,45 +42,45 @@ export function TeamSettingsTab() {
     }
 
     return (
-        <div className="max-w-2xl space-y-6">
+        <div className="max-w-3xl space-y-6">
             {/* Rename Team */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
+            <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+                <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+                    <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900 flex items-center gap-2">
                         <span className="text-lg">Rename Team</span>
                     </CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="px-6 py-6">
                     <div className="flex items-center gap-3">
                         <Input
                             value={teamName}
                             onChange={(e) => setTeamName(e.target.value)}
-                            className="flex-1"
+                            className="h-12 flex-1 rounded-2xl border-slate-200 bg-white px-4 shadow-sm"
                             maxLength={30}
                         />
-                        <Button onClick={handleSaveTeamName} className="bg-green-600 hover:bg-green-700">
+                        <Button onClick={handleSaveTeamName} className="rounded-full bg-[#458bd1] hover:bg-[#3b7fbe]">
                             <Check className="h-4 w-4 mr-2" />
                             Save
                         </Button>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-2">
+                    <p className="text-xs text-slate-500 mt-2">
                         {teamName.length}/30 characters
                     </p>
                 </CardContent>
             </Card>
 
             {/* Privacy */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
+            <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+                <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+                    <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900 flex items-center gap-2">
                         <span className="text-lg">Privacy</span>
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-5 px-6 py-6">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label className="font-medium">Show my grade details to league</Label>
-                            <p className="text-sm text-muted-foreground">
+                            <Label className="font-medium text-slate-900">Show my grade details to league</Label>
+                            <p className="text-sm text-slate-500">
                                 Other participants can see your individual grades
                             </p>
                         </div>
@@ -94,8 +94,8 @@ export function TeamSettingsTab() {
 
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label className="font-medium">Hide worth changes from non-roster users</Label>
-                            <p className="text-sm text-muted-foreground">
+                            <Label className="font-medium text-slate-900">Hide worth changes from non-roster users</Label>
+                            <p className="text-sm text-slate-500">
                                 Only your team sees your worth fluctuations
                             </p>
                         </div>
@@ -110,17 +110,17 @@ export function TeamSettingsTab() {
             </Card>
 
             {/* Notification Preferences */}
-            <Card>
-                <CardHeader className="pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
+            <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
+                <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+                    <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900 flex items-center gap-2">
                         <span className="text-lg">Notification Preferences</span>
                     </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-5 px-6 py-6">
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label className="font-medium">Trade alerts</Label>
-                            <p className="text-sm text-muted-foreground">
+                            <Label className="font-medium text-slate-900">Trade alerts</Label>
+                            <p className="text-sm text-slate-500">
                                 Get notified about incoming trade offers
                             </p>
                         </div>
@@ -134,8 +134,8 @@ export function TeamSettingsTab() {
 
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label className="font-medium">Grade status updates</Label>
-                            <p className="text-sm text-muted-foreground">
+                            <Label className="font-medium text-slate-900">Grade status updates</Label>
+                            <p className="text-sm text-slate-500">
                                 Notifications when grades are approved/rejected
                             </p>
                         </div>
@@ -149,8 +149,8 @@ export function TeamSettingsTab() {
 
                     <div className="flex items-center justify-between">
                         <div>
-                            <Label className="font-medium">Leaderboard movement</Label>
-                            <p className="text-sm text-muted-foreground">
+                            <Label className="font-medium text-slate-900">Leaderboard movement</Label>
+                            <p className="text-sm text-slate-500">
                                 Get notified when your rank changes
                             </p>
                         </div>
@@ -167,7 +167,7 @@ export function TeamSettingsTab() {
             {/* Leave League */}
             <Button
                 variant="destructive"
-                className="w-auto"
+                className="w-auto rounded-full"
                 onClick={handleLeaveLeague}
             >
                 <LogOut className="h-4 w-4 mr-2" />

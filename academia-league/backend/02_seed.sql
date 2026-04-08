@@ -24,7 +24,7 @@ INSERT INTO players (id, league_id, user_id, display_name, course, component, va
 ( 2, 1, 4, 'David Diaz',   'SENG 513', 'assignment',  95.00,  80.00),
 ( 3, 1, 5, 'Emma Evans',   'SENG 513', 'assignment', 115.00, 175.00),
 ( 4, 1, 6, 'Frank Foster', 'SENG 513', 'assignment',  80.00,  75.00),
-( 5, 1, 7, 'Grace Green',  'SENG 513', 'assignment', 100.00, 186.00),
+( 5, 1, 7, 'Grace Green',  'SENG 513', 'assignment', 100.00, 186.00), 
 ( 6, 1, 8, 'Henry Hall',   'SENG 513', 'assignment',  75.00,  70.00),
 ( 7, 2, 5, 'Emma Evans',   'CPSC 441', 'assignment', 115.00,   0.00),
 ( 8, 2, 6, 'Frank Foster', 'CPSC 441', 'assignment',  80.00,   0.00),

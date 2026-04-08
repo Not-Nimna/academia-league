@@ -11,15 +11,15 @@ interface DangerZoneCardProps {
 
 export function DangerZoneCard({ onDelete }: DangerZoneCardProps) {
   return (
-    <Card className="gap-0 rounded-[24px] border-rose-200 bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
-      <CardHeader className="px-7 py-5">
-        <CardTitle className="text-[2rem] font-bold tracking-[-0.03em] text-rose-500">
+    <Card className="gap-0 rounded-[18px] border-rose-200 bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+      <CardHeader className="px-5 py-4">
+        <CardTitle className="text-lg font-semibold tracking-tight text-rose-500">
           Danger Zone
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="grid gap-5 px-7 pb-7 pt-0">
-        <p className="text-xl leading-8 text-slate-500">
+      <CardContent className="grid gap-4 px-5 pb-5 pt-0">
+        <p className="text-sm leading-6 text-slate-500">
           Permanently delete this league and all associated data. This action is irreversible and
           will remove all participants, grades, scores, and history.
         </p>
@@ -27,9 +27,9 @@ export function DangerZoneCard({ onDelete }: DangerZoneCardProps) {
         <Button
           variant="outline"
           onClick={onDelete}
-          className="h-12 w-fit rounded-xl border-rose-300 px-6 text-lg font-semibold text-rose-500 hover:bg-rose-50"
+          className="h-9 w-fit rounded-lg border-rose-300 px-4 text-sm font-semibold text-rose-500 hover:bg-rose-50"
         >
-          <Trash2 className="h-5 w-5" />
+          <Trash2 className="h-4 w-4" />
           Delete League Permanently
         </Button>
       </CardContent>

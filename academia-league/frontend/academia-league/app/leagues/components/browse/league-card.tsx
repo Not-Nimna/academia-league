@@ -1,88 +1,118 @@
-'use client'
+"use client";
 
-import Link from 'next/link'
-import { Users, Calendar, Trophy } from 'lucide-react'
+import Link from "next/link";
+import { CalendarDays, Lock, Trophy, Users } from "lucide-react";
 
-import { Badge } from '@/app/leagues/components/ui/badge'
-import { Button } from '@/app/leagues/components/ui/button'
-import { Card, CardContent } from '@/app/leagues/components/ui/card'
-import { Progress } from '@/app/leagues/components/ui/progress'
-import type { League } from '@/lib/features/leagues/types'
+import { Badge } from "@/app/leagues/components/ui/badge";
+import { Card, CardContent } from "@/app/leagues/components/ui/card";
+import { Progress } from "@/app/leagues/components/ui/progress";
+import type { League } from "@/lib/features/leagues";
 
-interface LeagueCardProps {
-  league: League
-  onClick?: () => void
+function getLeagueAccent(leagueId: string) {
+  const cardIndex = Number(leagueId.replace(/\D/g, "")) || 1;
+
+  return {
+    weeklyDelta: 40 + cardIndex * 7,
+    rank: Math.max(1, cardIndex),
+    points: 980 + cardIndex * 123,
+    topInitials: ["AR", "CM", "JD", "TK"][cardIndex % 4],
+    topPoints: 930 + cardIndex * 97,
+  };
 }
 
-export function LeagueCard({ league, onClick }: LeagueCardProps) {
-  const capacityPercent = (league.currentParticipants / league.maxParticipants) * 100
-  
+export function LeagueCard({ league }: Readonly<{ league: League }>) {
+  const accent = getLeagueAccent(league.id);
+  const capacityPercent = Math.round((league.currentParticipants / league.maxParticipants) * 100);
+
   return (
-    <Card className="hover:shadow-md transition-shadow cursor-pointer" onClick={onClick}>
-      <CardContent className="p-6">
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-lg">{league.name}</h3>
-              {league.visibility === 'private' && (
-                <Badge variant="secondary" className="text-xs">Private</Badge>
-              )}
+    <Card className="rounded-[28px] border-[#ddd5c6] bg-white/94 py-0 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.22)]">
+      <CardContent className="px-6 py-6">
+        <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-4">
+              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-50 text-sky-500">
+                <Trophy className="h-7 w-7" />
+              </div>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-[2rem] font-semibold tracking-[-0.04em] text-slate-800">
+                    {league.name}
+                  </h3>
+                  {league.visibility !== "public" ? (
+                    <Lock className="h-4 w-4 text-slate-300" />
+                  ) : null}
+                </div>
+                <p className="mt-1 text-lg text-slate-500">
+                  Managed by league admin {league.semester}
+                </p>
+              </div>
             </div>
-            <p className="text-sm text-muted-foreground line-clamp-2">
-              {league.description}
-            </p>
-          </div>
-          {league.rank && (
-            <div className="flex items-center gap-1 text-amber-600">
-              <Trophy className="h-4 w-4" />
-              <span className="font-semibold">#{league.rank}</span>
-              <span className="text-muted-foreground text-sm">{league.currentParticipants.toLocaleString()}</span>
+
+            <div className="mt-5 flex flex-wrap items-center gap-4 text-base text-slate-500">
+              <span className="inline-flex items-center gap-2">
+                <Users className="h-4 w-4" />
+                {league.currentParticipants}/{league.maxParticipants} members
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <CalendarDays className="h-4 w-4" />
+                {league.semester}
+              </span>
+              <Badge className="rounded-full bg-sky-100 px-3 py-1 text-sm text-sky-700 hover:bg-sky-100">
+                +{accent.weeklyDelta} pts this week
+              </Badge>
             </div>
-          )}
-        </div>
 
-        <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-          <div className="flex items-center gap-1">
-            <Users className="h-4 w-4" />
-            <span>{league.currentParticipants}/{league.maxParticipants} members</span>
+            <div className="mt-4 flex flex-wrap gap-2">
+              {league.courseTags.map((tag) => (
+                <Badge
+                  key={`${league.id}-${tag}`}
+                  className="rounded-xl bg-slate-100 px-3 py-1 text-sm font-medium text-slate-600 hover:bg-slate-100"
+                  variant="outline"
+                >
+                  {tag}
+                </Badge>
+              ))}
+            </div>
+
+            <div className="mt-6">
+              <div className="mb-3 flex items-center justify-between gap-4 text-base text-slate-500">
+                <span>Capacity {capacityPercent}%</span>
+                <span className="inline-flex items-center gap-2">
+                  Top:
+                  <Badge className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-100">
+                    {accent.topInitials} {accent.topPoints.toLocaleString()}
+                  </Badge>
+                </span>
+              </div>
+              <Progress
+                className="h-3 bg-slate-100 [&_[data-slot=progress-indicator]]:bg-sky-400"
+                value={capacityPercent}
+              />
+            </div>
           </div>
-          <div className="flex items-center gap-1">
-            <Calendar className="h-4 w-4" />
-            <span>{league.semester}</span>
-          </div>
-        </div>
 
-        <div className="flex flex-wrap gap-2 mb-4">
-          {league.courseTags.map(tag => (
-            <Badge key={tag} variant="outline" className="text-xs font-normal">
-              {tag}
-            </Badge>
-          ))}
-        </div>
-
-        <div className="space-y-2 mb-4">
-          <div className="flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">Capacity</span>
-            <span>{Math.round(capacityPercent)}%</span>
-          </div>
-          <Progress value={capacityPercent} className="h-2" />
-        </div>
-
-        <div className="flex items-center justify-between pt-2 border-t">
-          <span className={`text-sm font-medium ${
-            league.status === 'active' ? 'text-success' : 
-            league.status === 'upcoming' ? 'text-warning' : 
-            'text-muted-foreground'
-          }`}>
-            {league.status.charAt(0).toUpperCase() + league.status.slice(1)}
-          </span>
-          <Button variant="outline" size="sm" asChild>
-            <Link href={`/leagues/${league.id}`}>
+          <div className="flex min-w-[140px] flex-col items-end gap-6 text-right">
+            <div>
+              <p className="text-sm text-slate-400">Your Rank</p>
+              <p className="text-4xl font-light tracking-[-0.05em] text-slate-700">
+                #{accent.rank}
+              </p>
+            </div>
+            <div>
+              <p className="text-sm text-slate-400">Points</p>
+              <p className="text-4xl font-light tracking-[-0.05em] text-sky-600">
+                {accent.points.toLocaleString()}
+              </p>
+            </div>
+            <Link
+              className="text-lg font-medium text-sky-500 transition hover:text-sky-600"
+              href="/dashboard"
+            >
               View League
             </Link>
-          </Button>
+          </div>
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

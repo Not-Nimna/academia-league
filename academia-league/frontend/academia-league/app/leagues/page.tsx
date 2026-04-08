@@ -2,15 +2,10 @@ import { LeaguesPageView } from "@/app/leagues/components/browse/leagues-page-vi
 
 export default function LeaguesPage() {
   return (
-    <div className="bg-background">
-      <div className="border-b bg-muted/30 px-6 py-4">
-        <p className="text-sm font-medium text-foreground">Leagues</p>
-        <p className="text-sm text-muted-foreground">
-          Browse and join available leagues using the demo workspace.
-        </p>
-      </div>
-
+    <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
+      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
       <LeaguesPageView />
+      </div>
     </div>
   );
 }
