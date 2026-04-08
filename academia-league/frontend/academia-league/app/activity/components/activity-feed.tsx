@@ -1,4 +1,4 @@
-import { NotificationFeed } from "@/app/notifications/components/notification-feed";
+import { NotificationFeed } from "@/components/notifications/notification-feed";
 
 export function ActivityFeed() {
   return (

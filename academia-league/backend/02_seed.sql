@@ -170,7 +170,7 @@ INSERT INTO notifications (id, user_id, league_id, type, recipient_role, title, 
 (1, 3, 1, 'grade_approved',      'participant', 'Submission Approved',  'Your Quiz 1 submission was approved.', '/notifications', '{}', TRUE),
 (2, 5, 1, 'draft_status',        'participant', 'Draft Started',        'The SENG 513 Fantasy League draft is now live.', '/notifications', '{"status": "active"}', TRUE),
 (3, 4, 2, 'league_invite',       'participant', 'League Invitation',    'You have been invited to join CPSC 441 Fantasy League.', '/notifications', '{}', FALSE),
-(4, 1, 10, 'league_join_request', 'admin',       'Join Request Pending', 'Alex Chen requested to join SENG 513 Fantasy League.', '/admin', '{"request_id": 1, "requester_id": 11}', FALSE);
+(4, 1, 1, 'league_join_request', 'admin',       'Join Request Pending', 'Alex Chen requested to join SENG 513 Fantasy League.', '/admin', '{"request_id": 1, "requester_id": 11}', FALSE);
 
 SELECT setval('notifications_id_seq', (SELECT MAX(id) FROM notifications));
 

@@ -6,6 +6,7 @@ import {
   mockLeagues,
   mockParticipantInvites,
   mockParticipants,
+  mockPendingInvites,
   mockPendingVerifications,
   mockReviewHistory,
   mockScoringRules,
@@ -556,6 +557,10 @@ export const LEAGUES_API = {
     } catch {
       return mockLeagues.find((league) => league.id === leagueId) ?? null
     }
+  },
+
+  async getPendingLeagueInvites() {
+    return mockPendingInvites
   },
 
   async createLeague(input: Partial<League>) {

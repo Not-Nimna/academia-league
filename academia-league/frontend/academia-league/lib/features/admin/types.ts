@@ -16,8 +16,10 @@ export type AdminTab = (typeof ADMIN_TABS)[number]
 export interface AdminWorkspaceContextValue {
   isLoading: boolean
   leagues: League[]
+  selectedLeagueId: string
   selectedLeague: League | null
   setSelectedLeagueId: (leagueId: string) => void
+  selectLeague: (leagueId: string) => void
   createLeague: (draft: Partial<League>) => Promise<League | null>
   updateLeague: (leagueId: string, draft: Partial<League>) => Promise<League | null>
   replaceLeague: (league: League) => void

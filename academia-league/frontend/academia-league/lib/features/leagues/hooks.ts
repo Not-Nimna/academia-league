@@ -1,101 +1,9 @@
-'use client'
+import { useEffect, useMemo, useState } from 'react'
 
-import {
-  createElement,
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
-
+import { LEAGUE_CAPACITY_OPTIONS, LEAGUE_TYPE_OPTIONS } from './constants'
+import { LEAGUES_API } from './api'
 import { mockActivityLog, mockLeagues, mockParticipants } from './data/mock'
-import {
-  getDemoLeagueUser,
-  persistLeaguesSession,
-  readLeaguesSession,
-} from './api'
-import type { User } from './types'
-
-interface LeaguesSessionContextValue {
-  user: User | null
-  isAuthenticated: boolean
-  isAdmin: boolean
-  isLoading: boolean
-  loginAsDemo: (mode?: 'participant' | 'admin') => void
-  logout: () => void
-  updateUser: (updates: Partial<User>) => void
-}
-
-const LeaguesSessionContext = createContext<LeaguesSessionContextValue | undefined>(undefined)
-
-interface LeaguesSessionProviderProps {
-  children: ReactNode
-  initialUser?: User | null
-}
-
-export function LeaguesSessionProvider({
-  children,
-  initialUser = null,
-}: LeaguesSessionProviderProps) {
-  const [user, setUser] = useState<User | null>(initialUser)
-  const [isLoading, setIsLoading] = useState(true)
-
-  useEffect(() => {
-    try {
-      const saved = readLeaguesSession()
-      if (saved) {
-        setUser(saved)
-      } else if (initialUser) {
-        persistLeaguesSession(initialUser)
-      }
-    } catch {
-      persistLeaguesSession(null)
-      setUser(initialUser)
-    } finally {
-      setIsLoading(false)
-    }
-  }, [initialUser])
-
-  const persist = (nextUser: User | null) => {
-    setUser(nextUser)
-    persistLeaguesSession(nextUser)
-  }
-
-  const value = useMemo<LeaguesSessionContextValue>(
-    () => ({
-      user,
-      isAuthenticated: !!user,
-      isAdmin: user?.role === 'admin' || user?.role === 'moderator',
-      isLoading,
-      loginAsDemo: (mode = 'participant') => {
-        persist(getDemoLeagueUser(mode))
-      },
-      logout: () => persist(null),
-      updateUser: (updates) => {
-        if (!user) {
-          return
-        }
-
-        persist({ ...user, ...updates })
-      },
-    }),
-    [isLoading, user],
-  )
-
-  return createElement(LeaguesSessionContext.Provider, { value }, children)
-}
-
-export function useLeaguesSession() {
-  const context = useContext(LeaguesSessionContext)
-
-  if (!context) {
-    throw new Error('useLeaguesSession must be used within a LeaguesSessionProvider')
-  }
-
-  return context
-}
+import type { LeagueFilterState, LeaguesBrowseState, PendingLeagueInvite } from './types'
 
 export function useLeagueById(leagueId: string) {
   return useMemo(
@@ -116,4 +24,132 @@ export function useLeagueActivity(leagueId: string) {
     () => mockActivityLog.filter((entry) => entry.leagueId === leagueId),
     [leagueId],
   )
+}
+
+const DEFAULT_FILTERS: LeagueFilterState = {
+  semester: [],
+  courseTags: [],
+  capacity: [],
+  leagueType: [],
+  search: '',
+}
+
+function matchesCapacityFilter(filters: string[], currentParticipants: number, maxParticipants: number) {
+  if (filters.length === 0) {
+    return true
+  }
+
+  const ratio = maxParticipants === 0 ? 0 : currentParticipants / maxParticipants
+
+  return filters.some((filter) => {
+    if (filter === LEAGUE_CAPACITY_OPTIONS[0]) return ratio < 0.5
+    if (filter === LEAGUE_CAPACITY_OPTIONS[1]) return ratio >= 0.5 && ratio <= 0.8
+    if (filter === LEAGUE_CAPACITY_OPTIONS[2]) return ratio > 0.8
+    return false
+  })
+}
+
+function matchesTypeFilter(filters: string[], visibility: string) {
+  if (filters.length === 0) {
+    return true
+  }
+
+  const optionByVisibility: Record<string, string> = {
+    public: LEAGUE_TYPE_OPTIONS[0],
+    private: LEAGUE_TYPE_OPTIONS[1],
+    department: LEAGUE_TYPE_OPTIONS[2],
+  }
+
+  return filters.includes(optionByVisibility[visibility] ?? '')
+}
+
+function toggleFilterValue(currentValues: string[], value: string) {
+  return currentValues.includes(value)
+    ? currentValues.filter((entry) => entry !== value)
+    : [...currentValues, value]
+}
+
+export function useLeaguesBrowseState(): LeaguesBrowseState {
+  const [isLoading, setIsLoading] = useState(true)
+  const [filters, setFilters] = useState<LeagueFilterState>(DEFAULT_FILTERS)
+  const [leagues, setLeagues] = useState(mockLeagues)
+  const [pendingInvites, setPendingInvites] = useState<PendingLeagueInvite[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+
+    async function loadBrowseData() {
+      setIsLoading(true)
+
+      try {
+        const [nextLeagues, nextInvites] = await Promise.all([
+          LEAGUES_API.getLeagues(),
+          LEAGUES_API.getPendingLeagueInvites(),
+        ])
+
+        if (!cancelled) {
+          setLeagues(nextLeagues)
+          setPendingInvites(nextInvites)
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false)
+        }
+      }
+    }
+
+    void loadBrowseData()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const filteredLeagues = useMemo(() => {
+    const searchTerm = filters.search.trim().toLowerCase()
+
+    return leagues.filter((league) => {
+      const matchesSearch =
+        searchTerm.length === 0 ||
+        league.name.toLowerCase().includes(searchTerm) ||
+        league.description.toLowerCase().includes(searchTerm) ||
+        league.courseTags.some((tag) => tag.toLowerCase().includes(searchTerm)) ||
+        league.semester.toLowerCase().includes(searchTerm)
+
+      const matchesSemester =
+        filters.semester.length === 0 || filters.semester.includes(league.semester)
+
+      const matchesCourseTags =
+        filters.courseTags.length === 0 ||
+        filters.courseTags.some((tag) => league.courseTags.includes(tag))
+
+      return (
+        matchesSearch &&
+        matchesSemester &&
+        matchesCourseTags &&
+        matchesCapacityFilter(filters.capacity, league.currentParticipants, league.maxParticipants) &&
+        matchesTypeFilter(filters.leagueType, league.visibility)
+      )
+    })
+  }, [filters, leagues])
+
+  return {
+    isLoading,
+    filters,
+    leagues: filteredLeagues,
+    pendingInvites,
+    setSearch: (search) => setFilters((current) => ({ ...current, search })),
+    toggleFilter: (group, value) =>
+      setFilters((current) => ({
+        ...current,
+        [group]: toggleFilterValue(current[group], value),
+      })),
+    clearFilters: () => setFilters(DEFAULT_FILTERS),
+    acceptInvite: (inviteId) =>
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
+    declineInvite: (inviteId) =>
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
+    acceptAllInvites: () => setPendingInvites([]),
+    declineAllInvites: () => setPendingInvites([]),
+  }
 }

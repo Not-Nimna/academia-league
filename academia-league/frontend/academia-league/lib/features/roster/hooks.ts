@@ -6,11 +6,13 @@ import { toast } from "sonner";
 import {
   filterFindPlayers,
   filterRoster,
+  getRosterPlayerDetail,
   getRosterFeatureData,
   sortRoster,
 } from "@/lib/features/roster/api";
 import type {
   FindPlayerCandidate,
+  PlayerDetailState,
   RosterSortOption,
   RosterStatusFilter,
 } from "@/lib/features/roster/types";
@@ -142,5 +144,12 @@ export function useRosterTabState() {
     openAddPlayer,
     openPlayerProfile,
     openRemovePlayer,
+  };
+}
+
+export function useRosterPlayerDetail(userId: string): PlayerDetailState {
+  return {
+    isLoading: false,
+    snapshot: getRosterPlayerDetail(userId),
   };
 }

@@ -148,11 +148,20 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
   }, [])
 
   const removeLeague = useCallback((leagueId: string) => {
-    setLeagues((current) => current.filter((league) => league.id !== leagueId))
-    setSelectedLeagueId((current) => {
-      const nextLeagueId = current === leagueId ? '' : current
-      persistSelectedAdminLeagueId(nextLeagueId || null)
-      return nextLeagueId
+    setLeagues((current) => {
+      const nextLeagues = current.filter((league) => league.id !== leagueId)
+
+      setSelectedLeagueId((currentSelectedLeagueId) => {
+        if (currentSelectedLeagueId !== leagueId) {
+          return currentSelectedLeagueId
+        }
+
+        const nextLeagueId = nextLeagues[0]?.id ?? ''
+        persistSelectedAdminLeagueId(nextLeagueId || null)
+        return nextLeagueId
+      })
+
+      return nextLeagues
     })
   }, [])
 
@@ -160,8 +169,10 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
     () => ({
       isLoading,
       leagues,
+      selectedLeagueId,
       selectedLeague,
       setSelectedLeagueId,
+      selectLeague: setSelectedLeagueId,
       createLeague,
       updateLeague,
       replaceLeague,
@@ -175,6 +186,7 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       refreshLeagues,
       removeLeague,
       replaceLeague,
+      selectedLeagueId,
       setSelectedLeagueId,
       selectedLeague,
       updateLeague,
