@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
-import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
 import { fetchNotifications, markNotificationRead } from "@/lib/features/notifications/api";
 import { NOTIFICATION_TYPE_MAP } from "@/lib/features/notifications/constants";
 import type { Notification, NotificationFeedFilters, NotificationType } from "@/lib/features/notifications/types";
