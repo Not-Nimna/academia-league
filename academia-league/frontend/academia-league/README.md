@@ -18,14 +18,12 @@ Open [http://localhost:3000](http://localhost:3000) with your browser to see the
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
-### Activity feed and the backend
+### Activity and notifications vs the API
 
-The `/activity` page loads notifications from the Express API (`GET /activity?userId=…`). Copy [`.env.example`](.env.example) to `.env.local` and adjust if needed:
+- **`/activity`** uses **`GET /api/v1/activity`**: approved submissions where **you** are the submitter (`submitted_by`) and you have a **league membership** for that assignment’s league. It is not the same as the notification bell.
+- **Notifications (bell)** use **`GET /api/v1/notifications`**: rows in the `notifications` table for your **`user_id`** only. If the request fails, the UI shows an error and **Retry** (no mock data).
 
-- `NEXT_PUBLIC_API_BASE_URL` — defaults to `http://localhost:5000` (matches Docker Compose published backend port when you open the app from the host).
-- `NEXT_PUBLIC_ACTIVITY_USER_ID` — until authentication wires a real user, this selects whose feed to show (seed data includes notifications for user `3`).
-
-Inside Docker Compose, the browser still talks to the host’s `localhost:5000`, not the internal service hostname.
+By default the app calls **`/api/v1/...` on the same host as the Next server**; `next.config.ts` rewrites those requests to the Express API (local default **`http://127.0.0.1:5001`**). Ensure the backend is running (e.g. Compose maps it to host port **5001**). Only set **`NEXT_PUBLIC_API_BASE_URL`** in [`.env.example`](.env.example) if you need the browser to talk to the API directly instead of through that proxy.
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 

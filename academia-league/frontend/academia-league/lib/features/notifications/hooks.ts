@@ -2,16 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
-import {
-  fetchNotifications,
-  markNotificationRead,
-} from "@/lib/features/notifications/api";
+import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
+import { fetchNotifications, markNotificationRead } from "@/lib/features/notifications/api";
 import { NOTIFICATION_TYPE_MAP } from "@/lib/features/notifications/constants";
-import type {
-  Notification,
-  NotificationFeedFilters,
-  NotificationType,
-} from "@/lib/features/notifications/types";
+import type { Notification, NotificationFeedFilters, NotificationType } from "@/lib/features/notifications/types";
 
 export type UseNotificationsResult = {
   notifications: Notification[];
@@ -33,6 +27,7 @@ export function useNotifications(): UseNotificationsResult {
       const data = await fetchNotifications();
       setNotifications(data);
     } catch {
+      setNotifications([]);
       setError("Could not load notifications.");
     } finally {
       setIsLoading(false);
@@ -44,27 +39,30 @@ export function useNotifications(): UseNotificationsResult {
   }, [load]);
 
   useEffect(() => {
-    const handleSessionUpdate = () => {
+    const handleWindowFocus = () => {
       void load();
     };
 
-    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleSessionUpdate);
-    window.addEventListener("storage", handleSessionUpdate);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
 
     return () => {
-      window.removeEventListener(
-        LEAGUES_SESSION_UPDATED_EVENT,
-        handleSessionUpdate,
-      );
-      window.removeEventListener("storage", handleSessionUpdate);
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
     };
   }, [load]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
-      setNotifications((prev: Notification[]) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
-      );
+      setNotifications((prev: Notification[]) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
       try {
         await markNotificationRead(id);
       } catch {
@@ -84,26 +82,18 @@ export function useNotifications(): UseNotificationsResult {
   };
 }
 
-export function filterNotifications(
-  notifications: Notification[],
-  filters: NotificationFeedFilters,
-): Notification[] {
+export function filterNotifications(notifications: Notification[], filters: NotificationFeedFilters): Notification[] {
   const q = filters.searchQuery.trim().toLowerCase();
   const { typeFilter, statusFilter } = filters;
 
   return notifications.filter((notification) => {
-    if (
-      q &&
-      !notification.title.toLowerCase().includes(q) &&
-      !notification.message.toLowerCase().includes(q)
-    ) {
+    if (q && !notification.title.toLowerCase().includes(q) && !notification.message.toLowerCase().includes(q)) {
       return false;
     }
     if (statusFilter === "unread" && notification.isRead) return false;
     if (statusFilter === "read" && !notification.isRead) return false;
     if (typeFilter !== "all") {
-      const allowed: readonly NotificationType[] =
-        NOTIFICATION_TYPE_MAP[typeFilter];
+      const allowed: readonly NotificationType[] = NOTIFICATION_TYPE_MAP[typeFilter];
       if (allowed && !allowed.includes(notification.type)) {
         return false;
       }

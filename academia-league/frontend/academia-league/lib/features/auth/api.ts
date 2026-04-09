@@ -1,22 +1,12 @@
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
-import type {
-  AuthMode,
-  AuthenticatedSession,
-  AuthTokenResponse,
-  BasicApiMessage,
-  ForgotPasswordResponse,
-  RegisterUserInput,
-  UserModeResponse,
-} from "@/lib/features/auth/types";
-import {
-  clearLeaguesSession,
-  normalizeBackendUser,
-  persistLeaguesSession,
-  readLeaguesAuthSession,
-} from "@/lib/features/leagues/api";
+import type { AuthMode, AuthenticatedSession, AuthTokenResponse, BasicApiMessage, ForgotPasswordResponse, RegisterUserInput, UserModeResponse } from "@/lib/features/auth/types";
+import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
+import { clearLeaguesSession, normalizeBackendUser, persistLeaguesSession, readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
+function apiUrl(path: string): string {
+  const base = getPublicApiBaseUrl();
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 type ApiErrorPayload = {
   error?: string;
@@ -32,9 +22,7 @@ async function parseJsonResponse<T>(response: Response): Promise<T & ApiErrorPay
   try {
     return JSON.parse(text) as T & ApiErrorPayload;
   } catch {
-    throw new Error(
-      `Expected JSON from ${response.url}, but received a non-JSON response.`,
-    );
+    throw new Error(`Expected JSON from ${response.url}, but received a non-JSON response.`);
   }
 }
 
@@ -83,9 +71,7 @@ function normalizeCourseList(courses: string[]) {
   return nextCourses;
 }
 
-function toAuthenticatedSession(
-  payload: AuthTokenResponse,
-): AuthenticatedSession {
+function toAuthenticatedSession(payload: AuthTokenResponse): AuthenticatedSession {
   const user = normalizeBackendUser(payload.user);
 
   return {
@@ -94,20 +80,15 @@ function toAuthenticatedSession(
     refreshToken: payload.refreshToken,
     redirectTo: getRedirectForUser(),
     mode: getModeForUser(user),
-    needsParticipantOnboarding:
-      payload.needsParticipantOnboarding ??
-      (user.selectedMode === "participant" && user.enrolledCourses.length === 0),
+    needsParticipantOnboarding: payload.needsParticipantOnboarding ?? (user.selectedMode === "participant" && user.enrolledCourses.length === 0),
   };
 }
 
-async function postAuthRequest<T>(
-  path: string,
-  body?: Record<string, unknown>,
-  init?: RequestInit,
-): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+async function postAuthRequest<T>(path: string, body?: Record<string, unknown>, init?: RequestInit): Promise<T> {
+  const response = await fetch(apiUrl(path), {
     method: "POST",
     ...init,
+    cache: init?.cache ?? "no-store",
     headers: getAuthHeaders(init?.headers),
     body: body ? JSON.stringify(body) : init?.body,
   });
@@ -120,9 +101,7 @@ async function postAuthRequest<T>(
   return payload;
 }
 
-async function retryWithRefreshedSession<T>(
-  request: () => Promise<Response>,
-): Promise<T & ApiErrorPayload> {
+async function retryWithRefreshedSession<T>(request: () => Promise<Response>): Promise<T & ApiErrorPayload> {
   const initialResponse = await request();
   let payload = await parseJsonResponse<T>(initialResponse);
 
@@ -163,10 +142,7 @@ async function retryWithRefreshedSession<T>(
   return payload;
 }
 
-async function patchAuthRequest<T>(
-  path: string,
-  body: Record<string, unknown>,
-): Promise<T> {
+async function patchAuthRequest<T>(path: string, body: Record<string, unknown>): Promise<T> {
   return retryWithRefreshedSession<T>(() =>
     fetch(`${API_BASE_URL}${path}`, {
       method: "PATCH",
@@ -176,10 +152,7 @@ async function patchAuthRequest<T>(
   );
 }
 
-async function putAuthRequest<T>(
-  path: string,
-  body: Record<string, unknown>,
-): Promise<T> {
+async function putAuthRequest<T>(path: string, body: Record<string, unknown>): Promise<T> {
   return retryWithRefreshedSession<T>(() =>
     fetch(`${API_BASE_URL}${path}`, {
       method: "PUT",
@@ -197,11 +170,7 @@ async function getAuthRequest<T>(path: string): Promise<T & ApiErrorPayload> {
   );
 }
 
-export async function authenticateUser(
-  identifier: string,
-  password: string,
-  selectedMode?: AuthMode,
-): Promise<AuthenticatedSession> {
+export async function authenticateUser(identifier: string, password: string, selectedMode?: AuthMode): Promise<AuthenticatedSession> {
   const payload = await postAuthRequest<AuthTokenResponse>("/api/v1/auth/login", {
     identifier: identifier.trim(),
     password: password.trim(),
@@ -211,9 +180,7 @@ export async function authenticateUser(
   return toAuthenticatedSession(payload);
 }
 
-export async function registerUser(
-  input: RegisterUserInput,
-): Promise<AuthenticatedSession> {
+export async function registerUser(input: RegisterUserInput): Promise<AuthenticatedSession> {
   const payload = await postAuthRequest<AuthTokenResponse>("/api/v1/auth/register", {
     username: input.username.trim(),
     email: input.email.trim().toLowerCase(),
@@ -291,62 +258,32 @@ function syncStoredSessionFromUserModePayload(payload: UserModeResponse) {
   };
 }
 
-function syncLocalSessionUserProfile(
-  updates: Record<string, unknown>,
-) {
+function syncLocalSessionUserProfile(updates: Record<string, unknown>) {
   const session = readLeaguesAuthSession();
   if (!session) {
     throw new Error("No active session");
   }
 
-  const nextNotificationsEnabled =
-    updates.notificationsEnabled !== undefined
-      ? Boolean(updates.notificationsEnabled)
-      : undefined;
+  const nextNotificationsEnabled = updates.notificationsEnabled !== undefined ? Boolean(updates.notificationsEnabled) : undefined;
   const nextUser = {
     ...session.user,
-    displayName:
-      updates.displayName !== undefined
-        ? String(updates.displayName || "").trim()
-        : session.user.displayName,
-    username:
-      updates.username !== undefined
-        ? String(updates.username || "").trim()
-        : session.user.username,
-    email:
-      updates.email !== undefined
-        ? String(updates.email || "").trim()
-        : session.user.email,
-    major:
-      updates.major !== undefined
-        ? String(updates.major || "").trim()
-        : session.user.major,
-    university:
-      updates.university !== undefined
-        ? String(updates.university || "").trim()
-        : session.user.university,
+    displayName: updates.displayName !== undefined ? String(updates.displayName || "").trim() : session.user.displayName,
+    username: updates.username !== undefined ? String(updates.username || "").trim() : session.user.username,
+    email: updates.email !== undefined ? String(updates.email || "").trim() : session.user.email,
+    major: updates.major !== undefined ? String(updates.major || "").trim() : session.user.major,
+    university: updates.university !== undefined ? String(updates.university || "").trim() : session.user.university,
     year:
       updates.year !== undefined
-        ? String(updates.year || "").trim().toLowerCase()
+        ? String(updates.year || "")
+            .trim()
+            .toLowerCase()
         : session.user.year,
-    bio:
-      updates.bio !== undefined
-        ? String(updates.bio || "").trim()
-        : session.user.bio,
+    bio: updates.bio !== undefined ? String(updates.bio || "").trim() : session.user.bio,
     settings: {
       ...session.user.settings,
-      showProfilePublicly:
-        updates.profilePrivate !== undefined
-          ? !Boolean(updates.profilePrivate)
-          : session.user.settings.showProfilePublicly,
-      showGpaOnProfile:
-        updates.showGpaOnProfile !== undefined
-          ? Boolean(updates.showGpaOnProfile)
-          : session.user.settings.showGpaOnProfile,
-      allowLeagueInvitations:
-        updates.allowLeagueInvitations !== undefined
-          ? Boolean(updates.allowLeagueInvitations)
-          : session.user.settings.allowLeagueInvitations,
+      showProfilePublicly: updates.profilePrivate !== undefined ? !Boolean(updates.profilePrivate) : session.user.settings.showProfilePublicly,
+      showGpaOnProfile: updates.showGpaOnProfile !== undefined ? Boolean(updates.showGpaOnProfile) : session.user.settings.showGpaOnProfile,
+      allowLeagueInvitations: updates.allowLeagueInvitations !== undefined ? Boolean(updates.allowLeagueInvitations) : session.user.settings.allowLeagueInvitations,
       notifications:
         nextNotificationsEnabled === undefined
           ? session.user.settings.notifications
@@ -371,9 +308,7 @@ function syncLocalSessionUserProfile(
     user: nextUser,
     selectedMode: session.mode || nextUser.selectedMode,
     courses: nextUser.enrolledCourses,
-    needsParticipantOnboarding:
-      nextUser.selectedMode === "participant" &&
-      nextUser.enrolledCourses.length === 0,
+    needsParticipantOnboarding: nextUser.selectedMode === "participant" && nextUser.enrolledCourses.length === 0,
   };
 }
 
@@ -389,14 +324,11 @@ function syncLocalSessionState(
     throw new Error("No active session");
   }
 
-  const nextCourses = options?.courses
-    ? normalizeCourseList(options.courses)
-    : session.user.enrolledCourses;
+  const nextCourses = options?.courses ? normalizeCourseList(options.courses) : session.user.enrolledCourses;
   const user = {
     ...session.user,
     selectedMode,
-    major:
-      options?.major !== undefined ? options.major.trim() : session.user.major,
+    major: options?.major !== undefined ? options.major.trim() : session.user.major,
     enrolledCourses: nextCourses,
   };
 
@@ -410,8 +342,7 @@ function syncLocalSessionState(
     user,
     selectedMode,
     courses: nextCourses,
-    needsParticipantOnboarding:
-      selectedMode === "participant" && nextCourses.length === 0,
+    needsParticipantOnboarding: selectedMode === "participant" && nextCourses.length === 0,
   };
 }
 
@@ -428,9 +359,7 @@ export async function updateSelectedMode(selectedMode: AuthMode) {
   return syncStoredSessionFromUserModePayload(payload);
 }
 
-export async function updateCurrentUserProfile(
-  updates: Record<string, unknown>,
-) {
+export async function updateCurrentUserProfile(updates: Record<string, unknown>) {
   const session = readLeaguesAuthSession();
   if (session && !session.token) {
     return syncLocalSessionUserProfile(updates);
@@ -465,10 +394,7 @@ export async function saveParticipantCourses(courses: string[]) {
   return syncStoredSessionFromUserModePayload(payload);
 }
 
-export async function saveParticipantSetup(input: {
-  courses: string[];
-  major: string;
-}) {
+export async function saveParticipantSetup(input: { courses: string[]; major: string }) {
   const session = readLeaguesAuthSession();
   const major = input.major.trim();
 
@@ -487,18 +413,14 @@ export async function saveParticipantSetup(input: {
   return syncStoredSessionFromUserModePayload(payload);
 }
 
-export async function requestPasswordReset(
-  email: string,
-): Promise<ForgotPasswordResponse> {
+export async function requestPasswordReset(email: string): Promise<ForgotPasswordResponse> {
   const payload = await postAuthRequest<ForgotPasswordResponse>("/api/v1/auth/forgot-password", {
     email: email.trim().toLowerCase(),
   });
 
   return {
     ...payload,
-    resetPath: payload.resetToken
-      ? `${AUTH_ROUTES.resetPassword}?token=${encodeURIComponent(payload.resetToken)}`
-      : undefined,
+    resetPath: payload.resetToken ? `${AUTH_ROUTES.resetPassword}?token=${encodeURIComponent(payload.resetToken)}` : undefined,
   };
 }
 

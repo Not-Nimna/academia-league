@@ -1,3 +1,4 @@
+import { getPublicApiBaseUrl } from '@/lib/api/public-api-base'
 import {
   currentUser,
   mockActivityLog,
@@ -27,8 +28,10 @@ import type {
 export const LEAGUES_SESSION_STORAGE_KEY = 'academia_league_standalone_session'
 export const LEAGUES_SESSION_UPDATED_EVENT = 'academia-league-session-updated'
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5001'
+function leaguesApiUrl(path: string): string {
+  const base = getPublicApiBaseUrl()
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`
+}
 
 const defaultNotificationSettings = {
   scoreUpdates: true,
@@ -223,16 +226,15 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     semester: deriveSemester(rawLeague.start_date),
     adminId: String(rawLeague.admin_id ?? ''),
     myRole:
-      rawLeague.my_role === 'admin' ||
-      rawLeague.my_role === 'moderator' ||
-      rawLeague.my_role === 'member'
+      rawLeague.my_role === 'admin' || rawLeague.my_role === 'member'
         ? rawLeague.my_role
         : undefined,
     myStatus:
       rawLeague.my_status === 'active' ||
       rawLeague.my_status === 'pending' ||
       rawLeague.my_status === 'inactive' ||
-      rawLeague.my_status === 'blocked'
+      rawLeague.my_status === 'blocked' ||
+      rawLeague.my_status === 'rejected'
         ? rawLeague.my_status
         : undefined,
     createdAt: normalizeDateString(rawLeague.created_at, new Date().toISOString().slice(0, 10)),
@@ -478,13 +480,23 @@ function getApiHeaders(initHeaders?: HeadersInit) {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(leaguesApiUrl(path), {
     ...init,
+    cache: init?.cache ?? 'no-store',
     headers: getApiHeaders(init?.headers),
   })
 
   const text = await response.text()
-  const payload = text ? (JSON.parse(text) as T & { error?: string }) : ({} as T & { error?: string })
+  let payload: T & { error?: string }
+  try {
+    payload = text
+      ? (JSON.parse(text) as T & { error?: string })
+      : ({} as T & { error?: string })
+  } catch {
+    throw new Error(
+      `Request failed (${response.status}): server returned non-JSON. Is the API running?`,
+    )
+  }
 
   if (!response.ok) {
     throw new Error(payload.error || `Request failed with status ${response.status}`)
@@ -612,13 +624,23 @@ export function getDemoLeagueUser(
 
 export const LEAGUES_API = {
   async getCurrentBackendUser(token: string) {
-    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+    const response = await fetch(leaguesApiUrl('/api/v1/auth/me'), {
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
 
-    const payload = (await response.json()) as { user?: Partial<JsonRecord>; error?: string }
+    const text = await response.text()
+    let payload: { user?: Partial<JsonRecord>; error?: string }
+    try {
+      payload = (text ? JSON.parse(text) : {}) as {
+        user?: Partial<JsonRecord>
+        error?: string
+      }
+    } catch {
+      throw new Error('Could not load current user: server returned non-JSON')
+    }
     if (!response.ok || !payload.user) {
       throw new Error(payload.error || 'Could not load current user')
     }
@@ -654,7 +676,30 @@ export const LEAGUES_API = {
   },
 
   async getPendingLeagueInvites() {
-    return mockPendingInvites
+    try {
+      const payload = await apiFetch<{ invitations: Partial<JsonRecord>[] }>('/api/v1/leagues/invitations')
+      return payload.invitations.map((invite) => ({
+        id: String(invite.id ?? ''),
+        leagueName: String(invite.league_name ?? 'League'),
+        inviteCount: Number(invite.member_count ?? 0),
+      }))
+    } catch {
+      return mockPendingInvites
+    }
+  },
+
+  async acceptPendingLeagueInvite(inviteId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/invitations/${inviteId}/accept`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async declinePendingLeagueInvite(inviteId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/invitations/${inviteId}/decline`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
   },
 
   async createLeague(input: Partial<League>) {
@@ -833,6 +878,18 @@ export const LEAGUES_API = {
     return mapJoinRequest(payload.join_request)
   },
 
+  async requestToJoinLeague(leagueId: string, note?: string) {
+    const payload = await apiFetch<{ join_request: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/join-requests`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      },
+    )
+
+    return mapJoinRequest(payload.join_request)
+  },
+
   async getDraftSettings(leagueId: string) {
     try {
       const payload = await apiFetch<Partial<JsonRecord>>(`/api/v1/leagues/${leagueId}/draft`)
@@ -913,17 +970,6 @@ export const LEAGUES_API = {
       weight,
     }))
 
-    const bonusRules = scoringRules.bonusRules.map((rule) => ({
-      name: rule.name,
-      rule_type: rule.multiplier ? 'multiplier' : 'points',
-      config: {
-        description: rule.description,
-        points: rule.points,
-        multiplier: rule.multiplier,
-      },
-      active: rule.isActive,
-    }))
-
     const payload = await apiFetch<Partial<JsonRecord>>(
       `/api/v1/leagues/${leagueId}/scoring-rules`,
       {
@@ -931,7 +977,7 @@ export const LEAGUES_API = {
         body: JSON.stringify({
           points_per_grade: scoringRules.pointsPerGrade,
           categories,
-          bonus_rules: bonusRules,
+          bonus_rules: [],
         }),
       },
     )

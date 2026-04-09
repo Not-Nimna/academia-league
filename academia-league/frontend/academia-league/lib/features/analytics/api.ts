@@ -1,151 +1,321 @@
-import {
-  mockLeaderboard,
-  mockLeagueComparison,
-  mockLeagues,
-  mockLeagueStats,
-  mockPointsOverTime,
-  mockProjectedRank,
-  mockTeamValueOverTime,
-  mockUpcomingEvents,
-  mockUsers,
-} from "@/lib/features/leagues/data/mock";
-import type { League } from "@/lib/features/leagues/types";
-
-import {
-  DASHBOARD_CALENDAR_DAYS,
-  DASHBOARD_CALENDAR_MONTH,
-} from "./constants";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type {
-  DashboardComparisonMetric,
-  DashboardLeaderboardEntry,
-  DashboardProjectedRank,
+  ComparisonMetric,
   DashboardSnapshot,
   DashboardStat,
-  DashboardTrendPoint,
-  DashboardUpcomingEvent,
+  LeaderboardEntry,
+  TrendPoint,
 } from "./types";
 
-function getLeagueIndex(leagueId: string) {
-  return Math.max(
-    0,
-    mockLeagues.findIndex((league) => league.id === leagueId),
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
+
+type JsonRecord = Record<string, unknown>;
+
+function authHeaders(): Headers {
+  const session = readLeaguesAuthSession();
+  const h = new Headers({ "Content-Type": "application/json" });
+  if (session?.token) h.set("Authorization", `Bearer ${session.token}`);
+  return h;
+}
+
+async function get<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE_URL}${path}`, { headers: authHeaders() });
+  const text = await res.text();
+  const body = text ? (JSON.parse(text) as T & { error?: string }) : ({} as T & { error?: string });
+  if (!res.ok) throw new Error((body as { error?: string }).error ?? `HTTP ${res.status}`);
+  return body;
+}
+
+function num(v: unknown, fallback = 0): number {
+  const n = parseFloat(String(v ?? fallback));
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function str(v: unknown, fallback = ""): string {
+  return typeof v === "string" ? v : fallback;
+}
+
+function initialsFromName(name: string) {
+  return (
+    name
+      .split(" ")
+      .map((segment) => segment[0] ?? "")
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "NA"
   );
 }
 
-function toStatList(leagueIndex: number): DashboardStat[] {
-  return [
-    {
-      id: "rank",
-      label: "League Rank",
-      value: Math.max(1, mockLeagueStats.leagueRank + (leagueIndex % 3) - 1),
-      format: "rank",
-    },
-    {
-      id: "points",
-      label: "Total Points",
-      value: mockLeagueStats.totalPoints + leagueIndex * 74,
-      format: "number",
-    },
-    {
-      id: "team-value",
-      label: "Team Value",
-      value: mockLeagueStats.teamValue + leagueIndex * 165,
-      format: "currency",
-    },
-    {
-      id: "progress",
-      label: "League Progress",
-      value: Math.min(94, mockLeagueStats.leagueProgress + leagueIndex * 6),
-      format: "percent",
-    },
-  ];
+function seededValue(seed: string, offset: number, min: number, max: number) {
+  const total = Array.from(`${seed}:${offset}`).reduce(
+    (sum, char) => sum + char.charCodeAt(0),
+    0,
+  );
+  return min + (total % (max - min + 1));
 }
 
-function toLeaderboard(leagueIndex: number, stats: DashboardStat[]): DashboardLeaderboardEntry[] {
-  const totalPoints = stats.find((stat) => stat.id === "points")?.value ?? mockLeagueStats.totalPoints;
+function leagueProgress(startDate: string, endDate: string): number {
+  const start = new Date(startDate).getTime();
+  const end = new Date(endDate).getTime();
+  const now = Date.now();
+  if (!start || !end || end <= start) return 0;
+  return Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)));
+}
 
-  return mockLeaderboard.map((entry, entryIndex) => ({
-    userId:
-      mockUsers.find((user) => user.displayName === entry.name)?.id ??
-      `leaderboard-user-${entryIndex + 1}`,
-    rank: entry.rank,
-    name: entry.name,
-    avatarInitials: entry.avatarInitials,
-    isCurrentUser: entry.isCurrentUser,
-    points: entry.isCurrentUser ? totalPoints : entry.points - leagueIndex * (entryIndex + 3),
-    delta: (entryIndex % 2 === 0 ? 1 : -1) * (leagueIndex * 3 + entry.rank + 7),
+function buildFallbackSnapshot(
+  leagueId: string,
+  leagueName: string,
+  currentUserId: string,
+  currentUserName: string,
+): DashboardSnapshot {
+  const mockNames = ["Curve Crushers", "Dean's List", "Quiz Masters"];
+  const leaderboard = [
+    {
+      rank: 0,
+      name: `${currentUserName.split(" ")[0] || "My"} Team`,
+      secondaryText: currentUserName,
+      initials: initialsFromName(currentUserName),
+      teamId: `team-${leagueId}-me`,
+      ownerId: currentUserId,
+      totalPoints: seededValue(leagueId, 1, 980, 1180),
+      delta: seededValue(leagueId, 2, -8, 18),
+      isMe: true,
+    },
+    ...mockNames.map((name, index) => ({
+      rank: 0,
+      name,
+      secondaryText: `${name} Captain`,
+      initials: initialsFromName(name),
+      teamId: `team-${leagueId}-${index + 1}`,
+      ownerId: `mock-${leagueId}-${index + 1}`,
+      totalPoints: seededValue(leagueId, index + 3, 930, 1210),
+      delta: seededValue(leagueId, index + 7, -10, 16),
+      isMe: false,
+    })),
+  ]
+    .sort((left, right) => right.totalPoints - left.totalPoints)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+
+  const myEntry = leaderboard.find((entry) => entry.isMe) ?? leaderboard[0];
+  const profileLeaderboard = leaderboard.map((entry) => ({
+    ...entry,
+    name: entry.secondaryText ?? entry.name,
+    secondaryText: entry.name,
   }));
-}
+  const pointValues = leaderboard.map((entry) => entry.totalPoints);
+  const avgPoints = Math.round(pointValues.reduce((sum, value) => sum + value, 0) / pointValues.length);
+  const topPoints = Math.max(...pointValues);
+  const teamValue = seededValue(leagueId, 11, 720, 920);
+  const budgetLeft = seededValue(leagueId, 12, 160, 340);
+  const avgScore = seededValue(leagueId, 13, 72, 94);
 
-function toTrend(points: typeof mockPointsOverTime, leagueIndex: number, step: number): DashboardTrendPoint[] {
-  return points.map((point, pointIndex) => ({
-    label: `W${pointIndex + 1}`,
-    value: point.points + leagueIndex * step + pointIndex * 6,
-  }));
-}
-
-function toTeamValueTrend(leagueIndex: number): DashboardTrendPoint[] {
-  return mockTeamValueOverTime.map((point, pointIndex) => ({
-    label: `W${pointIndex + 1}`,
-    value: point.value + leagueIndex * 140 + (pointIndex % 3 === 0 ? 120 : -40),
-  }));
-}
-
-function toComparison(leagueIndex: number): DashboardComparisonMetric[] {
-  return mockLeagueComparison.map((metric, metricIndex) => {
-    const format =
-      metric.name === "Team Value" ? "currency" : metric.name === "Consistency" ? "percent" : "number";
-
-    return {
-      label: metric.name === "Consistency" ? "Consistency Score" : metric.name,
-      yourTeam: metric.you + leagueIndex * (metricIndex === 1 ? 150 : 32),
-      leagueAverage: metric.leagueAverage + leagueIndex * (metricIndex === 1 ? 120 : 24),
-      topTeam: metric.topTeam + leagueIndex * (metricIndex === 1 ? 190 : 40),
-      format,
-    };
-  });
-}
-
-function toProjectedRank(leagueIndex: number): DashboardProjectedRank {
   return {
-    current: Math.max(2, mockProjectedRank.current + (leagueIndex % 2)),
-    projected: Math.max(1, mockProjectedRank.projected + (leagueIndex % 2)),
-    confidence: Math.max(62, mockProjectedRank.confidence - leagueIndex * 3),
+    leagueId,
+    leagueName,
+    stats: [
+      { id: "rank", label: "League Rank", value: myEntry.rank, format: "rank" },
+      { id: "points", label: "Total Points", value: myEntry.totalPoints, format: "number" },
+      { id: "value", label: "Team Value", value: teamValue, format: "currency" },
+      {
+        id: "progress",
+        label: "League Progress",
+        value: seededValue(leagueId, 14, 35, 82),
+        format: "percent",
+      },
+    ],
+    leaderboard,
+    profileLeaderboard,
+    pointsTrend: [
+      { label: "W1", value: Math.round(myEntry.totalPoints * 0.27) },
+      { label: "W2", value: Math.round(myEntry.totalPoints * 0.54) },
+      { label: "W3", value: Math.round(myEntry.totalPoints * 0.78) },
+      { label: "W4", value: myEntry.totalPoints },
+    ],
+    teamValueTrend: [
+      { label: "W1", value: Math.round(teamValue * 0.83) },
+      { label: "W2", value: Math.round(teamValue * 0.9) },
+      { label: "W3", value: Math.round(teamValue * 0.96) },
+      { label: "W4", value: teamValue },
+    ],
+    comparison: [
+      {
+        label: "Total Points",
+        myTeam: myEntry.totalPoints,
+        leagueAverage: avgPoints,
+        topTeam: topPoints,
+        format: "number",
+      },
+      {
+        label: "Budget Left",
+        myTeam: budgetLeft,
+        leagueAverage: Math.round(budgetLeft * 0.88),
+        topTeam: Math.round(budgetLeft * 1.12),
+        format: "currency",
+      },
+      {
+        label: "Avg Score",
+        myTeam: avgScore,
+        leagueAverage: avgScore - 6,
+        topTeam: avgScore + 4,
+        format: "number",
+      },
+    ],
   };
 }
 
-function toUpcomingEvents(leagueIndex: number): DashboardUpcomingEvent[] {
-  const impacts: DashboardUpcomingEvent["impact"][] = ["High", "Medium"];
-
-  return mockUpcomingEvents.map((event, eventIndex) => ({
-    id: event.id,
-    course: event.course,
-    name: event.name,
-    daysUntil: Math.max(1, event.daysUntil + leagueIndex + eventIndex),
-    impact: impacts[eventIndex % impacts.length],
-  }));
-}
-
 export const ANALYTICS_API = {
-  async getDashboardLeagues(): Promise<League[]> {
-    return mockLeagues.filter((league) => league.status === "active");
+  async getMyLeagues(): Promise<{ id: string; name: string }[]> {
+    const payload = await get<{ leagues: JsonRecord[] }>("/api/v1/leagues");
+    return payload.leagues
+      .filter(
+        (l) =>
+          /^\d+$/.test(String(l.id)) &&
+          l.my_role === "member" &&
+          l.my_status === "active",
+      )
+      .map((l) => ({ id: String(l.id), name: str(l.name, "League") }));
   },
 
-  async getDashboardSnapshot(leagueId: string): Promise<DashboardSnapshot> {
-    const leagueIndex = getLeagueIndex(leagueId);
-    const stats = toStatList(leagueIndex);
+  async getSnapshot(leagueId: string, currentUserId: string): Promise<DashboardSnapshot> {
+    const session = readLeaguesAuthSession();
+    const [dash, leaderboard, pointsOverTime, teamValue, comparison] =
+      await Promise.all([
+        // Router mounted at /analytics, sub-paths are relative to that mount point
+        // /dashboard           → /api/v1/leagues/:id/analytics/dashboard
+        // /leaderboard         → /api/v1/leagues/:id/analytics/leaderboard
+        // /analytics/...       → /api/v1/leagues/:id/analytics/analytics/...
+        // /events/upcoming     → /api/v1/leagues/:id/analytics/events/upcoming
+        get<{ league: JsonRecord; leaderboard: JsonRecord[]; upcoming_events: JsonRecord[]; my_team: JsonRecord | null }>(
+          `/api/v1/leagues/${leagueId}/analytics/dashboard`,
+        ),
+        get<{ leaderboard: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/leaderboard`),
+        get<{ series: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/analytics/points-over-time?interval=week`),
+        get<{ baselines: JsonRecord[]; snapshots: JsonRecord[] }>(
+          `/api/v1/leagues/${leagueId}/analytics/analytics/team-value-over-time?interval=week`,
+        ),
+        get<{ comparison: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/analytics/comparison`),
+      ]);
+
+    const league = dash.league;
+    const myTeam = dash.my_team;
+    const myTeamId = myTeam ? String(myTeam.id) : "";
+    const leagueName = str(league.name, "League");
+    const currentUserName = session?.user.displayName ?? session?.user.username ?? "My Team";
+
+    // Stats
+    const fullBoard = leaderboard.leaderboard;
+    if (fullBoard.length === 0 || !myTeam) {
+      return buildFallbackSnapshot(leagueId, leagueName, currentUserId, currentUserName);
+    }
+
+    const myEntry = fullBoard.find((r) => String(r.owner_id) === currentUserId);
+    const myRank = myEntry ? parseInt(String(myEntry.rank ?? 1)) : fullBoard.length + 1;
+    const myPoints = myEntry ? num(myEntry.total_points) : 0;
+    const budgetRemaining = myTeam ? num(myTeam.budget_remaining) : 0;
+    const budgetLimit = num(league.budget_limit);
+    const teamValue_ = budgetLimit > 0 ? budgetLimit - budgetRemaining : budgetRemaining;
+    const progress = leagueProgress(str(league.start_date), str(league.end_date));
+
+    const stats: DashboardStat[] = [
+      { id: "rank", label: "League Rank", value: myRank, format: "rank" },
+      { id: "points", label: "Total Points", value: Math.round(myPoints), format: "number" },
+      { id: "value", label: "Team Value", value: teamValue_, format: "currency" },
+      { id: "progress", label: "League Progress", value: progress, format: "percent" },
+    ];
+
+    // Leaderboard
+    // Build map of team_id → last-period points_in_period for delta
+    const lastPeriodByTeam = new Map<string, number>();
+    const allSeries = pointsOverTime.series;
+    for (const row of allSeries) {
+      lastPeriodByTeam.set(String(row.team_id), num(row.points_in_period));
+    }
+
+    const leaderboardEntries: LeaderboardEntry[] = fullBoard.map((r) => {
+      const displayName = str(r.name, "Team");
+      const ownerName = str(r.owner_name, displayName);
+      const initials = displayName
+        .split(" ")
+        .map((w: string) => w[0] ?? "")
+        .join("")
+        .toUpperCase()
+        .slice(0, 2) || "??";
+      return {
+        rank: parseInt(String(r.rank ?? 1)),
+        name: displayName,
+        secondaryText: ownerName,
+        initials,
+        teamId: String(r.id ?? ""),
+        ownerId: String(r.owner_id ?? ""),
+        totalPoints: num(r.total_points),
+        delta: lastPeriodByTeam.get(String(r.id)) ?? 0,
+        isMe: String(r.owner_id) === currentUserId,
+      };
+    });
+
+    const profileLeaderboard: LeaderboardEntry[] = leaderboardEntries.map((entry) => ({
+      ...entry,
+      name: entry.secondaryText ?? entry.name,
+      secondaryText: entry.name,
+      initials: initialsFromName(entry.secondaryText ?? entry.name),
+    }));
+
+    // Points over time
+    const mySeries = pointsOverTime.series.filter((r) => String(r.team_id) === myTeamId);
+    const pointsTrend: TrendPoint[] = mySeries.length > 0
+      ? mySeries.map((r, i) => ({ label: `W${i + 1}`, value: num(r.cumulative_points) }))
+      : [{ label: "W1", value: myPoints }];
+
+    // Team value over time
+    const myBaseline = teamValue.baselines.find((r) => String(r.team_id) === myTeamId);
+    const draftValue = myBaseline ? num(myBaseline.draft_value) : 0;
+    const mySnapshots = teamValue.snapshots.filter((r) => String(r.team_id) === myTeamId);
+    const teamValueTrend: TrendPoint[] = mySnapshots.length > 0
+      ? mySnapshots.map((r, i) => ({ label: `W${i + 1}`, value: draftValue + num(r.player_value_sum) }))
+      : [{ label: "W1", value: draftValue > 0 ? draftValue : teamValue_ }];
+
+    // Comparison
+    const allTeams = comparison.comparison;
+    const myTeamRow = allTeams.find((r) => String(r.id) === myTeamId) ?? allTeams[0];
+    const avg = (key: string) =>
+      allTeams.length ? allTeams.reduce((s, r) => s + num(r[key]), 0) / allTeams.length : 0;
+    const max = (key: string) =>
+      allTeams.length ? Math.max(...allTeams.map((r) => num(r[key]))) : 0;
+
+    const comparisonMetrics: ComparisonMetric[] = [
+      {
+        label: "Total Points",
+        myTeam: myTeamRow ? num(myTeamRow.total_points) : myPoints,
+        leagueAverage: Math.round(avg("total_points")),
+        topTeam: max("total_points"),
+        format: "number",
+      },
+      {
+        label: "Budget Left",
+        myTeam: myTeamRow ? num(myTeamRow.budget_remaining) : budgetRemaining,
+        leagueAverage: Math.round(avg("budget_remaining")),
+        topTeam: max("budget_remaining"),
+        format: "currency",
+      },
+      {
+        label: "Avg Score",
+        myTeam: parseFloat(num(myTeamRow?.avg_points_per_score).toFixed(1)),
+        leagueAverage: parseFloat(avg("avg_points_per_score").toFixed(1)),
+        topTeam: parseFloat(max("avg_points_per_score").toFixed(1)),
+        format: "number",
+      },
+    ];
 
     return {
       leagueId,
+      leagueName,
       stats,
-      leaderboard: toLeaderboard(leagueIndex, stats),
-      pointsTrend: toTrend(mockPointsOverTime, leagueIndex, 12),
-      teamValueTrend: toTeamValueTrend(leagueIndex),
-      comparison: toComparison(leagueIndex),
-      projectedRank: toProjectedRank(leagueIndex),
-      upcomingEvents: toUpcomingEvents(leagueIndex),
-      calendarMonth: DASHBOARD_CALENDAR_MONTH,
-      calendarDays: [...DASHBOARD_CALENDAR_DAYS],
+      leaderboard: leaderboardEntries,
+      profileLeaderboard,
+      pointsTrend,
+      teamValueTrend,
+      comparison: comparisonMetrics,
     };
   },
 };

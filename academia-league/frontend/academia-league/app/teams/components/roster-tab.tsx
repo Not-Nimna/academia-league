@@ -1,5 +1,7 @@
 'use client'
 
+import Link from "next/link";
+
 import { Badge } from "@/app/leagues/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
 import {
@@ -11,6 +13,7 @@ import {
   TableRow,
 } from "@/app/leagues/components/ui/table";
 import { mockRoster } from '@/lib/features/leagues/data/mock'
+import { TEAMS_ROUTES } from "@/lib/features/teams/constants";
 
 function statusBadgeClassName(status: string) {
   switch (status) {
@@ -60,7 +63,12 @@ export function RosterTab() {
               <TableRow key={player.id}>
                 <TableCell className="px-6">
                   <div>
-                    <p className="font-medium text-slate-900">{player.user.displayName}</p>
+                    <Link
+                      href={TEAMS_ROUTES.playerDetail(player.userId)}
+                      className="font-medium text-slate-900 transition-colors hover:text-sky-600"
+                    >
+                      {player.user.displayName}
+                    </Link>
                     <p className="text-sm text-slate-500">{player.user.email}</p>
                   </div>
                 </TableCell>

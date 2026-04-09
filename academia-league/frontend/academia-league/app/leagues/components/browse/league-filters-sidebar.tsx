@@ -1,10 +1,8 @@
 import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
 import {
-  LEAGUE_CAPACITY_OPTIONS,
   LEAGUE_COURSE_TAGS,
   LEAGUE_SEMESTERS,
-  LEAGUE_TYPE_OPTIONS,
   type LeagueFilterState,
 } from "@/lib/features/leagues";
 
@@ -73,18 +71,6 @@ export function LeagueFiltersSidebar({
         options={LEAGUE_COURSE_TAGS}
         selected={filters.courseTags}
         title="Course Tags"
-      />
-      <FilterGroup
-        onToggle={(value) => onToggleFilter("capacity", value)}
-        options={LEAGUE_CAPACITY_OPTIONS}
-        selected={filters.capacity}
-        title="Capacity"
-      />
-      <FilterGroup
-        onToggle={(value) => onToggleFilter("leagueType", value)}
-        options={LEAGUE_TYPE_OPTIONS}
-        selected={filters.leagueType}
-        title="League Type"
       />
     </div>
   );

@@ -49,8 +49,8 @@ export interface League {
   courseTags: string[]
   semester: string
   adminId: string
-  myRole?: 'admin' | 'moderator' | 'member'
-  myStatus?: 'active' | 'pending' | 'inactive' | 'blocked'
+  myRole?: 'admin' | 'member'
+  myStatus?: 'active' | 'pending' | 'inactive' | 'blocked' | 'rejected'
   createdAt: string
 }
 
@@ -173,7 +173,7 @@ export interface Participant {
   id: string
   leagueId: string
   userId: string
-  role: 'admin' | 'moderator' | 'member'
+  role: 'admin' | 'member'
   status: 'active' | 'pending' | 'inactive' | 'blocked'
   teamId?: string
   teamName?: string
@@ -279,8 +279,9 @@ export interface LeaguesBrowseState {
   setSearch: (search: string) => void
   toggleFilter: (group: Exclude<keyof LeagueFilterState, 'search'>, value: string) => void
   clearFilters: () => void
-  acceptInvite: (inviteId: string) => void
-  declineInvite: (inviteId: string) => void
+  requestJoinLeague: (leagueId: string) => Promise<void>
+  acceptInvite: (inviteId: string) => Promise<void>
+  declineInvite: (inviteId: string) => Promise<void>
   acceptAllInvites: () => void
   declineAllInvites: () => void
 }

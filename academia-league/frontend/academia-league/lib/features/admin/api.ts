@@ -32,6 +32,11 @@ export const ADMIN_API = {
     LEAGUES_API.updateLeague(leagueId, normalizeLeagueDraft(draft)),
   getParticipants: (leagueId: string) => LEAGUES_API.getParticipants(leagueId),
   getParticipantInvites: (leagueId: string) => LEAGUES_API.getParticipantInvites(leagueId),
+  getLeagueJoinRequests: (leagueId: string) => LEAGUES_API.getLeagueJoinRequests(leagueId),
+  approveLeagueJoinRequest: (leagueId: string, requestId: string) =>
+    LEAGUES_API.approveLeagueJoinRequest(leagueId, requestId),
+  rejectLeagueJoinRequest: (leagueId: string, requestId: string) =>
+    LEAGUES_API.rejectLeagueJoinRequest(leagueId, requestId),
   removeParticipant: (leagueId: string, participantId: string) =>
     LEAGUES_API.removeParticipant(leagueId, participantId),
   updateParticipantRole: (
