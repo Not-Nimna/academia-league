@@ -9,7 +9,8 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const hideHeader =
     pathname === "/" ||
-    pathname === "/landing";
+    pathname === "/landing" ||
+    pathname.startsWith("/register");
 
   return (
     <NotificationInboxProvider>

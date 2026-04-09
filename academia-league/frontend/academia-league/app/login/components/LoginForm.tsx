@@ -53,9 +53,6 @@ export function LoginForm({
       <p className="text-center text-[2.2rem] font-light tracking-[-0.04em] text-slate-500 sm:text-[2.5rem]">
         Welcome! Login to continue
       </p>
-      <p className="mt-3 text-center text-sm text-slate-500">
-        {selectedMode === "admin" ? "Administrator mode" : "Participant mode"}
-      </p>
 
       <form className="mt-10 space-y-6" onSubmit={handleSubmit}>
         <input

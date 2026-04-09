@@ -34,6 +34,7 @@ export function AppHeader() {
   const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
   const username = session?.user.username ?? null;
   const isAdmin = session?.mode === "admin";
+  const isOnboardingRoute = pathname.startsWith("/participant-onboarding");
   const isAuthRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
@@ -44,7 +45,7 @@ export function AppHeader() {
   const navItems = useMemo(() => {
     return isAdmin ? adminNavItems : participantNavItems;
   }, [isAdmin]);
-  const showCenterNav = !isAuthRoute && !isHomeRoute;
+  const showCenterNav = !isAuthRoute && !isHomeRoute && !isOnboardingRoute;
   const showRightActions = !isAuthRoute;
 
   useEffect(() => {
