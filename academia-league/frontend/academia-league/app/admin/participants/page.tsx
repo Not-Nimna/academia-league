@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { CheckCircle2, XCircle } from 'lucide-react'
 
 import {
   AlertDialog,
@@ -16,7 +17,7 @@ import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import { ADMIN_API } from '@/lib/features/admin/api'
 import { useAdminParticipants, useAdminWorkspace } from '@/lib/features/admin/hooks'
-import type { Participant, ParticipantInvite } from '@/lib/features/leagues/types'
+import type { LeagueJoinRequest, Participant, ParticipantInvite } from '@/lib/features/leagues/types'
 import { toast } from 'sonner'
 
 import { InviteParticipantDialog } from '../create-new-league/components/invite-participant-dialog'
@@ -33,6 +34,7 @@ export default function ParticipantsPage() {
   const [showInviteDialog, setShowInviteDialog] = useState(false)
   const [selectedParticipant, setSelectedParticipant] = useState<Participant | null>(null)
   const [pendingInvites, setPendingInvites] = useState<ParticipantInvite[]>([])
+  const [joinRequests, setJoinRequests] = useState<LeagueJoinRequest[]>([])
 
   useEffect(() => {
     if (!selectedLeague) return
@@ -48,6 +50,18 @@ export default function ParticipantsPage() {
       .catch((error) => {
         if (!cancelled) {
           toast.error(error instanceof Error ? error.message : 'Could not load invitations')
+        }
+      })
+
+    void ADMIN_API.getLeagueJoinRequests(selectedLeague.id)
+      .then((requests) => {
+        if (!cancelled) {
+          setJoinRequests(requests.filter((request) => request.status === 'pending'))
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : 'Could not load join requests')
         }
       })
 
@@ -121,6 +135,97 @@ export default function ParticipantsPage() {
         inactive={stats.inactive}
       />
 
+      {joinRequests.length > 0 ? (
+        <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+          <CardContent className="px-5 py-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg font-semibold tracking-tight text-slate-900">
+                  Pending Join Requests
+                </h3>
+                <p className="text-sm text-slate-500">
+                  Review new participant requests for this league.
+                </p>
+              </div>
+              <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                {joinRequests.length} pending
+              </span>
+            </div>
+
+            <div className="space-y-2.5">
+              {joinRequests.map((request) => (
+                <div
+                  key={request.id}
+                  className="flex flex-col gap-3 rounded-[14px] border border-[#efe8db] bg-[#faf7f0] px-4 py-3 md:flex-row md:items-center md:justify-between"
+                >
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {request.requester?.displayName ?? 'Participant'}
+                    </p>
+                    <p className="text-sm text-slate-500">
+                      {request.requester?.email ?? 'No email available'}
+                    </p>
+                    {request.note ? (
+                      <p className="mt-1 text-sm text-slate-500">{request.note}</p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-[12px]"
+                      onClick={() => {
+                        void ADMIN_API.rejectLeagueJoinRequest(selectedLeague.id, request.id)
+                          .then(() => {
+                            setJoinRequests((current) =>
+                              current.filter((item) => item.id !== request.id),
+                            )
+                            toast.success(`Declined ${request.requester?.displayName ?? 'request'}`)
+                          })
+                          .catch((error) => {
+                            toast.error(
+                              error instanceof Error ? error.message : 'Could not reject request',
+                            )
+                          })
+                      }}
+                    >
+                      <XCircle className="h-4 w-4" />
+                      Reject
+                    </Button>
+                    <Button
+                      size="sm"
+                      className="rounded-[12px] bg-[#458bd1] text-white hover:bg-[#3b7fbe]"
+                      onClick={() => {
+                        void ADMIN_API.approveLeagueJoinRequest(selectedLeague.id, request.id)
+                          .then(() => {
+                            setJoinRequests((current) =>
+                              current.filter((item) => item.id !== request.id),
+                            )
+                            return ADMIN_API.getParticipants(selectedLeague.id)
+                          })
+                          .then((updatedParticipants) => {
+                            setParticipants(updatedParticipants)
+                            toast.success(`Approved ${request.requester?.displayName ?? 'request'}`)
+                          })
+                          .catch((error) => {
+                            toast.error(
+                              error instanceof Error ? error.message : 'Could not approve request',
+                            )
+                          })
+                      }}
+                    >
+                      <CheckCircle2 className="h-4 w-4" />
+                      Approve
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      ) : null}
+
       {pendingInvites.length > 0 ? (
         <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
           <CardContent className="px-5 py-4">
@@ -186,24 +291,6 @@ export default function ParticipantsPage() {
       <ParticipantsTable
         participants={filteredParticipants}
         isLoading={isLoading}
-        onRoleChange={(participant, role) => {
-          if (participant.role === role) return
-
-          void ADMIN_API.updateParticipantRole(selectedLeague.id, participant.userId, role)
-            .then((updatedParticipant) => {
-              setParticipants((current) =>
-                current.map((item) =>
-                  item.id === participant.id ? { ...item, role: updatedParticipant.role } : item,
-                ),
-              )
-              toast.success(`${participant.user?.displayName} role updated`)
-            })
-            .catch((error) => {
-              toast.error(
-                error instanceof Error ? error.message : 'Could not update participant role',
-              )
-            })
-        }}
         onStatusChange={(participant, status) => {
           if (participant.status === status) return
 

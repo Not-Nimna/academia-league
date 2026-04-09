@@ -145,10 +145,31 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
         [group]: toggleFilterValue(current[group], value),
       })),
     clearFilters: () => setFilters(DEFAULT_FILTERS),
-    acceptInvite: (inviteId) =>
-      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
-    declineInvite: (inviteId) =>
-      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
+    requestJoinLeague: async (leagueId) => {
+      await LEAGUES_API.requestToJoinLeague(leagueId)
+      setLeagues((current) =>
+        current.map((league) =>
+          league.id === leagueId
+            ? {
+                ...league,
+                myStatus: 'pending',
+              }
+            : league,
+        ),
+      )
+    },
+    acceptInvite: async (inviteId) => {
+      await LEAGUES_API.acceptPendingLeagueInvite(inviteId)
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId))
+      const nextLeagues = await LEAGUES_API.getLeagues()
+      setLeagues(nextLeagues)
+    },
+    declineInvite: async (inviteId) => {
+      await LEAGUES_API.declinePendingLeagueInvite(inviteId)
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId))
+      const nextLeagues = await LEAGUES_API.getLeagues()
+      setLeagues(nextLeagues)
+    },
     acceptAllInvites: () => setPendingInvites([]),
     declineAllInvites: () => setPendingInvites([]),
   }

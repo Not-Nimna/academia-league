@@ -8,8 +8,7 @@ import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import { ADMIN_API } from '@/lib/features/admin/api'
 import { useAdminScoringRules, useAdminWorkspace } from '@/lib/features/admin/hooks'
-import type { BonusRule, PointsPerGrade, ScoringWeights } from '@/lib/features/leagues/types'
-import { BonusRulesCard } from './components/bonus-rules-card'
+import type { PointsPerGrade, ScoringWeights } from '@/lib/features/leagues/types'
 import { PointsPerGradeCard } from './components/points-per-grade-card'
 import { ScoringWeightsCard } from './components/scoring-weights-card'
 
@@ -36,7 +35,6 @@ export default function ScoringRulesPage() {
     D: 40,
     F: 0,
   })
-  const [bonusRules, setBonusRules] = useState<BonusRule[]>([])
   const [isSaving, setIsSaving] = useState(false)
 
   useEffect(() => {
@@ -44,7 +42,6 @@ export default function ScoringRulesPage() {
 
     setWeights(scoringRules.weights)
     setPointsPerGrade(scoringRules.pointsPerGrade)
-    setBonusRules(scoringRules.bonusRules)
   }, [scoringRules])
 
   if (!selectedLeague) {
@@ -70,14 +67,13 @@ export default function ScoringRulesPage() {
         ...scoringRules,
         weights,
         pointsPerGrade,
-        bonusRules,
+        bonusRules: [],
       })
 
       if (updatedRules) {
         setScoringRules(updatedRules)
         setWeights(updatedRules.weights)
         setPointsPerGrade(updatedRules.pointsPerGrade)
-        setBonusRules(updatedRules.bonusRules)
       }
 
       toast.success(`Saved scoring rules for ${selectedLeague.name}`)
@@ -106,26 +102,6 @@ export default function ScoringRulesPage() {
           setPointsPerGrade((current) => ({ ...current, [grade]: value }))
         }
       />
-
-      <BonusRulesCard
-        bonusRules={bonusRules}
-        onAddRule={() =>
-          setBonusRules((current) => [
-            ...current,
-            {
-              id: `bonus-${current.length + 1}`,
-              name: 'New Bonus Rule',
-              description: 'Describe the achievement or milestone.',
-              points: 15,
-              isActive: true,
-            },
-          ])
-        }
-        onDeleteRule={(ruleId) =>
-          setBonusRules((current) => current.filter((rule) => rule.id !== ruleId))
-        }
-      />
-
       <div className="flex justify-end">
         <Button
           onClick={() => void handleSave()}

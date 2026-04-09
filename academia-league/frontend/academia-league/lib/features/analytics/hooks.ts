@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
@@ -25,28 +25,38 @@ export function useDashboardState(): DashboardState {
 
   // Load leagues once on mount
   useEffect(() => {
-    const session = readLeaguesAuthSession();
-    if (!session?.token) {
-      setIsLoading(false);
-      setError("Not authenticated");
-      return;
-    }
-
     let cancelled = false;
-    setIsLoading(true);
 
-    ANALYTICS_API.getMyLeagues()
-      .then((data) => {
+    void (async () => {
+      const session = readLeaguesAuthSession();
+      if (!session?.token) {
+        if (!cancelled) {
+          setIsLoading(false);
+          setError("Not authenticated");
+        }
+        return;
+      }
+
+      if (!cancelled) {
+        setIsLoading(true);
+      }
+
+      try {
+        const data = await ANALYTICS_API.getMyLeagues();
         if (cancelled) return;
+
         setLeagues(data);
-        if (data.length > 0) setSelectedLeagueId(data[0].id);
-        else setIsLoading(false);
-      })
-      .catch((err: unknown) => {
+        if (data.length > 0) {
+          setSelectedLeagueId(data[0].id);
+        } else {
+          setIsLoading(false);
+        }
+      } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to load leagues");
         setIsLoading(false);
-      });
+      }
+    })();
 
     return () => { cancelled = true; };
   }, []);
@@ -55,26 +65,30 @@ export function useDashboardState(): DashboardState {
   useEffect(() => {
     if (!selectedLeagueId) return;
 
-    const session = readLeaguesAuthSession();
-    if (!session?.token) return;
-
-    const currentUserId = session.user.id;
     let cancelled = false;
-    setIsLoading(true);
-    setError(null);
 
-    ANALYTICS_API.getSnapshot(selectedLeagueId, currentUserId)
-      .then((data) => {
+    void (async () => {
+      const session = readLeaguesAuthSession();
+      if (!session?.token) return;
+
+      if (!cancelled) {
+        setIsLoading(true);
+        setError(null);
+      }
+
+      try {
+        const data = await ANALYTICS_API.getSnapshot(selectedLeagueId, session.user.id);
         if (cancelled) return;
         setSnapshot(data);
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (cancelled) return;
         setError(err instanceof Error ? err.message : "Failed to load dashboard");
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
-      });
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    })();
 
     return () => { cancelled = true; };
   }, [selectedLeagueId]);
