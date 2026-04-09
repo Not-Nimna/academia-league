@@ -1,3 +1,6 @@
+-- Fixed primary keys: running this on an already-seeded DB causes duplicate-key errors.
+-- Fresh data: `docker compose down -v` then `docker compose up -d` (init runs 01_schema + 02_seed once).
+
 INSERT INTO users (id, username, email, password_hash, role, display_name, major, university, year) VALUES
 (1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science',     'University of Calgary', 'graduate'),
 (2, 'bob_ta',    'bob@example.com',    '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Bob (TA)',      'Software Engineering', 'University of Calgary', 'graduate'),
@@ -24,13 +27,14 @@ INSERT INTO players (id, league_id, user_id, display_name, course, component, va
 ( 2, 1, 4, 'David Diaz',   'SENG 513', 'assignment',  95.00,  80.00),
 ( 3, 1, 5, 'Emma Evans',   'SENG 513', 'assignment', 115.00, 175.00),
 ( 4, 1, 6, 'Frank Foster', 'SENG 513', 'assignment',  80.00,  75.00),
-( 5, 1, 7, 'Grace Green',  'SENG 513', 'assignment', 100.00, 186.00), 
+( 5, 1, 7, 'Grace Green',  'SENG 513', 'assignment', 100.00, 186.00),
 ( 6, 1, 8, 'Henry Hall',   'SENG 513', 'assignment',  75.00,  70.00),
 ( 7, 2, 5, 'Emma Evans',   'CPSC 441', 'assignment', 115.00,   0.00),
 ( 8, 2, 6, 'Frank Foster', 'CPSC 441', 'assignment',  80.00,   0.00),
 ( 9, 2, 7, 'Grace Green',  'CPSC 441', 'assignment', 100.00,   0.00),
 (10, 2, 8, 'Henry Hall',   'CPSC 441', 'assignment',  75.00,   0.00),
-(11, 2, 3, 'Carol Chen',   'CPSC 441', 'assignment', 120.00,   0.00);
+(11, 2, 3, 'Carol Chen',   'CPSC 441', 'assignment', 120.00,   0.00),
+(12, 1, 11, 'Alex Chen',   'SENG 513', 'assignment', 100.00,   0.00);
 
 SELECT setval('players_id_seq', (SELECT MAX(id) FROM players));
 
@@ -49,7 +53,8 @@ INSERT INTO league_memberships (id, league_id, user_id, role, status, player_id)
 (10, 2, 6, 'member', 'active',    8),
 (11, 2, 7, 'member', 'active',    9),
 (12, 2, 8, 'member', 'active',   10),
-(13, 2, 3, 'member', 'active',   11);
+(13, 2, 3, 'member', 'active',   11),
+(16, 1, 11, 'member', 'active',   12);
 
 SELECT setval('league_memberships_id_seq', (SELECT MAX(id) FROM league_memberships));
 
@@ -99,7 +104,8 @@ SELECT setval('points_id_seq', (SELECT MAX(id) FROM points));
 
 INSERT INTO submissions (id, assignment_id, player_id, submitted_by, evidence_url, raw_score, status, reviewed_by, submitted_at, reviewed_at) VALUES
 (1, 1, 1, 3, 'https://onedrive.example.com/carol/quiz-1-proof', 17.00, 'approved', 1, '2025-02-15 10:00:00+00', '2025-02-15 14:00:00+00'),
-(2, 3, 3, 5, 'https://onedrive.example.com/emma/midterm-proof', 88.00, 'pending',  NULL, '2025-03-16 09:00:00+00', NULL);
+(2, 3, 3, 5, 'https://onedrive.example.com/emma/midterm-proof', 88.00, 'pending',  NULL, '2025-03-16 09:00:00+00', NULL),
+(3, 2, 12, 11, 'https://example.com/student-demo/assignment-1-proof', 92.00, 'approved', 1, '2025-03-02 10:00:00+00', '2025-03-02 15:00:00+00');
 
 SELECT setval('submissions_id_seq', (SELECT MAX(id) FROM submissions));
 
@@ -170,7 +176,8 @@ INSERT INTO notifications (id, user_id, league_id, type, recipient_role, title, 
 (1, 3, 1, 'grade_approved',      'participant', 'Submission Approved',  'Your Quiz 1 submission was approved.', '/notifications', '{}', TRUE),
 (2, 5, 1, 'draft_status',        'participant', 'Draft Started',        'The SENG 513 Fantasy League draft is now live.', '/notifications', '{"status": "active"}', TRUE),
 (3, 4, 2, 'league_invite',       'participant', 'League Invitation',    'You have been invited to join CPSC 441 Fantasy League.', '/notifications', '{}', FALSE),
-(4, 1, 1, 'league_join_request', 'admin',       'Join Request Pending', 'Alex Chen requested to join SENG 513 Fantasy League.', '/admin', '{"request_id": 1, "requester_id": 11}', FALSE);
+(4, 1, 1, 'league_join_request', 'admin',       'Join Request Pending', 'Alex Chen requested to join SENG 513 Fantasy League.', '/admin', '{"request_id": 1, "requester_id": 11}', FALSE),
+(5, 11, 1, 'grade_approved',     'participant', 'Submission approved',  'Your Assignment 1 evidence was approved in SENG 513 Fantasy League.', '/activity', '{}', FALSE);
 
 SELECT setval('notifications_id_seq', (SELECT MAX(id) FROM notifications));
 
@@ -182,6 +189,6 @@ INSERT INTO activity_feed (id, league_id, actor_id, action, entity_type, entity_
 SELECT setval('activity_feed_id_seq', (SELECT MAX(id) FROM activity_feed));
 
 INSERT INTO user_preferences (id, user_id) VALUES
-(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8);
+(1, 1), (2, 2), (3, 3), (4, 4), (5, 5), (6, 6), (7, 7), (8, 8), (9, 11);
 
 SELECT setval('user_preferences_id_seq', (SELECT MAX(id) FROM user_preferences));
