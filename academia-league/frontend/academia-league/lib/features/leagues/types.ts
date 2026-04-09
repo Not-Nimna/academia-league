@@ -277,6 +277,7 @@ export interface LeaguesBrowseState {
   setSearch: (search: string) => void
   toggleFilter: (group: Exclude<keyof LeagueFilterState, 'search'>, value: string) => void
   clearFilters: () => void
+  requestJoinLeague: (leagueId: string) => Promise<void>
   acceptInvite: (inviteId: string) => void
   declineInvite: (inviteId: string) => void
   acceptAllInvites: () => void

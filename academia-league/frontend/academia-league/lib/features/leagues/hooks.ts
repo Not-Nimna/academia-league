@@ -145,6 +145,19 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
         [group]: toggleFilterValue(current[group], value),
       })),
     clearFilters: () => setFilters(DEFAULT_FILTERS),
+    requestJoinLeague: async (leagueId) => {
+      await LEAGUES_API.requestToJoinLeague(leagueId)
+      setLeagues((current) =>
+        current.map((league) =>
+          league.id === leagueId
+            ? {
+                ...league,
+                myStatus: 'pending',
+              }
+            : league,
+        ),
+      )
+    },
     acceptInvite: (inviteId) =>
       setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
     declineInvite: (inviteId) =>

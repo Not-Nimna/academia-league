@@ -4,8 +4,8 @@ import Link from "next/link";
 import { CalendarDays, Lock, Trophy, Users } from "lucide-react";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
+import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent } from "@/app/leagues/components/ui/card";
-import { Progress } from "@/app/leagues/components/ui/progress";
 import type { League } from "@/lib/features/leagues";
 
 function getLeagueAccent(leagueId: string) {
@@ -20,9 +20,21 @@ function getLeagueAccent(leagueId: string) {
   };
 }
 
-export function LeagueCard({ league }: Readonly<{ league: League }>) {
+export function LeagueCard({
+  league,
+  onJoinLeague,
+}: Readonly<{
+  league: League;
+  onJoinLeague?: (league: League) => void;
+}>) {
   const accent = getLeagueAccent(league.id);
-  const capacityPercent = Math.round((league.currentParticipants / league.maxParticipants) * 100);
+  const isJoined = Boolean(league.myRole);
+  const isJoinPending = league.myStatus === "pending";
+  const actionLabel = isJoined
+    ? "View league"
+    : isJoinPending
+      ? "Request pending"
+      : "Join league";
 
   return (
     <Card className="rounded-[28px] border-[#ddd5c6] bg-white/94 py-0 shadow-[0_24px_70px_-40px_rgba(15,23,42,0.22)]">
@@ -74,20 +86,18 @@ export function LeagueCard({ league }: Readonly<{ league: League }>) {
               ))}
             </div>
 
-            <div className="mt-6">
-              <div className="mb-3 flex items-center justify-between gap-4 text-base text-slate-500">
-                <span>Capacity {capacityPercent}%</span>
-                <span className="inline-flex items-center gap-2">
-                  Top:
-                  <Badge className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-100">
-                    {accent.topInitials} {accent.topPoints.toLocaleString()}
-                  </Badge>
-                </span>
-              </div>
-              <Progress
-                className="h-3 bg-slate-100 [&_[data-slot=progress-indicator]]:bg-sky-400"
-                value={capacityPercent}
-              />
+            <div className="mt-6 flex flex-wrap items-center gap-3 text-sm text-slate-500">
+              <span className="inline-flex items-center gap-2">
+                Top performer
+                <Badge className="rounded-full bg-slate-100 px-2.5 py-1 text-xs text-slate-500 hover:bg-slate-100">
+                  {accent.topInitials} {accent.topPoints.toLocaleString()}
+                </Badge>
+              </span>
+              {league.myStatus === "pending" ? (
+                <Badge className="rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-700 hover:bg-amber-100">
+                  Join request pending
+                </Badge>
+              ) : null}
             </div>
           </div>
 
@@ -104,12 +114,23 @@ export function LeagueCard({ league }: Readonly<{ league: League }>) {
                 {accent.points.toLocaleString()}
               </p>
             </div>
-            <Link
-              className="text-lg font-medium text-sky-500 transition hover:text-sky-600"
-              href="/dashboard"
-            >
-              View League
-            </Link>
+            {isJoined ? (
+              <Link
+                className="text-lg font-medium text-sky-500 transition hover:text-sky-600"
+                href="/dashboard"
+              >
+                {actionLabel}
+              </Link>
+            ) : (
+              <Button
+                className="rounded-full bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe] disabled:cursor-not-allowed disabled:bg-slate-300"
+                disabled={isJoinPending}
+                onClick={() => onJoinLeague?.(league)}
+                type="button"
+              >
+                {actionLabel}
+              </Button>
+            )}
           </div>
         </div>
       </CardContent>

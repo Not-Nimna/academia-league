@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Crown, Medal } from "lucide-react";
 
 import { Card, CardContent, CardHeader } from "@/app/leagues/components/ui/card";
@@ -12,7 +13,13 @@ function RankIcon({ rank }: { rank: number }) {
   return <span className="text-sm font-medium text-slate-400">{rank}</span>;
 }
 
-export function LeaderboardCard({ entries }: Readonly<{ entries: LeaderboardEntry[] }>) {
+export function LeaderboardCard({
+  entries,
+  leagueId,
+}: Readonly<{
+  entries: LeaderboardEntry[];
+  leagueId: string;
+}>) {
   return (
     <Card className="rounded-[20px] border-[#e2ddd6] bg-white py-0 shadow-[0_2px_12px_rgba(15,23,42,0.07)]">
       <CardHeader className="px-5 py-4">
@@ -26,8 +33,18 @@ export function LeaderboardCard({ entries }: Readonly<{ entries: LeaderboardEntr
       <CardContent className="px-3 pb-4">
         <div className="space-y-0.5">
           {entries.map((entry) => (
-            <div
+            <Link
               key={entry.ownerId}
+              href={{
+                pathname: `/teams/${entry.ownerId}`,
+                query: {
+                  leagueId,
+                  teamId: entry.teamId,
+                  teamName: entry.name,
+                  rank: entry.rank,
+                  points: entry.totalPoints,
+                },
+              }}
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors",
                 entry.isMe ? "bg-sky-50" : "hover:bg-slate-50/60",
@@ -76,7 +93,7 @@ export function LeaderboardCard({ entries }: Readonly<{ entries: LeaderboardEntr
                   </p>
                 )}
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </CardContent>

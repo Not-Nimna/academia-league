@@ -51,6 +51,25 @@ function impactFromDays(days: number): UpcomingEvent["impact"] {
   return "Low";
 }
 
+function initialsFromName(name: string) {
+  return (
+    name
+      .split(" ")
+      .map((segment) => segment[0] ?? "")
+      .join("")
+      .toUpperCase()
+      .slice(0, 2) || "NA"
+  );
+}
+
+function seededValue(seed: string, offset: number, min: number, max: number) {
+  const total = Array.from(`${seed}:${offset}`).reduce(
+    (sum, char) => sum + char.charCodeAt(0),
+    0,
+  );
+  return min + (total % (max - min + 1));
+}
+
 function buildCalendar(upcomingEvents: JsonRecord[]): { month: string; days: CalendarDay[] } {
   const now = new Date();
   const year = now.getFullYear();
@@ -84,15 +103,130 @@ function leagueProgress(startDate: string, endDate: string): number {
   return Math.min(100, Math.max(0, Math.round(((now - start) / (end - start)) * 100)));
 }
 
+function buildFallbackSnapshot(
+  leagueId: string,
+  leagueName: string,
+  currentUserId: string,
+  currentUserName: string,
+): DashboardSnapshot {
+  const mockNames = ["Curve Crushers", "Dean's List", "Quiz Masters"];
+  const leaderboard = [
+    {
+      rank: 0,
+      name: `${currentUserName.split(" ")[0] || "My"} Team`,
+      initials: initialsFromName(currentUserName),
+      teamId: `team-${leagueId}-me`,
+      ownerId: currentUserId,
+      totalPoints: seededValue(leagueId, 1, 980, 1180),
+      delta: seededValue(leagueId, 2, -8, 18),
+      isMe: true,
+    },
+    ...mockNames.map((name, index) => ({
+      rank: 0,
+      name,
+      initials: initialsFromName(name),
+      teamId: `team-${leagueId}-${index + 1}`,
+      ownerId: `mock-${leagueId}-${index + 1}`,
+      totalPoints: seededValue(leagueId, index + 3, 930, 1210),
+      delta: seededValue(leagueId, index + 7, -10, 16),
+      isMe: false,
+    })),
+  ]
+    .sort((left, right) => right.totalPoints - left.totalPoints)
+    .map((entry, index) => ({ ...entry, rank: index + 1 }));
+
+  const myEntry = leaderboard.find((entry) => entry.isMe) ?? leaderboard[0];
+  const pointValues = leaderboard.map((entry) => entry.totalPoints);
+  const avgPoints = Math.round(pointValues.reduce((sum, value) => sum + value, 0) / pointValues.length);
+  const topPoints = Math.max(...pointValues);
+  const teamValue = seededValue(leagueId, 11, 720, 920);
+  const budgetLeft = seededValue(leagueId, 12, 160, 340);
+  const avgScore = seededValue(leagueId, 13, 72, 94);
+
+  return {
+    leagueId,
+    leagueName,
+    stats: [
+      { id: "rank", label: "League Rank", value: myEntry.rank, format: "rank" },
+      { id: "points", label: "Total Points", value: myEntry.totalPoints, format: "number" },
+      { id: "value", label: "Team Value", value: teamValue, format: "currency" },
+      {
+        id: "progress",
+        label: "League Progress",
+        value: seededValue(leagueId, 14, 35, 82),
+        format: "percent",
+      },
+    ],
+    leaderboard,
+    pointsTrend: [
+      { label: "W1", value: Math.round(myEntry.totalPoints * 0.27) },
+      { label: "W2", value: Math.round(myEntry.totalPoints * 0.54) },
+      { label: "W3", value: Math.round(myEntry.totalPoints * 0.78) },
+      { label: "W4", value: myEntry.totalPoints },
+    ],
+    teamValueTrend: [
+      { label: "W1", value: Math.round(teamValue * 0.83) },
+      { label: "W2", value: Math.round(teamValue * 0.9) },
+      { label: "W3", value: Math.round(teamValue * 0.96) },
+      { label: "W4", value: teamValue },
+    ],
+    comparison: [
+      {
+        label: "Total Points",
+        myTeam: myEntry.totalPoints,
+        leagueAverage: avgPoints,
+        topTeam: topPoints,
+        format: "number",
+      },
+      {
+        label: "Budget Left",
+        myTeam: budgetLeft,
+        leagueAverage: Math.round(budgetLeft * 0.88),
+        topTeam: Math.round(budgetLeft * 1.12),
+        format: "currency",
+      },
+      {
+        label: "Avg Score",
+        myTeam: avgScore,
+        leagueAverage: avgScore - 6,
+        topTeam: avgScore + 4,
+        format: "number",
+      },
+    ],
+    projectedRank: {
+      current: myEntry.rank,
+      projected: Math.max(1, myEntry.rank - 1),
+      confidence: seededValue(leagueId, 15, 61, 86),
+    },
+    upcomingEvents: [
+      { id: 1, name: "Weekly quiz", component: "quiz", daysUntil: 2, impact: "High" },
+      { id: 2, name: "Assignment check-in", component: "assignment", daysUntil: 5, impact: "Medium" },
+      { id: 3, name: "Project milestone", component: "project", daysUntil: 8, impact: "Low" },
+    ],
+    calendarMonth: new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+    calendarDays: Array.from({ length: 30 }, (_, index) => ({
+      day: index + 1,
+      highlighted: [4, 11, 18, 25].includes(index + 1),
+      muted: ![4, 11, 18, 25].includes(index + 1),
+    })),
+  };
+}
+
 export const ANALYTICS_API = {
   async getMyLeagues(): Promise<{ id: string; name: string }[]> {
     const payload = await get<{ leagues: JsonRecord[] }>("/api/v1/leagues");
     return payload.leagues
-      .filter((l) => /^\d+$/.test(String(l.id)))
+      .filter(
+        (l) =>
+          /^\d+$/.test(String(l.id)) &&
+          typeof l.my_role === "string" &&
+          l.my_status === "active",
+      )
       .map((l) => ({ id: String(l.id), name: str(l.name, "League") }));
   },
 
   async getSnapshot(leagueId: string, currentUserId: string): Promise<DashboardSnapshot> {
+    const session = readLeaguesAuthSession();
     const [dash, leaderboard, pointsOverTime, teamValue, comparison, projections, events] =
       await Promise.all([
         // Router mounted at /analytics, sub-paths are relative to that mount point
@@ -116,9 +250,15 @@ export const ANALYTICS_API = {
     const league = dash.league;
     const myTeam = dash.my_team;
     const myTeamId = myTeam ? String(myTeam.id) : "";
+    const leagueName = str(league.name, "League");
+    const currentUserName = session?.user.displayName ?? session?.user.username ?? "My Team";
 
     // Stats
     const fullBoard = leaderboard.leaderboard;
+    if (fullBoard.length === 0 || !myTeam) {
+      return buildFallbackSnapshot(leagueId, leagueName, currentUserId, currentUserName);
+    }
+
     const myEntry = fullBoard.find((r) => String(r.owner_id) === currentUserId);
     const myRank = myEntry ? parseInt(String(myEntry.rank ?? 1)) : fullBoard.length + 1;
     const myPoints = myEntry ? num(myEntry.total_points) : 0;
@@ -154,6 +294,7 @@ export const ANALYTICS_API = {
         rank: parseInt(String(r.rank ?? 1)),
         name: displayName,
         initials,
+        teamId: String(r.id ?? ""),
         ownerId: String(r.owner_id ?? ""),
         totalPoints: num(r.total_points),
         delta: lastPeriodByTeam.get(String(r.id)) ?? 0,
@@ -233,7 +374,7 @@ export const ANALYTICS_API = {
 
     return {
       leagueId,
-      leagueName: str(league.name, "League"),
+      leagueName,
       stats,
       leaderboard: leaderboardEntries,
       pointsTrend,

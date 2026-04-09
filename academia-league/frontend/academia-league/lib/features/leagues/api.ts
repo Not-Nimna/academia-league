@@ -772,6 +772,18 @@ export const LEAGUES_API = {
     return mapJoinRequest(payload.join_request)
   },
 
+  async requestToJoinLeague(leagueId: string, note?: string) {
+    const payload = await apiFetch<{ join_request: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/join-requests`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note }),
+      },
+    )
+
+    return mapJoinRequest(payload.join_request)
+  },
+
   async getDraftSettings(leagueId: string) {
     try {
       const payload = await apiFetch<Partial<JsonRecord>>(`/api/v1/leagues/${leagueId}/draft`)

@@ -9,6 +9,7 @@ export interface LeaderboardEntry {
   rank: number;
   name: string;
   initials: string;
+  teamId: string;
   ownerId: string;
   totalPoints: number;
   delta: number;

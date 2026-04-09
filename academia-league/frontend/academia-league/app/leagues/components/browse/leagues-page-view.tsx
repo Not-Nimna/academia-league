@@ -179,10 +179,9 @@ function ParticipantLeaguesView() {
     setSearch,
     toggleFilter,
     clearFilters,
+    requestJoinLeague,
     acceptInvite,
     declineInvite,
-    acceptAllInvites,
-    declineAllInvites,
   } = useLeaguesBrowseState();
 
   if (isLoading) {
@@ -230,15 +229,17 @@ function ParticipantLeaguesView() {
           <PendingInvitesPanel
             invites={pendingInvites}
             onAccept={acceptInvite}
-            onAcceptAll={acceptAllInvites}
             onDecline={declineInvite}
-            onDeclineAll={declineAllInvites}
           />
         ) : null}
 
         <div className="space-y-5">
           {leagues.map((league) => (
-            <LeagueCard key={league.id} league={league} />
+            <LeagueCard
+              key={league.id}
+              league={league}
+              onJoinLeague={(nextLeague) => void requestJoinLeague(nextLeague.id)}
+            />
           ))}
           {leagues.length === 0 ? (
             <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 px-6 py-12 text-center text-slate-500 shadow-sm">
