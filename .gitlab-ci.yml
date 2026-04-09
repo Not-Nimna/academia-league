@@ -9,7 +9,7 @@ variables:
   NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
 
 default:
-  image: ${CI_DEPENDENCY_PROXY_DIRECT_GROUP_IMAGE_PREFIX}/node:20
+  image: node:20
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
