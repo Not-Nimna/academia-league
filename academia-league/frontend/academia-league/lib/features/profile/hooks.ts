@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { toast } from "sonner";
 import {
   getProfileUser,
   saveNotificationPreferences,
@@ -72,9 +73,16 @@ export function useProfileSettings() {
   };
 
   const handleSaveProfile = async () => {
-    const savedForm = await saveProfileDetails(formData);
-    setFormData(savedForm);
-    setUser((currentUser) => (currentUser ? { ...currentUser, ...savedForm } : currentUser));
+    try {
+      const savedForm = await saveProfileDetails(formData);
+      setFormData(savedForm);
+      setUser((currentUser) => (currentUser ? { ...currentUser, ...savedForm } : currentUser));
+      toast.success("Profile details saved.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save your profile details.",
+      );
+    }
   };
 
   const handleSaveNotifications = async () => {
@@ -109,6 +117,18 @@ export function useProfileSettings() {
     );
   };
 
+  const handleSavePrivacyTab = async () => {
+    try {
+      await handleSavePrivacy();
+      await handleSaveNotifications();
+      toast.success("Privacy settings saved.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not save your privacy settings.",
+      );
+    }
+  };
+
   const handleSaveCourses = async () => {
     const normalizedCourses = courses
       .map((course) => course.trim())
@@ -131,8 +151,12 @@ export function useProfileSettings() {
             }
           : currentUser,
       );
+      toast.success("Courses saved.");
     } catch (error) {
       setCoursesErrorMessage(
+        error instanceof Error ? error.message : "Could not save your courses.",
+      );
+      toast.error(
         error instanceof Error ? error.message : "Could not save your courses.",
       );
     }
@@ -202,6 +226,7 @@ export function useProfileSettings() {
     handleSaveCourses,
     handleSaveNotifications,
     handleSavePrivacy,
+    handleSavePrivacyTab,
     handleSaveProfile,
     resetCourses,
     resetNotificationSettings,

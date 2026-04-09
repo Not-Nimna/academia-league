@@ -177,6 +177,7 @@ export function ProfileView() {
     handleSaveCourses,
     handleSaveNotifications,
     handleSavePrivacy,
+    handleSavePrivacyTab,
     handleSaveProfile,
     resetCourses,
     resetNotificationSettings,
@@ -184,11 +185,6 @@ export function ProfileView() {
     resetProfileForm,
   } = useProfileSettings();
   const notificationsEnabled = hasEnabledNotifications(notificationSettings);
-
-  const handleSavePrivacyTab = async () => {
-    await handleSavePrivacy();
-    await handleSaveNotifications();
-  };
 
   const handleResetPrivacyTab = () => {
     resetPrivacySettings();

@@ -151,6 +151,9 @@ async function retryWithRefreshedSession<T>(
         throw new Error("Your session expired. Please sign in again.");
       }
     }
+
+    clearLeaguesSession();
+    throw new Error("Your session expired. Please sign in again.");
   }
 
   if (!initialResponse.ok) {

@@ -47,5 +47,16 @@ services:
     ports:
       - "3001:3000"
 
+  adminer:
+    image: adminer:latest
+    container_name: academia-adminer
+    restart: unless-stopped
+    depends_on:
+      - db
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+    ports:
+      - "8080:8080"
+
 volumes:
   pgdata:
