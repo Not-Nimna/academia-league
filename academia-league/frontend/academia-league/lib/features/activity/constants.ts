@@ -6,4 +6,5 @@ export {
 export const ACTIVITY_FEATURE_KEY = "activity" as const;
 export const ACTIVITY_ROUTES = {
   feed: "/activity",
+  submission: (submissionId: string | number) => `/activity/${submissionId}`,
 } as const;

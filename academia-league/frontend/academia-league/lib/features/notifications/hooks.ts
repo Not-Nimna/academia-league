@@ -32,6 +32,7 @@ export function useNotifications(): UseNotificationsResult {
       const data = await fetchNotifications();
       setNotifications(data);
     } catch {
+      setNotifications([]);
       setError("Could not load notifications.");
     } finally {
       setIsLoading(false);
