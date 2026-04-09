@@ -40,6 +40,7 @@ export interface League {
   visibility: 'public' | 'private' | 'department'
   maxParticipants: number
   currentParticipants: number
+  currentTeams?: number
   seasonStart: string
   seasonEnd: string
   teamBudgetCap: number
@@ -141,11 +142,14 @@ export interface BonusRule {
 }
 
 export interface ScoringWeights {
-  exams: number
-  assignments: number
-  projects: number
-  quizzes: number
-  participation: number
+  gradeMultiplier: number
+}
+
+export interface AssessmentWeight {
+  id: string
+  name: string
+  component: string
+  weight: number
 }
 
 export interface PointsPerGrade {
@@ -166,6 +170,7 @@ export interface ScoringRules {
   leagueId: string
   weights: ScoringWeights
   pointsPerGrade: PointsPerGrade
+  assessmentWeights: AssessmentWeight[]
   bonusRules: BonusRule[]
 }
 
@@ -174,6 +179,7 @@ export interface Participant {
   leagueId: string
   userId: string
   role: 'admin' | 'member'
+  teamRole?: 'captain' | 'member'
   status: 'active' | 'pending' | 'inactive' | 'blocked'
   teamId?: string
   teamName?: string
@@ -273,6 +279,7 @@ export interface PendingLeagueInvite {
 
 export interface LeaguesBrowseState {
   isLoading: boolean
+  availableCourseTags: string[]
   filters: LeagueFilterState
   leagues: League[]
   pendingInvites: PendingLeagueInvite[]

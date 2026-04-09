@@ -34,6 +34,7 @@ export function LeagueCard({
   const isJoinPending = league.myStatus === "pending";
   const isJoinRejected = league.myStatus === "rejected";
   const isOwnedByCurrentUser = session?.user.id === league.adminId;
+  const teamCount = league.currentTeams ?? 0;
   const actionLabel = isJoined
     ? "View league"
     : isOwnedByCurrentUser
@@ -69,12 +70,15 @@ export function LeagueCard({
             <div className="mt-5 flex flex-wrap items-center gap-4 text-base text-slate-500">
               <span className="inline-flex items-center gap-2">
                 <Users className="h-4 w-4" />
-                {league.currentParticipants}/{league.maxParticipants} members
+                {teamCount}/{league.maxParticipants} teams
               </span>
               <span className="inline-flex items-center gap-2">
                 <CalendarDays className="h-4 w-4" />
                 {league.semester}
               </span>
+              <Badge className="rounded-full bg-emerald-100 px-3 py-1 text-sm text-emerald-700 hover:bg-emerald-100">
+                ${league.teamBudgetCap.toLocaleString()} budget cap
+              </Badge>
               <Badge className="rounded-full bg-sky-100 px-3 py-1 text-sm text-sky-700 hover:bg-sky-100">
                 +{accent.weeklyDelta} pts this week
               </Badge>
@@ -133,7 +137,7 @@ export function LeagueCard({
             {isJoined ? (
               <Link
                 className="text-lg font-medium text-sky-500 transition hover:text-sky-600"
-                href="/dashboard"
+                href={`/dashboard?leagueId=${league.id}`}
               >
                 {actionLabel}
               </Link>

@@ -17,7 +17,8 @@ import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import { ADMIN_API } from '@/lib/features/admin/api'
 import { useAdminParticipants, useAdminWorkspace } from '@/lib/features/admin/hooks'
-import type { LeagueJoinRequest, Participant, ParticipantInvite } from '@/lib/features/leagues/types'
+import { LEAGUES_API } from '@/lib/features/leagues/api'
+import type { LeagueJoinRequest, Participant, ParticipantInvite, Team } from '@/lib/features/leagues/types'
 import { toast } from 'sonner'
 
 import { InviteParticipantDialog } from '../create-new-league/components/invite-participant-dialog'
@@ -35,6 +36,7 @@ export default function ParticipantsPage() {
   const [selectedParticipant, setSelectedParticipant] = useState<Participant | null>(null)
   const [pendingInvites, setPendingInvites] = useState<ParticipantInvite[]>([])
   const [joinRequests, setJoinRequests] = useState<LeagueJoinRequest[]>([])
+  const [teams, setTeams] = useState<Team[]>([])
 
   useEffect(() => {
     if (!selectedLeague) return
@@ -65,6 +67,18 @@ export default function ParticipantsPage() {
         }
       })
 
+    void LEAGUES_API.getLeagueTeams(selectedLeague.id)
+      .then((items) => {
+        if (!cancelled) {
+          setTeams(items)
+        }
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          toast.error(error instanceof Error ? error.message : 'Could not load teams')
+        }
+      })
+
     return () => {
       cancelled = true
     }
@@ -83,7 +97,11 @@ export default function ParticipantsPage() {
             .some((value) => value?.toLowerCase().includes(normalizedSearch))
         : true
 
-      const matchesRole = roleFilter === 'all' || participant.role === roleFilter
+      const matchesRole =
+        roleFilter === 'all'
+        || participant.role === roleFilter
+        || (roleFilter === 'captain' && participant.teamRole === 'captain')
+        || (roleFilter === 'member' && participant.role !== 'admin' && participant.teamRole !== 'captain')
       const matchesStatus =
         statusFilter === 'all'
         || participant.status === statusFilter
@@ -290,6 +308,7 @@ export default function ParticipantsPage() {
 
       <ParticipantsTable
         participants={filteredParticipants}
+        teams={teams}
         isLoading={isLoading}
         onStatusChange={(participant, status) => {
           if (participant.status === status) return
@@ -308,6 +327,43 @@ export default function ParticipantsPage() {
             .catch((error) => {
               toast.error(
                 error instanceof Error ? error.message : 'Could not update participant status',
+              )
+            })
+        }}
+        onTeamChange={(participant, teamId) => {
+          if (participant.role === 'admin') return
+
+          void ADMIN_API.updateParticipantTeam(
+            selectedLeague.id,
+            participant.userId,
+            teamId === 'unassigned' ? null : teamId,
+          )
+            .then(() => ADMIN_API.getParticipants(selectedLeague.id))
+            .then((updatedParticipants) => {
+              setParticipants(updatedParticipants)
+              toast.success(`${participant.user?.displayName} team assignment updated`)
+            })
+            .catch((error) => {
+              toast.error(
+                error instanceof Error ? error.message : 'Could not update team assignment',
+              )
+            })
+        }}
+        onTeamRoleChange={(participant, role) => {
+          if (participant.role === 'admin' || participant.teamRole === role) return
+
+          void ADMIN_API.updateParticipantTeamRole(selectedLeague.id, participant.userId, role)
+            .then(() => ADMIN_API.getParticipants(selectedLeague.id))
+            .then((updatedParticipants) => {
+              setParticipants(updatedParticipants)
+              if (role === 'captain') {
+                void LEAGUES_API.getLeagueTeams(selectedLeague.id).then(setTeams)
+              }
+              toast.success(`${participant.user?.displayName} is now ${role}`)
+            })
+            .catch((error) => {
+              toast.error(
+                error instanceof Error ? error.message : 'Could not update team role',
               )
             })
         }}

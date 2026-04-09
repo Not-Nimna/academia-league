@@ -168,9 +168,18 @@ function NotificationFeedItem({
     </div>
   );
 
+  const activitySubmissionId =
+    notification.metadata?.submissionId != null
+      ? String(notification.metadata.submissionId)
+      : null;
+
   if (feedVariant === "activity") {
+    if (!activitySubmissionId) {
+      return <article className={shellClass}>{body}</article>;
+    }
+
     return (
-      <Link href={ACTIVITY_ROUTES.submission(notification.id)} className={shellClass}>
+      <Link href={ACTIVITY_ROUTES.submission(activitySubmissionId)} className={shellClass}>
         {body}
       </Link>
     );

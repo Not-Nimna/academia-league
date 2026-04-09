@@ -3,6 +3,39 @@ const router = require('express').Router({ mergeParams: true });
 const pool = require('../../db');
 const { verifyToken } = require('../../middleware/auth');
 
+const DEFAULT_POINTS_PER_GRADE = {
+  'A+': 10,
+  A: 10,
+  'A-': 5,
+  'B+': 5,
+  B: 0,
+  'B-': -5,
+  'C+': -5,
+  C: -10,
+  'C-': -10,
+  D: -15,
+  F: -20,
+};
+
+function normalizePointsPerGrade(rawPointsPerGrade) {
+  if (!rawPointsPerGrade || typeof rawPointsPerGrade !== 'object') {
+    return DEFAULT_POINTS_PER_GRADE;
+  }
+
+  return Object.fromEntries(
+    Object.entries(DEFAULT_POINTS_PER_GRADE).map(([grade, fallback]) => {
+      const value = Number(rawPointsPerGrade[grade]);
+      return [grade, Number.isFinite(value) ? value : fallback];
+    })
+  );
+}
+
+function normalizeLeagueMultiplier(rawWeight) {
+  const parsed = Number(rawWeight);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2));
+}
+
 async function getMembership(leagueId, userId) {
   const result = await pool.query(
     'SELECT * FROM league_memberships WHERE league_id = $1 AND user_id = $2',
@@ -66,7 +99,7 @@ router.put('/', verifyToken, async (req, res) => {
          VALUES ($1, $2)
          ON CONFLICT (league_id)
          DO UPDATE SET points_per_grade = EXCLUDED.points_per_grade, updated_at = NOW()`,
-        [req.params.leagueId, points_per_grade]
+        [req.params.leagueId, normalizePointsPerGrade(points_per_grade)]
       );
     }
 
@@ -76,7 +109,14 @@ router.put('/', verifyToken, async (req, res) => {
         await client.query(
           `INSERT INTO scoring_categories (league_id, name, component, weight)
            VALUES ($1, $2, $3, $4)`,
-          [req.params.leagueId, category.name, category.component, category.weight]
+          [
+            req.params.leagueId,
+            category.name,
+            category.component,
+            category.component === 'league_multiplier'
+              ? normalizeLeagueMultiplier(category.weight)
+              : category.weight,
+          ]
         );
       }
     }
@@ -119,7 +159,7 @@ router.patch('/', verifyToken, async (req, res) => {
        VALUES ($1, $2)
        ON CONFLICT (league_id)
        DO UPDATE SET points_per_grade = scoring_rules.points_per_grade || EXCLUDED.points_per_grade, updated_at = NOW()`,
-      [req.params.leagueId, points_per_grade]
+      [req.params.leagueId, normalizePointsPerGrade(points_per_grade)]
     );
 
     res.json(await getRulesPayload(req.params.leagueId));

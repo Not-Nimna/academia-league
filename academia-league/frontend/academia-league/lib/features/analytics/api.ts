@@ -69,7 +69,13 @@ function buildFallbackSnapshot(
   currentUserId: string,
   currentUserName: string,
 ): DashboardSnapshot {
-  const mockNames = ["Curve Crushers", "Dean's List", "Quiz Masters"];
+  const mockNames = [
+    "Curve Crushers",
+    "Dean's List",
+    "Quiz Masters",
+    "Lab Legends",
+    "Midterm Mavericks",
+  ];
   const leaderboard = [
     {
       rank: 0,
@@ -108,15 +114,17 @@ function buildFallbackSnapshot(
   const topPoints = Math.max(...pointValues);
   const teamValue = seededValue(leagueId, 11, 720, 920);
   const budgetLeft = seededValue(leagueId, 12, 160, 340);
-  const avgScore = seededValue(leagueId, 13, 72, 94);
+  const avgGradeScore = seededValue(leagueId, 13, 72, 94);
+  const multiplierImpact = seededValue(leagueId, 15, 1040, 1320) / 100;
+  const rosterTrendBase = seededValue(leagueId, 18, 640, 780);
 
   return {
     leagueId,
     leagueName,
     stats: [
       { id: "rank", label: "League Rank", value: myEntry.rank, format: "rank" },
-      { id: "points", label: "Total Points", value: myEntry.totalPoints, format: "number" },
-      { id: "value", label: "Team Value", value: teamValue, format: "currency" },
+      { id: "points", label: "League Score", value: myEntry.totalPoints, format: "number" },
+      { id: "value", label: "Roster Value", value: teamValue, format: "currency" },
       {
         id: "progress",
         label: "League Progress",
@@ -127,23 +135,34 @@ function buildFallbackSnapshot(
     leaderboard,
     profileLeaderboard,
     pointsTrend: [
-      { label: "W1", value: Math.round(myEntry.totalPoints * 0.27) },
-      { label: "W2", value: Math.round(myEntry.totalPoints * 0.54) },
-      { label: "W3", value: Math.round(myEntry.totalPoints * 0.78) },
-      { label: "W4", value: myEntry.totalPoints },
+      { label: "W1", value: Math.round(myEntry.totalPoints * 0.18) },
+      { label: "W2", value: Math.round(myEntry.totalPoints * 0.37) },
+      { label: "W3", value: Math.round(myEntry.totalPoints * 0.58) },
+      { label: "W4", value: Math.round(myEntry.totalPoints * 0.77) },
+      { label: "W5", value: Math.round(myEntry.totalPoints * 0.91) },
+      { label: "W6", value: myEntry.totalPoints },
     ],
     teamValueTrend: [
-      { label: "W1", value: Math.round(teamValue * 0.83) },
-      { label: "W2", value: Math.round(teamValue * 0.9) },
-      { label: "W3", value: Math.round(teamValue * 0.96) },
-      { label: "W4", value: teamValue },
+      { label: "W1", value: Math.round(rosterTrendBase * 0.86) },
+      { label: "W2", value: Math.round(rosterTrendBase * 0.91) },
+      { label: "W3", value: Math.round(rosterTrendBase * 0.96) },
+      { label: "W4", value: Math.round(teamValue * 0.92) },
+      { label: "W5", value: Math.round(teamValue * 0.97) },
+      { label: "W6", value: teamValue },
     ],
     comparison: [
       {
-        label: "Total Points",
+        label: "League Score",
         myTeam: myEntry.totalPoints,
         leagueAverage: avgPoints,
         topTeam: topPoints,
+        format: "number",
+      },
+      {
+        label: "Multiplier Output",
+        myTeam: parseFloat(multiplierImpact.toFixed(2)),
+        leagueAverage: parseFloat((multiplierImpact * 0.92).toFixed(2)),
+        topTeam: parseFloat((multiplierImpact * 1.08).toFixed(2)),
         format: "number",
       },
       {
@@ -154,10 +173,10 @@ function buildFallbackSnapshot(
         format: "currency",
       },
       {
-        label: "Avg Score",
-        myTeam: avgScore,
-        leagueAverage: avgScore - 6,
-        topTeam: avgScore + 4,
+        label: "Avg Grade Score",
+        myTeam: avgGradeScore,
+        leagueAverage: avgGradeScore - 6,
+        topTeam: avgGradeScore + 4,
         format: "number",
       },
     ],
@@ -219,8 +238,8 @@ export const ANALYTICS_API = {
 
     const stats: DashboardStat[] = [
       { id: "rank", label: "League Rank", value: myRank, format: "rank" },
-      { id: "points", label: "Total Points", value: Math.round(myPoints), format: "number" },
-      { id: "value", label: "Team Value", value: teamValue_, format: "currency" },
+      { id: "points", label: "League Score", value: Math.round(myPoints), format: "number" },
+      { id: "value", label: "Roster Value", value: teamValue_, format: "currency" },
       { id: "progress", label: "League Progress", value: progress, format: "percent" },
     ];
 
@@ -285,10 +304,17 @@ export const ANALYTICS_API = {
 
     const comparisonMetrics: ComparisonMetric[] = [
       {
-        label: "Total Points",
+        label: "League Score",
         myTeam: myTeamRow ? num(myTeamRow.total_points) : myPoints,
         leagueAverage: Math.round(avg("total_points")),
         topTeam: max("total_points"),
+        format: "number",
+      },
+      {
+        label: "Multiplier Output",
+        myTeam: parseFloat(num(myTeamRow?.avg_points_per_score).toFixed(2)),
+        leagueAverage: parseFloat(avg("avg_points_per_score").toFixed(2)),
+        topTeam: parseFloat(max("avg_points_per_score").toFixed(2)),
         format: "number",
       },
       {
@@ -299,7 +325,7 @@ export const ANALYTICS_API = {
         format: "currency",
       },
       {
-        label: "Avg Score",
+        label: "Avg Grade Score",
         myTeam: parseFloat(num(myTeamRow?.avg_points_per_score).toFixed(1)),
         leagueAverage: parseFloat(avg("avg_points_per_score").toFixed(1)),
         topTeam: parseFloat(max("avg_points_per_score").toFixed(1)),

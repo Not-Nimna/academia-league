@@ -37,9 +37,13 @@ export default function LeagueConfigPage() {
   const { isLoading, selectedLeague, updateLeague } = useAdminWorkspace()
   const [formState, setFormState] = useState<LeagueConfigFormState>(buildFormState(selectedLeague))
   const [isSaving, setIsSaving] = useState(false)
+  const [isEditing, setIsEditing] = useState(true)
+  const [hasSaved, setHasSaved] = useState(false)
 
   useEffect(() => {
     setFormState(buildFormState(selectedLeague))
+    setIsEditing(true)
+    setHasSaved(false)
   }, [selectedLeague])
 
   if (isLoading && !selectedLeague) {
@@ -69,6 +73,8 @@ export default function LeagueConfigPage() {
       const updatedLeague = await updateLeague(selectedLeague.id, formState)
 
       if (updatedLeague) {
+        setHasSaved(true)
+        setIsEditing(false)
         toast.success(`Saved configuration for ${updatedLeague.name}`)
       }
     } finally {
@@ -83,6 +89,7 @@ export default function LeagueConfigPage() {
         description={formState.description}
         maxParticipants={formState.maxParticipants}
         visibility={formState.visibility}
+        disabled={!isEditing}
         onNameChange={(value) => setFormState((current) => ({ ...current, name: value }))}
         onDescriptionChange={(value) =>
           setFormState((current) => ({ ...current, description: value }))
@@ -99,7 +106,8 @@ export default function LeagueConfigPage() {
         seasonStart={formState.seasonStart}
         seasonEnd={formState.seasonEnd}
         teamBudgetCap={formState.teamBudgetCap}
-        scoringModel={formState.scoringModel}
+        disabled={!isEditing}
+        hasSaved={hasSaved}
         onSeasonStartChange={(value) =>
           setFormState((current) => ({ ...current, seasonStart: value }))
         }
@@ -109,9 +117,7 @@ export default function LeagueConfigPage() {
         onTeamBudgetCapChange={(value) =>
           setFormState((current) => ({ ...current, teamBudgetCap: value }))
         }
-        onScoringModelChange={(value) =>
-          setFormState((current) => ({ ...current, scoringModel: value }))
-        }
+        onEdit={() => setIsEditing(true)}
         onSave={() => void handleSave()}
         isSaving={isSaving}
       />

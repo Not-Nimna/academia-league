@@ -65,6 +65,7 @@ function AdminLeaguesView() {
     setLeagues((current) => [createdLeague, ...current]);
     persistSelectedAdminLeagueId(createdLeague.id);
     router.push("/admin/league-config");
+    return createdLeague;
   };
 
   if (isLoading) {
@@ -171,15 +172,20 @@ function AdminLeaguesView() {
       <CreateLeagueDialog
         open={showCreateLeagueDialog}
         onOpenChange={setShowCreateLeagueDialog}
-        onSuccess={(draft) => void handleLeagueCreated(draft)}
+        onSuccess={handleLeagueCreated}
       />
     </>
   );
 }
 
-function ParticipantLeaguesView() {
+function ParticipantLeaguesView({
+  enrolledCourses,
+}: Readonly<{
+  enrolledCourses: string[];
+}>) {
   const {
     isLoading,
+    availableCourseTags,
     filters,
     leagues,
     pendingInvites,
@@ -205,6 +211,7 @@ function ParticipantLeaguesView() {
   return (
     <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
       <LeagueFiltersSidebar
+        availableCourseTags={enrolledCourses.length > 0 ? enrolledCourses : availableCourseTags}
         filters={filters}
         onClear={clearFilters}
         onToggleFilter={toggleFilter}
@@ -293,5 +300,5 @@ export function LeaguesPageView() {
     return <AdminLeaguesView />;
   }
 
-  return <ParticipantLeaguesView />;
+  return <ParticipantLeaguesView enrolledCourses={session?.user.enrolledCourses ?? []} />;
 }

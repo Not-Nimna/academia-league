@@ -109,6 +109,10 @@ CREATE TABLE teams (
   UNIQUE (league_id, owner_id)
 );
 
+ALTER TABLE league_memberships
+  ADD COLUMN team_id INTEGER REFERENCES teams(id) ON DELETE SET NULL,
+  ADD COLUMN team_role VARCHAR(20) CHECK (team_role IN ('captain', 'member'));
+
 CREATE TABLE team_picks (
   id             SERIAL        PRIMARY KEY,
   team_id        INTEGER       NOT NULL REFERENCES teams(id)   ON DELETE CASCADE,

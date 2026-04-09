@@ -87,6 +87,12 @@ function normalizeDateString(value: unknown, fallback = '') {
   return fallback
 }
 
+function normalizeLeagueMultiplier(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2));
+}
+
 function deriveSemester(value: unknown) {
   if (typeof value !== 'string' || !value) {
     return 'Season'
@@ -249,6 +255,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
 
   const memberCount = Number(rawLeague.member_count ?? rawLeague.currentParticipants ?? 0)
   const maxTeams = Number(rawLeague.max_teams ?? rawLeague.maxParticipants ?? 20)
+  const teamCount = Number(rawLeague.team_count ?? 0)
   const budgetLimit = Number(rawLeague.budget_limit ?? rawLeague.teamBudgetCap ?? 1000)
 
   return {
@@ -258,6 +265,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     visibility,
     maxParticipants: maxTeams,
     currentParticipants: Number.isNaN(memberCount) ? 0 : memberCount,
+    currentTeams: Number.isNaN(teamCount) ? 0 : teamCount,
     seasonStart: startDate,
     seasonEnd: endDate,
     teamBudgetCap: Number.isNaN(budgetLimit) ? 1000 : budgetLimit,
@@ -293,6 +301,10 @@ function mapParticipant(rawParticipant: Partial<JsonRecord>): Participant {
     leagueId: String(rawParticipant.league_id ?? ''),
     userId: String(rawParticipant.user_id ?? rawParticipant.id ?? ''),
     role: rawParticipant.role === 'admin' ? 'admin' : 'member',
+    teamRole:
+      rawParticipant.team_role === 'captain' || rawParticipant.team_role === 'member'
+        ? rawParticipant.team_role
+        : undefined,
     status:
       rawStatus === 'blocked' || rawStatus === 'inactive' || rawStatus === 'pending'
         ? rawStatus
@@ -398,22 +410,27 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
       : mockScoringRules.pointsPerGrade
 
   const categories = Array.isArray(rawPayload.categories) ? rawPayload.categories : []
-  const weights = {
-    exams: 0,
-    assignments: 0,
-    projects: 0,
-    quizzes: 0,
-    participation: 0,
-  }
-
-  for (const rawCategory of categories) {
+  const multiplierCategory = categories.find((rawCategory) => {
     const category = rawCategory as Partial<JsonRecord>
-    const component = String(category.component ?? '').toLowerCase()
-    const weight = Number(category.weight ?? 0)
+    return String(category.component ?? '').toLowerCase() === 'league_multiplier'
+  }) as Partial<JsonRecord> | undefined
+  const assessmentWeights = categories
+    .filter((rawCategory) => {
+      const category = rawCategory as Partial<JsonRecord>
+      return String(category.component ?? '').toLowerCase() !== 'league_multiplier'
+    })
+    .map((rawCategory, index) => {
+      const category = rawCategory as Partial<JsonRecord>
+      return {
+        id: String(category.id ?? `assessment-${index + 1}`),
+        name: String(category.name ?? 'Assessment'),
+        component: String(category.component ?? `assessment_${index + 1}`),
+        weight: Number(category.weight ?? 1),
+      }
+    })
 
-    if (component in weights) {
-      weights[component as keyof typeof weights] = weight
-    }
+  const weights = {
+    gradeMultiplier: normalizeLeagueMultiplier(multiplierCategory?.weight ?? 1),
   }
 
   const bonusRules = Array.isArray(rawPayload.bonus_rules)
@@ -438,6 +455,7 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
     leagueId,
     weights,
     pointsPerGrade,
+    assessmentWeights,
     bonusRules,
   }
 }
@@ -755,6 +773,7 @@ export const LEAGUES_API = {
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
+        courses: input.courseTags,
         visibility: input.visibility,
         scoring_model: input.scoringModel,
       }),
@@ -773,6 +792,7 @@ export const LEAGUES_API = {
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
+        courses: input.courseTags,
         visibility: input.visibility,
         scoring_model: input.scoringModel,
       }),
@@ -844,7 +864,7 @@ export const LEAGUES_API = {
   async updateParticipantRole(
     leagueId: string,
     participantId: string,
-    role: Participant['role'],
+    role: NonNullable<Participant['teamRole']>,
   ) {
     const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
       `/api/v1/leagues/${leagueId}/participants/${participantId}/role`,
@@ -854,6 +874,25 @@ export const LEAGUES_API = {
       },
     )
     return mapParticipant(payload.participant)
+  },
+
+  async getLeagueTeams(leagueId: string) {
+    const payload = await apiFetch<{ teams: Partial<JsonRecord>[] }>(
+      `/api/v1/leagues/${leagueId}/teams`,
+    )
+
+    return payload.teams.map((team) => ({
+      id: String(team.id ?? ''),
+      name: String(team.name ?? 'Team'),
+      leagueId: String(team.league_id ?? leagueId),
+      captainId: String(team.owner_id ?? ''),
+      budget: Number(team.budget_limit ?? 0),
+      budgetUsed: 0,
+      rank: Number(team.rank ?? 0),
+      totalPoints: Number(team.total_points ?? 0),
+      status: 'active' as const,
+      createdAt: normalizeDateString(team.created_at, new Date().toISOString().slice(0, 10)),
+    }))
   },
 
   async updateParticipantStatus(
@@ -866,6 +905,21 @@ export const LEAGUES_API = {
       {
         method: 'PATCH',
         body: JSON.stringify({ status }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantTeam(
+    leagueId: string,
+    participantId: string,
+    teamId: string | null,
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/team`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ team_id: teamId }),
       },
     )
     return mapParticipant(payload.participant)
@@ -1007,11 +1061,18 @@ export const LEAGUES_API = {
   },
 
   async saveScoringRules(leagueId: string, scoringRules: ScoringRules) {
-    const categories = Object.entries(scoringRules.weights).map(([component, weight]) => ({
-      name: component,
-      component,
-      weight,
-    }))
+    const categories = [
+      {
+        name: 'League Grade Multiplier',
+        component: 'league_multiplier',
+        weight: normalizeLeagueMultiplier(scoringRules.weights.gradeMultiplier),
+      },
+      ...scoringRules.assessmentWeights.map((assessment) => ({
+        name: assessment.name,
+        component: assessment.component,
+        weight: assessment.weight,
+      })),
+    ]
 
     const payload = await apiFetch<Partial<JsonRecord>>(
       `/api/v1/leagues/${leagueId}/scoring-rules`,

@@ -80,6 +80,19 @@ INSERT INTO teams (id, league_id, owner_id, name, budget_remaining) VALUES
 
 SELECT setval('teams_id_seq', (SELECT MAX(id) FROM teams));
 
+UPDATE league_memberships SET team_id = 1, team_role = 'captain' WHERE league_id = 1 AND user_id = 3;
+UPDATE league_memberships SET team_id = 2, team_role = 'captain' WHERE league_id = 1 AND user_id = 4;
+UPDATE league_memberships SET team_id = 3, team_role = 'captain' WHERE league_id = 1 AND user_id = 6;
+UPDATE league_memberships SET team_id = 4, team_role = 'captain' WHERE league_id = 2 AND user_id = 5;
+UPDATE league_memberships SET team_id = 5, team_role = 'captain' WHERE league_id = 2 AND user_id = 8;
+UPDATE league_memberships SET team_id = 1, team_role = 'member' WHERE league_id = 1 AND user_id = 5;
+UPDATE league_memberships SET team_id = 1, team_role = 'member' WHERE league_id = 1 AND user_id = 7;
+UPDATE league_memberships SET team_id = 2, team_role = 'member' WHERE league_id = 1 AND user_id = 8;
+UPDATE league_memberships SET team_id = 3, team_role = 'member' WHERE league_id = 1 AND user_id = 11;
+UPDATE league_memberships SET team_id = 4, team_role = 'member' WHERE league_id = 2 AND user_id = 6;
+UPDATE league_memberships SET team_id = 4, team_role = 'member' WHERE league_id = 2 AND user_id = 7;
+UPDATE league_memberships SET team_id = 5, team_role = 'member' WHERE league_id = 2 AND user_id = 3;
+
 INSERT INTO team_picks (id, team_id, player_id, cost_at_draft) VALUES
 (1, 1,  3, 100.00),
 (2, 1,  6,  75.00),
@@ -123,29 +136,18 @@ INSERT INTO submissions (id, assignment_id, player_id, submitted_by, evidence_ur
 SELECT setval('submissions_id_seq', (SELECT MAX(id) FROM submissions));
 
 INSERT INTO scoring_rules (id, league_id, points_per_grade) VALUES
-(1, 1, '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}'),
-(2, 2, '{"A+": 100, "A": 90, "B+": 80, "B": 70, "C+": 60, "C": 50, "D": 40, "F": 0}');
+(1, 1, '{"A+": 10, "A": 10, "A-": 5, "B+": 5, "B": 0, "B-": -5, "C+": -5, "C": -10, "C-": -10, "D": -15, "F": -20}'),
+(2, 2, '{"A+": 10, "A": 10, "A-": 5, "B+": 5, "B": 0, "B-": -5, "C+": -5, "C": -10, "C-": -10, "D": -15, "F": -20}');
 
 SELECT setval('scoring_rules_id_seq', (SELECT MAX(id) FROM scoring_rules));
 
 INSERT INTO scoring_categories (id, league_id, name, component, weight) VALUES
-(1, 1, 'Assignments', 'assignment', 0.4000),
-(2, 1, 'Quizzes',     'quiz',       0.2000),
-(3, 1, 'Midterms',    'midterm',    0.3000),
-(4, 1, 'Labs',        'lab',        0.1000),
-(5, 2, 'Assignments', 'assignment', 0.4000),
-(6, 2, 'Quizzes',     'quiz',       0.2000),
-(7, 2, 'Midterms',    'midterm',    0.3000),
-(8, 2, 'Labs',        'lab',        0.1000);
+(1, 1, 'League Grade Multiplier', 'league_multiplier', 1.0000),
+(2, 2, 'League Grade Multiplier', 'league_multiplier', 1.0000);
 
 SELECT setval('scoring_categories_id_seq', (SELECT MAX(id) FROM scoring_categories));
 
-INSERT INTO bonus_rules (id, league_id, name, rule_type, config) VALUES
-(1, 1, 'Perfect Score',      'perfect_score',      '{"multiplier": 1.5}'),
-(2, 1, 'Consistency Streak', 'consistency_streak', '{"streak": 3, "bonus_points": 10}'),
-(3, 2, 'Perfect Score',      'perfect_score',      '{"multiplier": 1.5}');
-
-SELECT setval('bonus_rules_id_seq', (SELECT MAX(id) FROM bonus_rules));
+SELECT setval('bonus_rules_id_seq', 1, false);
 
 INSERT INTO draft_sessions (id, league_id, status, current_round, current_pick, time_per_pick, rounds, snake_draft, started_at, completed_at) VALUES
 (1, 1, 'completed', 2, 6, 60, 2, TRUE, '2025-01-20 18:00:00+00', '2025-01-20 19:30:00+00'),

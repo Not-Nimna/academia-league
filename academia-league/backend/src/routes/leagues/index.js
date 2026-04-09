@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool = require('../../db');
 const crypto = require('crypto');
 const { normalizeAndValidateCourseList } = require('../../lib/course-catalog');
-const { verifyToken, requireRole } = require('../../middleware/auth');
+const { verifyToken, requireSelectedMode } = require('../../middleware/auth');
 
 function formatInvalidCourseMessage(invalidCourses) {
   if (invalidCourses.length === 0) {
@@ -43,41 +43,12 @@ async function getMembership(leagueId, userId) {
   return r.rows[0] || null;
 }
 
-async function ensureTeamForUser(client, leagueId, userId) {
-  const existingTeam = await client.query(
-    'SELECT id FROM teams WHERE league_id = $1 AND owner_id = $2',
-    [leagueId, userId]
-  );
-  if (existingTeam.rows.length > 0) return existingTeam.rows[0];
-
-  const [leagueResult, userResult] = await Promise.all([
-    client.query('SELECT budget_limit FROM leagues WHERE id = $1', [leagueId]),
-    client.query('SELECT display_name, username FROM users WHERE id = $1', [userId]),
-  ]);
-
-  const budgetLimit = leagueResult.rows[0]?.budget_limit ?? 1000.0;
-  const baseName =
-    userResult.rows[0]?.display_name ||
-    userResult.rows[0]?.username ||
-    'Participant';
-
-  const insertedTeam = await client.query(
-    `INSERT INTO teams (league_id, owner_id, name, budget_remaining, settings)
-     VALUES ($1, $2, $3, $4, '{}'::jsonb)
-     RETURNING id, name`,
-    [leagueId, userId, `${baseName}'s Team`, budgetLimit]
-  );
-
-  return insertedTeam.rows[0];
-}
-
 async function createMembershipForUser(client, leagueId, userId) {
   const existing = await client.query(
     'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
     [leagueId, userId]
   );
   if (existing.rows.length > 0) {
-    await ensureTeamForUser(client, leagueId, userId);
     return;
   }
 
@@ -100,8 +71,14 @@ async function createMembershipForUser(client, leagueId, userId) {
      VALUES ($1, $2, 'member', 'active', $3)`,
     [leagueId, userId, playerId]
   );
+}
 
-  await ensureTeamForUser(client, leagueId, userId);
+async function logLeagueActivity(client, leagueId, actorId, action, entityType, entityId, metadata = {}) {
+  await client.query(
+    `INSERT INTO activity_feed (league_id, actor_id, action, entity_type, entity_id, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+    [leagueId, actorId || null, action, entityType || null, entityId || null, JSON.stringify(metadata)]
+  );
 }
 
 async function acceptInvite(client, invite, userId) {
@@ -248,15 +225,42 @@ router.post('/invitations/:inviteId/decline', verifyToken, async (req, res) => {
 // POST /api/v1/leagues/:leagueId/join-requests
 router.post('/:leagueId/join-requests', verifyToken, async (req, res) => {
   const { note } = req.body;
+  const client = await pool.connect();
 
   try {
-    const leagueResult = await pool.query('SELECT * FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueResult = await client.query('SELECT * FROM leagues WHERE id = $1', [req.params.leagueId]);
     if (leagueResult.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+    const league = leagueResult.rows[0];
 
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (membership) return res.status(409).json({ error: 'You are already part of this league' });
+    if (String(league.admin_id) === String(req.user.id)) {
+      return res.status(409).json({ error: 'You cannot join a league you own' });
+    }
 
-    const result = await pool.query(
+    const userCoursesResult = await client.query(
+      `SELECT course_name
+         FROM user_courses
+        WHERE user_id = $1`,
+      [req.user.id]
+    );
+    const userCourses = new Set(userCoursesResult.rows.map((row) => String(row.course_name)));
+    const leagueCourses = Array.isArray(league.courses)
+      ? league.courses.map((course) => String(course))
+      : [];
+
+    if (
+      leagueCourses.length > 0
+      && !leagueCourses.some((course) => userCourses.has(course))
+    ) {
+      return res.status(400).json({
+        error: 'You must be enrolled in at least one course for this league before joining',
+      });
+    }
+
+    await client.query('BEGIN');
+
+    const result = await client.query(
       `INSERT INTO league_join_requests (league_id, requester_id, status, note)
        VALUES ($1, $2, 'pending', $3)
        ON CONFLICT (league_id, requester_id)
@@ -264,13 +268,11 @@ router.post('/:leagueId/join-requests', verifyToken, async (req, res) => {
        RETURNING *`,
       [req.params.leagueId, req.user.id, note || null]
     );
-
-    const league = leagueResult.rows[0];
-    const userResult = await pool.query('SELECT display_name FROM users WHERE id = $1', [req.user.id]);
+    const userResult = await client.query('SELECT display_name FROM users WHERE id = $1', [req.user.id]);
     const requesterName = userResult.rows[0]?.display_name || 'A participant';
 
     if (league.admin_id) {
-      await pool.query(
+      await client.query(
         `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
          VALUES ($1, $2, 'league_join_request', 'admin', $3, $4, $5, $6::jsonb)`,
         [
@@ -284,10 +286,25 @@ router.post('/:leagueId/join-requests', verifyToken, async (req, res) => {
       );
     }
 
+    await logLeagueActivity(
+      client,
+      req.params.leagueId,
+      req.user.id,
+      'join_request_submitted',
+      'league_join_request',
+      result.rows[0].id,
+      { requester_name: requesterName, note: note || null }
+    );
+
+    await client.query('COMMIT');
+
     res.status(201).json({ join_request: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
     res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -369,6 +386,16 @@ router.post('/:leagueId/join-requests/:requestId/approve', verifyToken, async (r
       ]
     );
 
+    await logLeagueActivity(
+      client,
+      req.params.leagueId,
+      req.user.id,
+      'join_request_approved',
+      'league_join_request',
+      request.id,
+      { requester_id: request.requester_id, requester_name: request.requester_name || null }
+    );
+
     await client.query('COMMIT');
     res.json({ join_request: updatedRequest.rows[0] });
   } catch (err) {
@@ -382,11 +409,14 @@ router.post('/:leagueId/join-requests/:requestId/approve', verifyToken, async (r
 
 // POST /api/v1/leagues/:leagueId/join-requests/:requestId/reject
 router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (req, res) => {
+  const client = await pool.connect();
   try {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
 
-    const requestResult = await pool.query(
+    await client.query('BEGIN');
+
+    const requestResult = await client.query(
       `UPDATE league_join_requests
           SET status = 'rejected',
               reviewed_by = $1,
@@ -396,14 +426,15 @@ router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (re
       [req.user.id, req.params.requestId, req.params.leagueId]
     );
     if (requestResult.rows.length === 0) {
+      await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Pending join request not found' });
     }
 
     const request = requestResult.rows[0];
-    const leagueResult = await pool.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueResult = await client.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
     const leagueName = leagueResult.rows[0]?.name || 'the league';
 
-    await pool.query(
+    await client.query(
       `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
        VALUES ($1, $2, 'league_invite', 'participant', $3, $4, $5, $6::jsonb)`,
       [
@@ -416,10 +447,25 @@ router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (re
       ]
     );
 
+    await logLeagueActivity(
+      client,
+      req.params.leagueId,
+      req.user.id,
+      'join_request_rejected',
+      'league_join_request',
+      request.id,
+      { requester_id: request.requester_id }
+    );
+
+    await client.query('COMMIT');
+
     res.json({ join_request: request });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
     res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -452,7 +498,7 @@ router.get('/', verifyToken, async (req, res) => {
 });
 
 // POST /api/v1/leagues
-router.post('/', verifyToken, requireRole('league_admin'), async (req, res) => {
+router.post('/', verifyToken, requireSelectedMode('admin'), async (req, res) => {
   const {
     name,
     description,
@@ -466,6 +512,9 @@ router.post('/', verifyToken, requireRole('league_admin'), async (req, res) => {
   } = req.body;
   const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
   if (!name) return res.status(400).json({ error: 'Name is required' });
+  if (!Array.isArray(courses) || courses.length === 0) {
+    return res.status(400).json({ error: 'At least one course is required' });
+  }
   if (invalidCourses.length > 0) {
     return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
   }
@@ -497,7 +546,13 @@ router.post('/', verifyToken, requireRole('league_admin'), async (req, res) => {
 
     await client.query(
       `INSERT INTO scoring_rules (league_id, points_per_grade) VALUES ($1, $2)`,
-      [league.id, JSON.stringify({ 'A+': 100, A: 90, 'B+': 80, B: 70, 'C+': 60, C: 50, D: 40, F: 0 })]
+      [league.id, JSON.stringify({ 'A+': 10, A: 10, 'A-': 5, 'B+': 5, B: 0, 'B-': -5, 'C+': -5, C: -10, 'C-': -10, D: -15, F: -20 })]
+    );
+
+    await client.query(
+      `INSERT INTO scoring_categories (league_id, name, component, weight)
+       VALUES ($1, $2, $3, $4)`,
+      [league.id, 'League Grade Multiplier', 'league_multiplier', 1]
     );
 
     await client.query('COMMIT');

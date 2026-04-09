@@ -4,6 +4,27 @@ const router = require('express').Router({ mergeParams: true });
 const pool = require('../../db');
 const { verifyToken } = require('../../middleware/auth');
 
+let membershipTeamColumnsAvailablePromise = null;
+
+async function membershipTeamColumnsAvailable() {
+  if (!membershipTeamColumnsAvailablePromise) {
+    membershipTeamColumnsAvailablePromise = pool
+      .query(
+        `SELECT column_name
+           FROM information_schema.columns
+          WHERE table_name = 'league_memberships'
+            AND column_name IN ('team_id', 'team_role')`
+      )
+      .then((result) => {
+        const columns = new Set(result.rows.map((row) => row.column_name));
+        return columns.has('team_id') && columns.has('team_role');
+      })
+      .catch(() => false);
+  }
+
+  return membershipTeamColumnsAvailablePromise;
+}
+
 async function getMembership(leagueId, userId) {
   const result = await pool.query(
     'SELECT * FROM league_memberships WHERE league_id = $1 AND user_id = $2',
@@ -44,11 +65,105 @@ async function getInvitationById(leagueId, invitationId) {
   return result.rows[0] || null;
 }
 
+async function logLeagueActivity(client, leagueId, actorId, action, entityType, entityId, metadata = {}) {
+  await client.query(
+    `INSERT INTO activity_feed (league_id, actor_id, action, entity_type, entity_id, metadata)
+     VALUES ($1, $2, $3, $4, $5, $6::jsonb)`,
+    [leagueId, actorId || null, action, entityType || null, entityId || null, JSON.stringify(metadata)]
+  );
+}
+
+async function assignParticipantToTeam(client, leagueId, participantId, teamId) {
+  if (!(await membershipTeamColumnsAvailable())) {
+    throw new Error('Team assignment is not available until the latest database schema is applied');
+  }
+
+  if (!teamId) {
+    await client.query(
+      `UPDATE league_memberships
+          SET team_id = NULL,
+              team_role = NULL
+        WHERE league_id = $1 AND user_id = $2`,
+      [leagueId, participantId]
+    );
+    return;
+  }
+
+  const teamResult = await client.query(
+    'SELECT id, owner_id FROM teams WHERE league_id = $1 AND id = $2',
+    [leagueId, teamId]
+  );
+  if (teamResult.rows.length === 0) {
+    throw new Error('Team not found');
+  }
+
+  const team = teamResult.rows[0];
+  const nextTeamRole = String(team.owner_id) === String(participantId) ? 'captain' : 'member';
+
+  await client.query(
+    `UPDATE league_memberships
+        SET team_id = $1,
+            team_role = $2
+      WHERE league_id = $3 AND user_id = $4`,
+    [teamId, nextTeamRole, leagueId, participantId]
+  );
+}
+
+async function assignCaptainRole(client, leagueId, participantId) {
+  if (!(await membershipTeamColumnsAvailable())) {
+    throw new Error('Captain assignment is not available until the latest database schema is applied');
+  }
+
+  const membershipResult = await client.query(
+    `SELECT team_id
+       FROM league_memberships
+      WHERE league_id = $1 AND user_id = $2`,
+    [leagueId, participantId]
+  );
+  if (membershipResult.rows.length === 0) {
+    throw new Error('Participant not found');
+  }
+
+  const teamId = membershipResult.rows[0].team_id;
+  if (!teamId) {
+    throw new Error('Assign the participant to a team before setting them as captain');
+  }
+
+  await client.query(
+    `UPDATE league_memberships
+        SET team_role = 'member'
+      WHERE league_id = $1 AND team_id = $2 AND user_id <> $3`,
+    [leagueId, teamId, participantId]
+  );
+
+  await client.query(
+    `UPDATE league_memberships
+        SET team_role = 'captain'
+      WHERE league_id = $1 AND user_id = $2`,
+    [leagueId, participantId]
+  );
+
+  await client.query(
+    `UPDATE teams
+        SET owner_id = $1
+      WHERE league_id = $2 AND id = $3`,
+    [participantId, leagueId, teamId]
+  );
+}
+
 // GET /api/v1/leagues/:leagueId/participants
 router.get('/', verifyToken, async (req, res) => {
   try {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership) return res.status(403).json({ error: 'Forbidden' });
+
+    const hasTeamColumns = await membershipTeamColumnsAvailable();
+    const teamColumnSelect = hasTeamColumns
+      ? `lm.team_id,
+              lm.team_role,`
+      : `NULL::integer as team_id,
+              NULL::text as team_role,`;
+    const teamJoin = hasTeamColumns ? 'LEFT JOIN teams t ON t.id = lm.team_id' : 'LEFT JOIN teams t ON 1 = 0';
 
     const result = await pool.query(
       `SELECT lm.id,
@@ -57,6 +172,7 @@ router.get('/', verifyToken, async (req, res) => {
               lm.role,
               lm.status,
               lm.player_id,
+              ${teamColumnSelect}
               lm.joined_at,
               u.display_name,
               u.email,
@@ -72,7 +188,7 @@ router.get('/', verifyToken, async (req, res) => {
          FROM league_memberships lm
          JOIN users u ON u.id = lm.user_id
          LEFT JOIN players p ON p.id = lm.player_id
-         LEFT JOIN teams t ON t.owner_id = lm.user_id AND t.league_id = lm.league_id
+         ${teamJoin}
         WHERE lm.league_id = $1
         ORDER BY lm.role DESC, u.display_name ASC`,
       [req.params.leagueId]
@@ -202,16 +318,24 @@ router.get('/:participantId', verifyToken, async (req, res) => {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership) return res.status(403).json({ error: 'Forbidden' });
 
+    const hasTeamColumns = await membershipTeamColumnsAvailable();
+    const teamColumnSelect = hasTeamColumns
+      ? `lm.team_id,
+              lm.team_role,`
+      : `NULL::integer as team_id,
+              NULL::text as team_role,`;
+    const teamJoin = hasTeamColumns ? 'LEFT JOIN teams t ON t.id = lm.team_id' : 'LEFT JOIN teams t ON 1 = 0';
+
     const result = await pool.query(
       `SELECT lm.*,
               u.display_name,
               u.email,
               u.username,
-              t.id as team_id,
+              ${teamColumnSelect}
               t.name as team_name
          FROM league_memberships lm
          JOIN users u ON u.id = lm.user_id
-         LEFT JOIN teams t ON t.owner_id = lm.user_id AND t.league_id = lm.league_id
+         ${teamJoin}
         WHERE lm.league_id = $1 AND lm.user_id = $2`,
       [req.params.leagueId, req.params.participantId]
     );
@@ -227,12 +351,15 @@ router.get('/:participantId', verifyToken, async (req, res) => {
 // PATCH /api/v1/leagues/:leagueId/participants/:participantId
 router.patch('/:participantId', verifyToken, async (req, res) => {
   const { role, status, team_id } = req.body;
+  const client = await pool.connect();
 
   try {
     const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
     if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
 
-    const result = await pool.query(
+    await client.query('BEGIN');
+
+    const result = await client.query(
       `UPDATE league_memberships
           SET role = COALESCE($1, role),
               status = COALESCE($2, status)
@@ -243,18 +370,23 @@ router.patch('/:participantId', verifyToken, async (req, res) => {
     if (result.rows.length === 0) return res.status(404).json({ error: 'Participant not found' });
 
     if (team_id !== undefined) {
-      await pool.query(
-        `UPDATE teams
-            SET owner_id = $1
-          WHERE id = $2 AND league_id = $3`,
-        [req.params.participantId, team_id || null, req.params.leagueId]
+      await assignParticipantToTeam(
+        client,
+        req.params.leagueId,
+        req.params.participantId,
+        team_id || null
       );
     }
 
+    await client.query('COMMIT');
+
     res.json({ participant: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
     res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -293,6 +425,16 @@ router.delete('/:participantId', verifyToken, async (req, res) => {
     if (membershipResult.rows[0].player_id) {
       await client.query('DELETE FROM players WHERE id = $1', [membershipResult.rows[0].player_id]);
     }
+
+    await logLeagueActivity(
+      client,
+      req.params.leagueId,
+      req.user.id,
+      'participant_removed',
+      'membership',
+      req.params.participantId,
+      { participant_id: req.params.participantId }
+    );
 
     await client.query('COMMIT');
     res.json({ message: 'Participant removed' });
@@ -335,29 +477,54 @@ router.patch('/:participantId/role', verifyToken, async (req, res) => {
   const { role } = req.body;
   if (!role) return res.status(400).json({ error: 'role is required' });
 
+  const client = await pool.connect();
   try {
+    if (!(await membershipTeamColumnsAvailable())) {
+      return res.status(400).json({ error: 'Team roles are not available until the latest database schema is applied' });
+    }
+
     const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
     if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
     if (String(req.params.participantId) === String(req.user.id)) {
       return res.status(400).json({ error: 'League admin role cannot be reassigned' });
     }
-    if (role !== 'member') {
-      return res.status(400).json({ error: 'Participants can only be members in this league' });
+
+    await client.query('BEGIN');
+
+    if (role === 'captain') {
+      await assignCaptainRole(client, req.params.leagueId, req.params.participantId);
+    } else if (role === 'member') {
+      await client.query(
+        `UPDATE league_memberships
+            SET team_role = 'member'
+          WHERE league_id = $1 AND user_id = $2`,
+        [req.params.leagueId, req.params.participantId]
+      );
+    } else {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ error: 'Participants can only be members or captains' });
     }
 
-    const result = await pool.query(
-      `UPDATE league_memberships
-          SET role = $1
-        WHERE league_id = $2 AND user_id = $3
-        RETURNING *`,
-      [role, req.params.leagueId, req.params.participantId]
+    const result = await client.query(
+      `SELECT *
+         FROM league_memberships
+        WHERE league_id = $1 AND user_id = $2`,
+      [req.params.leagueId, req.params.participantId]
     );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Participant not found' });
+    if (result.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Participant not found' });
+    }
+
+    await client.query('COMMIT');
 
     res.json({ participant: result.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Server error' });
+  } finally {
+    client.release();
   }
 });
 
@@ -366,23 +533,32 @@ router.patch('/:participantId/team', verifyToken, async (req, res) => {
   const { team_id } = req.body;
   if (team_id === undefined) return res.status(400).json({ error: 'team_id is required' });
 
+  const client = await pool.connect();
   try {
+    if (!(await membershipTeamColumnsAvailable())) {
+      return res.status(400).json({ error: 'Team assignment is not available until the latest database schema is applied' });
+    }
+
     const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
     if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
 
-    const result = await pool.query(
-      `UPDATE teams
-          SET owner_id = $1
-        WHERE league_id = $2 AND id = $3
-        RETURNING *`,
-      [req.params.participantId, req.params.leagueId, team_id]
+    await client.query('BEGIN');
+    await assignParticipantToTeam(client, req.params.leagueId, req.params.participantId, team_id || null);
+    const membershipResult = await client.query(
+      `SELECT *
+         FROM league_memberships
+        WHERE league_id = $1 AND user_id = $2`,
+      [req.params.leagueId, req.params.participantId]
     );
-    if (result.rows.length === 0) return res.status(404).json({ error: 'Team not found' });
+    await client.query('COMMIT');
 
-    res.json({ team: result.rows[0] });
+    res.json({ participant: membershipResult.rows[0] });
   } catch (err) {
+    await client.query('ROLLBACK');
     console.error(err);
-    res.status(500).json({ error: 'Server error' });
+    res.status(500).json({ error: err instanceof Error ? err.message : 'Server error' });
+  } finally {
+    client.release();
   }
 });
 

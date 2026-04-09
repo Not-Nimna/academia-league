@@ -2,6 +2,27 @@ const router = require('express').Router({ mergeParams: true });
 const pool = require('../../db');
 const { verifyToken } = require('../../middleware/auth');
 
+let membershipTeamColumnsAvailablePromise = null;
+
+async function membershipTeamColumnsAvailable() {
+  if (!membershipTeamColumnsAvailablePromise) {
+    membershipTeamColumnsAvailablePromise = pool
+      .query(
+        `SELECT column_name
+           FROM information_schema.columns
+          WHERE table_name = 'league_memberships'
+            AND column_name IN ('team_id', 'team_role')`
+      )
+      .then((result) => {
+        const columns = new Set(result.rows.map((row) => row.column_name));
+        return columns.has('team_id') && columns.has('team_role');
+      })
+      .catch(() => false);
+  }
+
+  return membershipTeamColumnsAvailablePromise;
+}
+
 async function assertMember(leagueId, userId) {
   const r = await pool.query(
     'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
@@ -27,6 +48,24 @@ async function ensureLeagueTeamsExist(leagueId) {
        AND lm.role = 'member'
        AND lm.status = 'active'
        AND t.id IS NULL`,
+    [leagueId]
+  );
+
+  if (!(await membershipTeamColumnsAvailable())) {
+    return;
+  }
+
+  await pool.query(
+    `UPDATE league_memberships lm
+        SET team_id = t.id,
+            team_role = COALESCE(lm.team_role, 'captain')
+       FROM teams t
+      WHERE lm.league_id = $1
+        AND lm.role = 'member'
+        AND lm.status = 'active'
+        AND t.league_id = lm.league_id
+        AND t.owner_id = lm.user_id
+        AND (lm.team_id IS NULL OR lm.team_role IS NULL)`,
     [leagueId]
   );
 }

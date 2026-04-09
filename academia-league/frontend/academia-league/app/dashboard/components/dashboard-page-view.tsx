@@ -1,6 +1,9 @@
 "use client";
 
+import Link from "next/link";
+
 import { cn } from "@/app/leagues/components/ui/cn";
+import { Button } from "@/app/leagues/components/ui/button";
 import { useDashboardState } from "@/lib/features/analytics";
 
 import { ComparisonCard } from "./comparison-card";
@@ -41,6 +44,9 @@ export function DashboardPageView() {
           <p className="mt-2 text-sm text-slate-500">
             Join a league to see your dashboard.
           </p>
+          <Button asChild className="mt-5 rounded-full bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe]">
+            <Link href="/leagues">Browse leagues</Link>
+          </Button>
         </div>
       </div>
     );
@@ -99,12 +105,12 @@ export function DashboardPageView() {
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">
-            <TrendCard title="Points Over Time" points={snapshot.pointsTrend} />
+            <TrendCard title="League Score Over Time" points={snapshot.pointsTrend} />
             <ComparisonCard metrics={snapshot.comparison} />
           </div>
 
           <div className="grid gap-5 xl:grid-cols-1">
-            <TrendCard title="Team Value Over Time" points={snapshot.teamValueTrend} currency />
+            <TrendCard title="Roster Value Over Time" points={snapshot.teamValueTrend} currency />
           </div>
         </div>
       </div>

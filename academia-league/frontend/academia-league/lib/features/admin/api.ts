@@ -21,6 +21,9 @@ function normalizeLeagueDraft(draft: Partial<League>): Partial<League> {
         : 'weighted_average',
     seasonStart: draft.seasonStart ? String(draft.seasonStart) : '',
     seasonEnd: draft.seasonEnd ? String(draft.seasonEnd) : '',
+    courseTags: Array.isArray(draft.courseTags)
+      ? draft.courseTags.map((course) => String(course)).filter(Boolean)
+      : [],
   }
 }
 
@@ -42,13 +45,23 @@ export const ADMIN_API = {
   updateParticipantRole: (
     leagueId: string,
     participantId: string,
-    role: Participant['role'],
+    role: NonNullable<Participant['teamRole']>,
+  ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
+  updateParticipantTeamRole: (
+    leagueId: string,
+    participantId: string,
+    role: NonNullable<Participant['teamRole']>,
   ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
   updateParticipantStatus: (
     leagueId: string,
     participantId: string,
     status: Participant['status'],
   ) => LEAGUES_API.updateParticipantStatus(leagueId, participantId, status),
+  updateParticipantTeam: (
+    leagueId: string,
+    participantId: string,
+    teamId: string | null,
+  ) => LEAGUES_API.updateParticipantTeam(leagueId, participantId, teamId),
   resendParticipantInvite: (leagueId: string, inviteId: string) =>
     LEAGUES_API.resendParticipantInvite(leagueId, inviteId),
   inviteParticipant: (leagueId: string, input: { fullName: string; email: string }) =>

@@ -36,8 +36,8 @@ export function LeaderboardCard({
       <CardContent className="px-4 pb-4">
         <div className="mb-3 hidden items-center px-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-slate-400 sm:grid sm:grid-cols-[48px_minmax(0,1fr)_110px]">
           <span>Rank</span>
-          <span>Team</span>
-          <span className="text-right">Points</span>
+          <span>{destination === "profile" ? "Profile" : "Team"}</span>
+          <span className="text-right">Score</span>
         </div>
 
         <div className="space-y-2">

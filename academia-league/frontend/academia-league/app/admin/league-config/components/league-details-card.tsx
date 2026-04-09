@@ -20,6 +20,7 @@ interface LeagueDetailsCardProps {
   description: string
   maxParticipants: number
   visibility: League['visibility']
+  disabled?: boolean
   onNameChange: (value: string) => void
   onDescriptionChange: (value: string) => void
   onMaxParticipantsChange: (value: number) => void
@@ -31,6 +32,7 @@ export function LeagueDetailsCard({
   description,
   maxParticipants,
   visibility,
+  disabled = false,
   onNameChange,
   onDescriptionChange,
   onMaxParticipantsChange,
@@ -55,6 +57,7 @@ export function LeagueDetailsCard({
           <Input
             id="league-name"
             value={name}
+            disabled={disabled}
             onChange={(event) => onNameChange(event.target.value)}
             className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
           />
@@ -67,6 +70,7 @@ export function LeagueDetailsCard({
           <Textarea
             id="league-description"
             value={description}
+            disabled={disabled}
             onChange={(event) => onDescriptionChange(event.target.value)}
             rows={4}
             className="min-h-[112px] rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
@@ -76,12 +80,13 @@ export function LeagueDetailsCard({
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-2">
             <Label className="text-sm font-medium text-slate-500" htmlFor="league-capacity">
-              Max Participants
+              Number of Teams
             </Label>
             <Input
               id="league-capacity"
               type="number"
               value={maxParticipants}
+              disabled={disabled}
               onChange={(event) => onMaxParticipantsChange(Number(event.target.value) || 0)}
               className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
             />
@@ -91,7 +96,7 @@ export function LeagueDetailsCard({
             <Label className="text-sm font-medium text-slate-500" htmlFor="league-visibility">
               Visibility
             </Label>
-            <Select value={visibility} onValueChange={onVisibilityChange}>
+            <Select value={visibility} onValueChange={onVisibilityChange} disabled={disabled}>
               <SelectTrigger
                 id="league-visibility"
                 className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
