@@ -26,6 +26,8 @@ const USER_PROFILE_SELECT = `
     bio,
     notifications_enabled,
     profile_private,
+    show_gpa_on_profile,
+    allow_league_invitations,
     selected_mode,
     created_at
   FROM users
@@ -81,6 +83,8 @@ function toUserPayload(user, courses = []) {
     bio: user.bio,
     notifications_enabled: user.notifications_enabled,
     profile_private: user.profile_private,
+    show_gpa_on_profile: user.show_gpa_on_profile,
+    allow_league_invitations: user.allow_league_invitations,
     selected_mode: user.selected_mode,
     courses,
     created_at: user.created_at,

@@ -288,6 +288,92 @@ function syncStoredSessionFromUserModePayload(payload: UserModeResponse) {
   };
 }
 
+function syncLocalSessionUserProfile(
+  updates: Record<string, unknown>,
+) {
+  const session = readLeaguesAuthSession();
+  if (!session) {
+    throw new Error("No active session");
+  }
+
+  const nextNotificationsEnabled =
+    updates.notificationsEnabled !== undefined
+      ? Boolean(updates.notificationsEnabled)
+      : undefined;
+  const nextUser = {
+    ...session.user,
+    displayName:
+      updates.displayName !== undefined
+        ? String(updates.displayName || "").trim()
+        : session.user.displayName,
+    username:
+      updates.username !== undefined
+        ? String(updates.username || "").trim()
+        : session.user.username,
+    email:
+      updates.email !== undefined
+        ? String(updates.email || "").trim()
+        : session.user.email,
+    major:
+      updates.major !== undefined
+        ? String(updates.major || "").trim()
+        : session.user.major,
+    university:
+      updates.university !== undefined
+        ? String(updates.university || "").trim()
+        : session.user.university,
+    year:
+      updates.year !== undefined
+        ? String(updates.year || "").trim().toLowerCase()
+        : session.user.year,
+    bio:
+      updates.bio !== undefined
+        ? String(updates.bio || "").trim()
+        : session.user.bio,
+    settings: {
+      ...session.user.settings,
+      showProfilePublicly:
+        updates.profilePrivate !== undefined
+          ? !Boolean(updates.profilePrivate)
+          : session.user.settings.showProfilePublicly,
+      showGpaOnProfile:
+        updates.showGpaOnProfile !== undefined
+          ? Boolean(updates.showGpaOnProfile)
+          : session.user.settings.showGpaOnProfile,
+      allowLeagueInvitations:
+        updates.allowLeagueInvitations !== undefined
+          ? Boolean(updates.allowLeagueInvitations)
+          : session.user.settings.allowLeagueInvitations,
+      notifications:
+        nextNotificationsEnabled === undefined
+          ? session.user.settings.notifications
+          : {
+              scoreUpdates: nextNotificationsEnabled,
+              leaderboardChanges: nextNotificationsEnabled,
+              draftReminders: nextNotificationsEnabled,
+              leagueInvitations: nextNotificationsEnabled,
+              weeklySummary: nextNotificationsEnabled,
+              tradeAlerts: nextNotificationsEnabled,
+              gradeStatusUpdates: nextNotificationsEnabled,
+            },
+    },
+  };
+
+  persistLeaguesSession({
+    ...session,
+    user: nextUser,
+  });
+
+  return {
+    user: nextUser,
+    selectedMode: session.mode || nextUser.selectedMode,
+    courses: nextUser.enrolledCourses,
+    needsParticipantOnboarding:
+      nextUser.selectedMode === "participant" &&
+      nextUser.enrolledCourses.length === 0,
+  };
+}
+
 function syncLocalSessionState(
   selectedMode: AuthMode,
   options?: {
@@ -335,6 +421,19 @@ export async function updateSelectedMode(selectedMode: AuthMode) {
   const payload = await patchAuthRequest<UserModeResponse>("/api/v1/users/me/mode", {
     selectedMode,
   });
+
+  return syncStoredSessionFromUserModePayload(payload);
+}
+
+export async function updateCurrentUserProfile(
+  updates: Record<string, unknown>,
+) {
+  const session = readLeaguesAuthSession();
+  if (session && !session.token) {
+    return syncLocalSessionUserProfile(updates);
+  }
+
+  const payload = await patchAuthRequest<UserModeResponse>("/api/v1/users/me", updates);
 
   return syncStoredSessionFromUserModePayload(payload);
 }

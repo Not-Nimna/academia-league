@@ -16,6 +16,8 @@ export type AuthBackendUser = Record<string, unknown> & {
   bio?: string | null;
   notifications_enabled?: boolean;
   profile_private?: boolean;
+  show_gpa_on_profile?: boolean;
+  allow_league_invitations?: boolean;
   selected_mode?: AuthMode;
   courses?: string[];
   created_at?: string;

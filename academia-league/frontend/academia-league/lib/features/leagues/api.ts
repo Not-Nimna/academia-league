@@ -40,6 +40,10 @@ const defaultNotificationSettings = {
   gradeStatusUpdates: true,
 }
 
+function normalizeBoolean(value: unknown, fallback: boolean) {
+  return typeof value === 'boolean' ? value : fallback
+}
+
 export interface LeaguesAuthSession {
   token?: string
   refreshToken?: string
@@ -110,6 +114,23 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
             ? rawUser.email
             : 'League User'
 
+  const notificationsEnabled = normalizeBoolean(
+    rawUser?.notifications_enabled ?? rawUser?.notificationsEnabled,
+    true,
+  )
+  const showProfilePublicly = !normalizeBoolean(
+    rawUser?.profile_private ?? rawUser?.profilePrivate,
+    false,
+  )
+  const showGpaOnProfile = normalizeBoolean(
+    rawUser?.show_gpa_on_profile ?? rawUser?.showGpaOnProfile,
+    true,
+  )
+  const allowLeagueInvitations = normalizeBoolean(
+    rawUser?.allow_league_invitations ?? rawUser?.allowLeagueInvitations,
+    true,
+  )
+
   return {
     id: String(rawUser?.id ?? ''),
     username: String(rawUser?.username ?? displayName.toLowerCase().replace(/\s+/g, '_')),
@@ -140,10 +161,18 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
         ? rawUser.enrolledCourses.map((course) => String(course))
         : [],
     settings: {
-      showProfilePublicly: true,
-      showGpaOnProfile: true,
-      allowLeagueInvitations: true,
-      notifications: defaultNotificationSettings,
+      showProfilePublicly,
+      showGpaOnProfile,
+      allowLeagueInvitations,
+      notifications: {
+        scoreUpdates: notificationsEnabled,
+        leaderboardChanges: notificationsEnabled,
+        draftReminders: notificationsEnabled,
+        leagueInvitations: notificationsEnabled,
+        weeklySummary: notificationsEnabled,
+        tradeAlerts: notificationsEnabled,
+        gradeStatusUpdates: notificationsEnabled,
+      },
     },
     createdAt: normalizeDateString(rawUser?.created_at, new Date().toISOString().slice(0, 10)),
   }

@@ -38,6 +38,8 @@ CREATE TABLE users (
   bio                   TEXT,
   notifications_enabled BOOLEAN       NOT NULL DEFAULT TRUE,
   profile_private       BOOLEAN       NOT NULL DEFAULT FALSE,
+  show_gpa_on_profile   BOOLEAN       NOT NULL DEFAULT TRUE,
+  allow_league_invitations BOOLEAN    NOT NULL DEFAULT TRUE,
   selected_mode         VARCHAR(20)   NOT NULL DEFAULT 'participant'
                           CHECK (selected_mode IN ('participant', 'admin')),
   created_at            TIMESTAMPTZ   NOT NULL DEFAULT NOW()

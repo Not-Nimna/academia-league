@@ -1,4 +1,7 @@
-import { saveParticipantCourses } from "@/lib/features/auth/api";
+import {
+  saveParticipantCourses,
+  updateCurrentUserProfile,
+} from "@/lib/features/auth/api";
 import {
   persistLeaguesSession,
   readLeaguesAuthSession,
@@ -111,32 +114,29 @@ export async function saveProfileDetails(formData: ProfileFormData): Promise<Pro
 export async function saveNotificationPreferences(
   settings: NotificationSettings,
 ): Promise<NotificationSettings> {
-  updateStoredSession((user) => ({
-    ...user,
-    settings: {
-      ...user.settings,
-      notifications: {
-        ...user.settings.notifications,
-        ...settings,
-      },
-    },
-  }));
+  const payload = await updateCurrentUserProfile({
+    notificationsEnabled: Object.values(settings).some(Boolean),
+  });
 
-  return Promise.resolve(settings);
+  return {
+    ...payload.user.settings.notifications,
+  };
 }
 
 export async function savePrivacyPreferences(
   settings: PrivacySettings,
 ): Promise<PrivacySettings> {
-  updateStoredSession((user) => ({
-    ...user,
-    settings: {
-      ...user.settings,
-      ...settings,
-    },
-  }));
+  const payload = await updateCurrentUserProfile({
+    profilePrivate: !settings.showProfilePublicly,
+    showGpaOnProfile: settings.showGpaOnProfile,
+    allowLeagueInvitations: settings.allowLeagueInvitations,
+  });
 
-  return Promise.resolve(settings);
+  return {
+    showProfilePublicly: payload.user.settings.showProfilePublicly,
+    showGpaOnProfile: payload.user.settings.showGpaOnProfile,
+    allowLeagueInvitations: payload.user.settings.allowLeagueInvitations,
+  };
 }
 
 export async function saveProfileCourses(courses: string[]): Promise<string[]> {

@@ -17,6 +17,8 @@ const USER_PROFILE_SELECT = `
     bio,
     notifications_enabled,
     profile_private,
+    show_gpa_on_profile,
+    allow_league_invitations,
     selected_mode,
     created_at
   FROM users
@@ -109,6 +111,8 @@ function toUserPayload(user, courses) {
     bio: user.bio,
     notifications_enabled: user.notifications_enabled,
     profile_private: user.profile_private,
+    show_gpa_on_profile: user.show_gpa_on_profile,
+    allow_league_invitations: user.allow_league_invitations,
     selected_mode: user.selected_mode,
     courses,
     created_at: user.created_at,
@@ -275,6 +279,12 @@ router.patch('/me', verifyToken, async (req, res) => {
       : undefined;
   const profilePrivate =
     req.body?.profilePrivate !== undefined ? Boolean(req.body.profilePrivate) : undefined;
+  const showGpaOnProfile =
+    req.body?.showGpaOnProfile !== undefined ? Boolean(req.body.showGpaOnProfile) : undefined;
+  const allowLeagueInvitations =
+    req.body?.allowLeagueInvitations !== undefined
+      ? Boolean(req.body.allowLeagueInvitations)
+      : undefined;
 
   let year;
   try {
@@ -337,8 +347,10 @@ router.patch('/me', verifyToken, async (req, res) => {
               year = COALESCE($6, year),
               bio = COALESCE($7, bio),
               notifications_enabled = COALESCE($8, notifications_enabled),
-              profile_private = COALESCE($9, profile_private)
-        WHERE id = $10`,
+              profile_private = COALESCE($9, profile_private),
+              show_gpa_on_profile = COALESCE($10, show_gpa_on_profile),
+              allow_league_invitations = COALESCE($11, allow_league_invitations)
+        WHERE id = $12`,
       [
         username || null,
         email || null,
@@ -349,6 +361,8 @@ router.patch('/me', verifyToken, async (req, res) => {
         bio === undefined ? null : bio || null,
         notificationsEnabled === undefined ? null : notificationsEnabled,
         profilePrivate === undefined ? null : profilePrivate,
+        showGpaOnProfile === undefined ? null : showGpaOnProfile,
+        allowLeagueInvitations === undefined ? null : allowLeagueInvitations,
         req.user.id,
       ],
     );
