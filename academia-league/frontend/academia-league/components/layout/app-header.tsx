@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/app/leagues/components/ui/cn";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { NotificationBellDropdown } from "@/components/notifications/notification-bell-dropdown";
 import {
   LEAGUES_SESSION_UPDATED_EVENT,
   readLeaguesAuthSession,
 } from "@/lib/features/leagues/api";
 import { logoutUser } from "@/lib/features/auth/api";
+import { PROFILE_UNSAVED_CHANGES_EVENT } from "@/lib/features/profile/constants";
 
 const participantNavItems = [
   { label: "Leagues", href: "/leagues", matches: ["/leagues"] },
@@ -33,6 +35,9 @@ function isActivePath(pathname: string, matches: readonly string[]) {
 export function AppHeader() {
   const pathname = usePathname();
   const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [profileHasUnsavedChanges, setProfileHasUnsavedChanges] = useState(false);
   const username = session?.user.username ?? null;
   const avatarUrl = session?.user.avatarUrl ?? null;
   const isAdmin = session?.mode === "admin";
@@ -42,6 +47,7 @@ export function AppHeader() {
     pathname.startsWith("/login") ||
     pathname.startsWith("/recover-password") ||
     pathname.startsWith("/reset-password");
+  const isProfileRoute = pathname.startsWith("/profile");
   const isHomeRoute = pathname === "/home";
   const homeHref = "/leagues";
   const navItems = useMemo(() => {
@@ -65,6 +71,45 @@ export function AppHeader() {
       window.removeEventListener("storage", syncSession);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isProfileRoute) {
+      setProfileHasUnsavedChanges(false);
+      return;
+    }
+
+    const handleProfileUnsavedChanges = (event: Event) => {
+      const detail = (event as CustomEvent<{ hasUnsavedChanges?: boolean }>).detail;
+      setProfileHasUnsavedChanges(Boolean(detail?.hasUnsavedChanges));
+    };
+
+    window.addEventListener(
+      PROFILE_UNSAVED_CHANGES_EVENT,
+      handleProfileUnsavedChanges as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        PROFILE_UNSAVED_CHANGES_EVENT,
+        handleProfileUnsavedChanges as EventListener,
+      );
+    };
+  }, [isProfileRoute]);
+
+  async function handleLogout() {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      await logoutUser();
+      window.location.href = "/";
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#ddd5c6] bg-[#faf8f4]/95 backdrop-blur">
@@ -101,9 +146,8 @@ export function AppHeader() {
                     <button
                       type="button"
                       className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
-                      onClick={async () => {
-                        await logoutUser();
-                        window.location.href = "/";
+                      onClick={() => {
+                        setIsLogoutConfirmOpen(true);
                       }}
                     >
                       Log out
@@ -184,9 +228,8 @@ export function AppHeader() {
                 <button
                   type="button"
                   className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
-                  onClick={async () => {
-                    await logoutUser();
-                    window.location.href = "/";
+                  onClick={() => {
+                    setIsLogoutConfirmOpen(true);
                   }}
                 >
                   Log out
@@ -225,6 +268,21 @@ export function AppHeader() {
           <div className="hidden xl:block xl:min-w-[220px]" />
         )}
       </div>
+      <ConfirmationDialog
+        cancelLabel="Stay signed in"
+        confirmLabel={isLoggingOut ? "Logging out..." : "Log out"}
+        confirmVariant="destructive"
+        description={
+          isProfileRoute && profileHasUnsavedChanges
+            ? "You have unsaved profile changes. Logging out will discard them and end your current session."
+            : "End your current session and return to the landing page."
+        }
+        isPending={isLoggingOut}
+        onConfirm={handleLogout}
+        onOpenChange={setIsLogoutConfirmOpen}
+        open={isLogoutConfirmOpen}
+        title="Log out now?"
+      />
     </header>
   );
 }

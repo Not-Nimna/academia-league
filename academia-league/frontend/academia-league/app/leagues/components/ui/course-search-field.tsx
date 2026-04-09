@@ -72,7 +72,8 @@ export function CourseSearchField({
     };
   }, [deferredValue, disabled]);
 
-  const showResults = isOpen && value.trim().length >= 2 && !disabled;
+  const showResults =
+    isOpen && value.trim().length >= 2 && !disabled && results.length > 0;
 
   return (
     <div className={cn("relative", className)}>
@@ -106,36 +107,30 @@ export function CourseSearchField({
 
       {showResults ? (
         <div className="absolute z-30 mt-2 w-full overflow-hidden rounded-[18px] border border-slate-200 bg-white shadow-[0_18px_45px_-28px_rgba(15,23,42,0.35)]">
-          {results.length > 0 ? (
-            <div className="max-h-64 overflow-y-auto p-2">
-              {results.map((course) => (
-                <button
-                  key={course.code}
-                  className="flex w-full flex-col items-start rounded-[14px] px-3 py-2 text-left transition hover:bg-slate-50"
-                  onClick={() => {
-                    onChange(course.code);
-                    onSelectCourse?.(course);
-                    setIsOpen(false);
-                  }}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                  }}
-                  type="button"
-                >
-                  <span className="text-sm font-semibold text-slate-900">
-                    {course.code}
-                  </span>
-                  <span className="text-xs leading-5 text-slate-500">
-                    {course.title}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <p className="px-4 py-3 text-sm text-slate-500">
-              No matching courses found.
-            </p>
-          )}
+          <div className="max-h-64 overflow-y-auto p-2">
+            {results.map((course) => (
+              <button
+                key={course.code}
+                className="flex w-full flex-col items-start rounded-[14px] px-3 py-2 text-left transition hover:bg-slate-50"
+                onClick={() => {
+                  onChange(course.code);
+                  onSelectCourse?.(course);
+                  setIsOpen(false);
+                }}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                }}
+                type="button"
+              >
+                <span className="text-sm font-semibold text-slate-900">
+                  {course.code}
+                </span>
+                <span className="text-xs leading-5 text-slate-500">
+                  {course.title}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
     </div>

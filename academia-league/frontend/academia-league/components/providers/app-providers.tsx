@@ -10,9 +10,14 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
   const hideHeader =
     pathname === "/" ||
     pathname === "/landing";
+  const notificationsEnabled =
+    pathname !== "/" &&
+    pathname !== "/landing" &&
+    !pathname.startsWith("/login") &&
+    !pathname.startsWith("/register");
 
   return (
-    <NotificationInboxProvider>
+    <NotificationInboxProvider enabled={notificationsEnabled}>
       <div className="flex min-h-full flex-col">
         {hideHeader ? null : <AppHeader />}
         <div className="flex min-h-0 flex-1 flex-col">{children}</div>

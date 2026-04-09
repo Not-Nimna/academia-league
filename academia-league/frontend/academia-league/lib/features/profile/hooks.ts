@@ -20,6 +20,46 @@ function isProfileTab(value: string | null): value is ProfileTabId {
   return PROFILE_TABS.some((tab) => tab.id === value);
 }
 
+function areArraysEqual(left: string[], right: string[]) {
+  return (
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  );
+}
+
+function areNotificationSettingsEqual(
+  left: NotificationSettings,
+  right: NotificationSettings,
+) {
+  return (
+    left.scoreUpdates === right.scoreUpdates &&
+    left.leaderboardChanges === right.leaderboardChanges &&
+    left.draftReminders === right.draftReminders &&
+    left.leagueInvitations === right.leagueInvitations &&
+    left.weeklySummary === right.weeklySummary
+  );
+}
+
+function arePrivacySettingsEqual(left: PrivacySettings, right: PrivacySettings) {
+  return (
+    left.showProfilePublicly === right.showProfilePublicly &&
+    left.showGpaOnProfile === right.showGpaOnProfile &&
+    left.allowLeagueInvitations === right.allowLeagueInvitations
+  );
+}
+
+function areProfileFormsEqual(formData: ProfileFormData, user: ProfileUser) {
+  return (
+    formData.displayName === user.displayName &&
+    formData.username === user.username &&
+    formData.email === user.email &&
+    formData.major === user.major &&
+    formData.university === user.university &&
+    formData.year === user.year &&
+    formData.bio === user.bio
+  );
+}
+
 export function useProfileSettings() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -71,6 +111,26 @@ export function useProfileSettings() {
     }
     return isProfileTab(tab) ? tab : "personal";
   }, [searchParams]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!user) {
+      return false;
+    }
+
+    const normalizedCourses = normalizeCourseList(courses);
+    const normalizedUserCourses = normalizeCourseList(user.courses);
+
+    return (
+      !areProfileFormsEqual(formData, user) ||
+      !areNotificationSettingsEqual(notificationSettings, user.settings.notifications) ||
+      !arePrivacySettingsEqual(privacySettings, {
+        showProfilePublicly: user.settings.showProfilePublicly,
+        showGpaOnProfile: user.settings.showGpaOnProfile,
+        allowLeagueInvitations: user.settings.allowLeagueInvitations,
+      }) ||
+      !areArraysEqual(normalizedCourses, normalizedUserCourses)
+    );
+  }, [courses, formData, notificationSettings, privacySettings, user]);
 
   const setTab = (tabId: ProfileTabId) => {
     router.push(`${PROFILE_ROUTES.settings}?tab=${tabId}`);
@@ -249,6 +309,7 @@ export function useProfileSettings() {
     coursesErrorMessage,
     formData,
     isAvatarSubmitting,
+    hasUnsavedChanges,
     notificationSettings,
     privacySettings,
     setCourses,

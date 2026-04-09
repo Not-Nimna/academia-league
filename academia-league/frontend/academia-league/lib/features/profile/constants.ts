@@ -1,4 +1,6 @@
 export const PROFILE_FEATURE_KEY = "profile" as const;
+export const PROFILE_UNSAVED_CHANGES_EVENT =
+  "academia-league-profile-unsaved-changes" as const;
 export const PROFILE_ROUTES = {
   settings: "/profile",
 } as const;

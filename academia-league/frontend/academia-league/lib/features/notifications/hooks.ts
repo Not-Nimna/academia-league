@@ -14,12 +14,19 @@ export type UseNotificationsResult = {
   markAsRead: (id: string) => Promise<void>;
 };
 
-export function useNotifications(): UseNotificationsResult {
+export function useNotifications(enabled = true): UseNotificationsResult {
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!enabled) {
+      setNotifications([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -31,13 +38,17 @@ export function useNotifications(): UseNotificationsResult {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const handleWindowFocus = () => {
       void load();
     };
@@ -57,10 +68,14 @@ export function useNotifications(): UseNotificationsResult {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
     };
-  }, [load]);
+  }, [enabled, load]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
+      if (!enabled) {
+        return;
+      }
+
       setNotifications((prev: Notification[]) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
       try {
         await markNotificationRead(id);
@@ -69,7 +84,7 @@ export function useNotifications(): UseNotificationsResult {
         await load();
       }
     },
-    [load],
+    [enabled, load],
   );
 
   return {

@@ -13,10 +13,12 @@ const NotificationInboxContext =
 
 export function NotificationInboxProvider({
   children,
+  enabled = true,
 }: {
   children: ReactNode;
+  enabled?: boolean;
 }) {
-  const value = useNotifications();
+  const value = useNotifications(enabled);
 
   return (
     <NotificationInboxContext.Provider value={value}>
