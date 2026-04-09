@@ -108,6 +108,8 @@ Published ports:
 - PostgreSQL: `5432`
 - Backend: `5001`
 - Frontend: `3000`
+- Metabase: `3001`
+- Adminer: `8080`
 
 In full Docker mode, the backend runs in the container and uses `DB_HOST=db` automatically.
 
@@ -168,7 +170,7 @@ this seeds it with data
 docker compose exec -T db psql -U academia_user -d academialeague -f /docker-entrypoint-initdb.d/02_seed.sql
 ```
 
-Then open `http://localhost:3001` and go through first-time setup.
+Then open `http://localhost:3001` and go through first-time setup for Metabase.
 
 When it asks to connect Postgres, use:
 
@@ -177,3 +179,24 @@ Port: 5432
 Database: academialeague
 Username: academia_user
 Password: your POSTGRES_PASSWORD from .env, or placeholder_password if you are using defaults
+
+## Adminer
+
+If you want a simple GUI for directly editing table rows, start Adminer:
+
+```bash
+cd /seng513-202601-pg-6/academia-league
+docker compose up -d adminer
+```
+
+Then open `http://localhost:8080` and sign in with:
+
+```text
+System: PostgreSQL
+Server: db
+Username: academia_user
+Password: your POSTGRES_PASSWORD from .env, or placeholder_password if you are using defaults
+Database: academialeague
+```
+
+Unlike Metabase, Adminer is intended for direct database management, so you can edit values in tables like `users` and `user_courses` from the GUI.

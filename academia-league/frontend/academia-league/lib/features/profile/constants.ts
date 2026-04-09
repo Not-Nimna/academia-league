@@ -1,4 +1,6 @@
 export const PROFILE_FEATURE_KEY = "profile" as const;
+export const PROFILE_UNSAVED_CHANGES_EVENT =
+  "academia-league-profile-unsaved-changes" as const;
 export const PROFILE_ROUTES = {
   settings: "/profile",
 } as const;
@@ -6,9 +8,9 @@ export const PROFILE_ROUTES = {
 import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabDefinition } from "@/lib/features/profile/types";
 
 export const PROFILE_TABS: readonly ProfileTabDefinition[] = [
-  { id: "personal", label: "Personal Information", shortLabel: "Personal" },
+  { id: "personal", label: "Personal", shortLabel: "Personal" },
   { id: "account", label: "Account", shortLabel: "Account" },
-  { id: "notifications", label: "Notifications", shortLabel: "Notifications" },
+  { id: "courses", label: "Courses", shortLabel: "Courses" },
   { id: "privacy", label: "Privacy", shortLabel: "Privacy" },
 ];
 

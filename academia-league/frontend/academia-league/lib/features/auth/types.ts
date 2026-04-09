@@ -16,6 +16,10 @@ export type AuthBackendUser = Record<string, unknown> & {
   bio?: string | null;
   notifications_enabled?: boolean;
   profile_private?: boolean;
+  show_gpa_on_profile?: boolean;
+  allow_league_invitations?: boolean;
+  selected_mode?: AuthMode;
+  courses?: string[];
   created_at?: string;
 };
 
@@ -23,6 +27,7 @@ export interface AuthTokenResponse {
   token: string;
   refreshToken?: string;
   user: AuthBackendUser;
+  needsParticipantOnboarding?: boolean;
 }
 
 export interface AuthenticatedSession {
@@ -31,6 +36,7 @@ export interface AuthenticatedSession {
   refreshToken?: string;
   redirectTo: string;
   mode: AuthMode;
+  needsParticipantOnboarding: boolean;
 }
 
 export interface RegisterUserInput {
@@ -38,6 +44,7 @@ export interface RegisterUserInput {
   email: string;
   password: string;
   displayName?: string;
+  major?: string;
 }
 
 export interface ForgotPasswordResponse {
@@ -49,4 +56,11 @@ export interface ForgotPasswordResponse {
 
 export interface BasicApiMessage {
   message: string;
+}
+
+export interface UserModeResponse {
+  user: AuthBackendUser;
+  selectedMode: AuthMode;
+  courses: string[];
+  needsParticipantOnboarding: boolean;
 }

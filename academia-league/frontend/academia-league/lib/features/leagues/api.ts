@@ -43,6 +43,10 @@ const defaultNotificationSettings = {
   gradeStatusUpdates: true,
 }
 
+function normalizeBoolean(value: unknown, fallback: boolean) {
+  return typeof value === 'boolean' ? value : fallback
+}
+
 export interface LeaguesAuthSession {
   token?: string
   refreshToken?: string
@@ -62,6 +66,17 @@ function normalizeUserRole(role: unknown): User['role'] {
   }
 
   return 'participant'
+}
+
+function normalizeSelectedMode(
+  selectedMode: unknown,
+  fallbackRole?: unknown,
+): User['selectedMode'] {
+  if (selectedMode === 'admin' || selectedMode === 'participant') {
+    return selectedMode
+  }
+
+  return normalizeUserRole(fallbackRole) === 'admin' ? 'admin' : 'participant'
 }
 
 function normalizeDateString(value: unknown, fallback = '') {
@@ -91,6 +106,20 @@ function deriveSemester(value: unknown) {
 }
 
 export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undefined): User {
+  const rawSettings =
+    typeof rawUser?.settings === 'object' && rawUser.settings !== null
+      ? (rawUser.settings as Partial<User['settings']>)
+      : undefined
+  const rawNotifications =
+    typeof rawSettings?.notifications === 'object' && rawSettings.notifications !== null
+      ? (rawSettings.notifications as Partial<User['settings']['notifications']>)
+      : undefined
+
+  const nestedNotificationsEnabled =
+    rawNotifications &&
+    Object.values(rawNotifications).some((value) => typeof value === 'boolean')
+      ? Object.values(rawNotifications).some((value) => value === true)
+      : undefined
   const displayName =
     typeof rawUser?.display_name === 'string'
       ? rawUser.display_name
@@ -101,6 +130,28 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
           : typeof rawUser?.email === 'string'
             ? rawUser.email
             : 'League User'
+
+  const notificationsEnabled = normalizeBoolean(
+    rawUser?.notifications_enabled ?? rawUser?.notificationsEnabled,
+    nestedNotificationsEnabled ?? true,
+  )
+  const showProfilePublicly =
+    typeof rawUser?.profile_private === 'boolean' ||
+    typeof rawUser?.profilePrivate === 'boolean'
+      ? !normalizeBoolean(rawUser?.profile_private ?? rawUser?.profilePrivate, false)
+      : normalizeBoolean(rawSettings?.showProfilePublicly, true)
+  const showGpaOnProfile = normalizeBoolean(
+    rawUser?.show_gpa_on_profile ??
+      rawUser?.showGpaOnProfile ??
+      rawSettings?.showGpaOnProfile,
+    true,
+  )
+  const allowLeagueInvitations = normalizeBoolean(
+    rawUser?.allow_league_invitations ??
+      rawUser?.allowLeagueInvitations ??
+      rawSettings?.allowLeagueInvitations,
+    true,
+  )
 
   return {
     id: String(rawUser?.id ?? ''),
@@ -122,13 +173,54 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
         ? rawUser.gpa
         : undefined,
     role: normalizeUserRole(rawUser?.role),
+    selectedMode: normalizeSelectedMode(
+      rawUser?.selected_mode ?? rawUser?.selectedMode,
+      rawUser?.role,
+    ),
+    enrolledCourses: Array.isArray(rawUser?.courses)
+      ? rawUser.courses.map((course) => String(course))
+      : Array.isArray(rawUser?.enrolledCourses)
+        ? rawUser.enrolledCourses.map((course) => String(course))
+        : [],
     settings: {
-      showProfilePublicly: true,
-      showGpaOnProfile: true,
-      allowLeagueInvitations: true,
-      notifications: defaultNotificationSettings,
+      showProfilePublicly,
+      showGpaOnProfile,
+      allowLeagueInvitations,
+      notifications: {
+        scoreUpdates: normalizeBoolean(
+          rawNotifications?.scoreUpdates,
+          notificationsEnabled,
+        ),
+        leaderboardChanges: normalizeBoolean(
+          rawNotifications?.leaderboardChanges,
+          notificationsEnabled,
+        ),
+        draftReminders: normalizeBoolean(
+          rawNotifications?.draftReminders,
+          notificationsEnabled,
+        ),
+        leagueInvitations: normalizeBoolean(
+          rawNotifications?.leagueInvitations,
+          notificationsEnabled,
+        ),
+        weeklySummary: normalizeBoolean(
+          rawNotifications?.weeklySummary,
+          notificationsEnabled,
+        ),
+        tradeAlerts: normalizeBoolean(
+          rawNotifications?.tradeAlerts,
+          notificationsEnabled,
+        ),
+        gradeStatusUpdates: normalizeBoolean(
+          rawNotifications?.gradeStatusUpdates,
+          notificationsEnabled,
+        ),
+      },
     },
-    createdAt: normalizeDateString(rawUser?.created_at, new Date().toISOString().slice(0, 10)),
+    createdAt: normalizeDateString(
+      rawUser?.created_at ?? rawUser?.createdAt,
+      new Date().toISOString().slice(0, 10),
+    ),
   }
 }
 
@@ -467,22 +559,24 @@ export function readLeaguesAuthSession(): LeaguesAuthSession | null {
 
     const parsed = JSON.parse(saved) as Partial<LeaguesAuthSession & User>
     if (parsed && typeof parsed === 'object' && parsed.user) {
+      const user = normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>)
       const mode =
         parsed.mode === 'admin' || parsed.mode === 'participant'
           ? parsed.mode
-          : 'participant'
+          : user.selectedMode
 
       return {
         token: parsed.token,
         refreshToken: parsed.refreshToken,
         mode,
-        user: normalizeBackendUser(parsed.user as unknown as Partial<JsonRecord>),
+        user,
       }
     }
 
+    const user = normalizeBackendUser(parsed as unknown as Partial<JsonRecord>)
     return {
-      mode: 'participant',
-      user: normalizeBackendUser(parsed as unknown as Partial<JsonRecord>),
+      mode: user.selectedMode,
+      user,
     }
   } catch {
     window.localStorage.removeItem(LEAGUES_SESSION_STORAGE_KEY)
@@ -506,14 +600,20 @@ export function persistLeaguesSession(session: User | LeaguesAuthSession | null)
   }
 
   if ('user' in session) {
-    window.localStorage.setItem(LEAGUES_SESSION_STORAGE_KEY, JSON.stringify(session))
+    window.localStorage.setItem(
+      LEAGUES_SESSION_STORAGE_KEY,
+      JSON.stringify({
+        ...session,
+        mode: session.mode ?? session.user.selectedMode,
+      }),
+    )
     window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
     return
   }
 
   window.localStorage.setItem(
     LEAGUES_SESSION_STORAGE_KEY,
-    JSON.stringify({ user: session }),
+    JSON.stringify({ mode: session.selectedMode, user: session }),
   )
   window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))
 }
@@ -533,6 +633,10 @@ export function persistLeaguesMode(mode: 'participant' | 'admin') {
     JSON.stringify({
       ...session,
       mode,
+      user: {
+        ...session.user,
+        selectedMode: mode,
+      },
     }),
   )
   window.dispatchEvent(new Event(LEAGUES_SESSION_UPDATED_EVENT))

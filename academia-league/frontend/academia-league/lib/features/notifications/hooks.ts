@@ -2,16 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
-import {
-  fetchNotifications,
-  markNotificationRead,
-} from "@/lib/features/notifications/api";
+import { fetchNotifications, markNotificationRead } from "@/lib/features/notifications/api";
 import { NOTIFICATION_TYPE_MAP } from "@/lib/features/notifications/constants";
-import type {
-  Notification,
-  NotificationFeedFilters,
-  NotificationType,
-} from "@/lib/features/notifications/types";
+import type { Notification, NotificationFeedFilters, NotificationType } from "@/lib/features/notifications/types";
 
 export type UseNotificationsResult = {
   notifications: Notification[];
@@ -21,12 +14,19 @@ export type UseNotificationsResult = {
   markAsRead: (id: string) => Promise<void>;
 };
 
-export function useNotifications(): UseNotificationsResult {
+export function useNotifications(enabled = true): UseNotificationsResult {
   const [notifications, setNotifications] = useState<Notification[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!enabled) {
+      setNotifications([]);
+      setError(null);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     setError(null);
     try {
@@ -38,13 +38,17 @@ export function useNotifications(): UseNotificationsResult {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
   useEffect(() => {
+    if (!enabled) {
+      return;
+    }
+
     const handleWindowFocus = () => {
       void load();
     };
@@ -64,13 +68,15 @@ export function useNotifications(): UseNotificationsResult {
       window.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
     };
-  }, [load]);
+  }, [enabled, load]);
 
   const handleMarkAsRead = useCallback(
     async (id: string) => {
-      setNotifications((prev: Notification[]) =>
-        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
-      );
+      if (!enabled) {
+        return;
+      }
+
+      setNotifications((prev: Notification[]) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
       try {
         await markNotificationRead(id);
       } catch {
@@ -78,7 +84,7 @@ export function useNotifications(): UseNotificationsResult {
         await load();
       }
     },
-    [load],
+    [enabled, load],
   );
 
   return {
@@ -90,26 +96,18 @@ export function useNotifications(): UseNotificationsResult {
   };
 }
 
-export function filterNotifications(
-  notifications: Notification[],
-  filters: NotificationFeedFilters,
-): Notification[] {
+export function filterNotifications(notifications: Notification[], filters: NotificationFeedFilters): Notification[] {
   const q = filters.searchQuery.trim().toLowerCase();
   const { typeFilter, statusFilter } = filters;
 
   return notifications.filter((notification) => {
-    if (
-      q &&
-      !notification.title.toLowerCase().includes(q) &&
-      !notification.message.toLowerCase().includes(q)
-    ) {
+    if (q && !notification.title.toLowerCase().includes(q) && !notification.message.toLowerCase().includes(q)) {
       return false;
     }
     if (statusFilter === "unread" && notification.isRead) return false;
     if (statusFilter === "read" && !notification.isRead) return false;
     if (typeFilter !== "all") {
-      const allowed: readonly NotificationType[] =
-        NOTIFICATION_TYPE_MAP[typeFilter];
+      const allowed: readonly NotificationType[] = NOTIFICATION_TYPE_MAP[typeFilter];
       if (allowed && !allowed.includes(notification.type)) {
         return false;
       }

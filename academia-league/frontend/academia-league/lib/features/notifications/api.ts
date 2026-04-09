@@ -1,4 +1,7 @@
 import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
+import { mockNotifications } from "@/lib/features/leagues/data/mock/notifications";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import type { NotificationSettings as UserNotificationSettings } from "@/lib/features/leagues/types";
 import type { Notification } from "@/lib/features/notifications/types";
 
 function mapNotification(raw: Record<string, unknown>): Notification {
@@ -14,19 +17,29 @@ function mapNotification(raw: Record<string, unknown>): Notification {
   };
 }
 
+function notificationsAreEnabled(settings: UserNotificationSettings | undefined): boolean {
+  if (!settings) {
+    return true;
+  }
+
+  const values = Object.values(settings);
+  return values.length === 0 ? true : values.some(Boolean);
+}
+
 function notificationsFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return authenticatedJsonFetch<T>(path, init);
 }
 
 export async function fetchNotifications(): Promise<Notification[]> {
-  const payload = await notificationsFetch<{ notifications: unknown }>(
-    "/api/v1/notifications",
-  );
-  const list = payload.notifications;
-  if (!Array.isArray(list)) {
-    return [];
+  try {
+    const payload = await notificationsFetch<{ notifications: Record<string, unknown>[] }>("/api/v1/notifications");
+    return payload.notifications.map((notification) => mapNotification(notification));
+  } catch {
+    const session = readLeaguesAuthSession();
+    const currentUserId = session?.user.id;
+
+    return mockNotifications.filter((notification) => !currentUserId || notification.userId === currentUserId).map((notification) => ({ ...notification }));
   }
-  return list.map((row) => mapNotification(row as Record<string, unknown>));
 }
 
 export async function markNotificationRead(id: string): Promise<void> {

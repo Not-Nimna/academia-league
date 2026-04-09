@@ -1,6 +1,8 @@
 import type { User } from '../../types'
 
-export const mockUsers: User[] = [
+type MockUserSeed = Omit<User, 'selectedMode' | 'enrolledCourses'>
+
+const mockUserSeeds: MockUserSeed[] = [
   {
     id: 'admin-demo',
     username: 'admin_user',
@@ -353,6 +355,12 @@ export const mockUsers: User[] = [
     createdAt: '2024-08-18',
   },
 ]
+
+export const mockUsers: User[] = mockUserSeeds.map((user) => ({
+  ...user,
+  selectedMode: user.role === 'admin' ? 'admin' : 'participant',
+  enrolledCourses: [],
+}))
 
 export const currentUser =
   mockUsers.find((user) => user.email === 'student@university.edu') ?? mockUsers[1]

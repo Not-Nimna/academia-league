@@ -6,12 +6,14 @@ import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
 import { cn } from "@/app/leagues/components/ui/cn";
+import { ConfirmationDialog } from "@/components/shared/confirmation-dialog";
 import { NotificationBellDropdown } from "@/components/notifications/notification-bell-dropdown";
 import {
   LEAGUES_SESSION_UPDATED_EVENT,
   readLeaguesAuthSession,
 } from "@/lib/features/leagues/api";
 import { logoutUser } from "@/lib/features/auth/api";
+import { PROFILE_UNSAVED_CHANGES_EVENT } from "@/lib/features/profile/constants";
 
 const participantNavItems = [
   { label: "Leagues", href: "/leagues", matches: ["/leagues"] },
@@ -32,21 +34,28 @@ function isActivePath(pathname: string, matches: readonly string[]) {
 
 export function AppHeader() {
   const pathname = usePathname();
-  const [session, setSession] = useState(() => readLeaguesAuthSession());
+  const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = useState(false);
+  const [profileHasUnsavedChanges, setProfileHasUnsavedChanges] = useState(false);
   const username = session?.user.username ?? null;
+  const avatarUrl = session?.user.avatarUrl ?? null;
   const isAdmin = session?.mode === "admin";
+  const isRegisterRoute = pathname.startsWith("/register");
+  const isOnboardingRoute = pathname.startsWith("/participant-onboarding");
   const isAuthRoute =
     pathname.startsWith("/login") ||
-    pathname.startsWith("/register") ||
     pathname.startsWith("/recover-password") ||
     pathname.startsWith("/reset-password");
+  const isProfileRoute = pathname.startsWith("/profile");
   const isHomeRoute = pathname === "/home";
   const homeHref = "/leagues";
   const navItems = useMemo(() => {
     return isAdmin ? adminNavItems : participantNavItems;
   }, [isAdmin]);
-  const showCenterNav = !isAuthRoute && !isHomeRoute;
-  const showRightActions = !isAuthRoute;
+  const showCenterNav =
+    !isAuthRoute && !isHomeRoute && !isOnboardingRoute && !isRegisterRoute;
+  const showRightActions = !isAuthRoute && !isRegisterRoute;
 
   useEffect(() => {
     const syncSession = () => {
@@ -61,7 +70,46 @@ export function AppHeader() {
       window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, syncSession);
       window.removeEventListener("storage", syncSession);
     };
-  }, [pathname]);
+  }, []);
+
+  useEffect(() => {
+    if (!isProfileRoute) {
+      setProfileHasUnsavedChanges(false);
+      return;
+    }
+
+    const handleProfileUnsavedChanges = (event: Event) => {
+      const detail = (event as CustomEvent<{ hasUnsavedChanges?: boolean }>).detail;
+      setProfileHasUnsavedChanges(Boolean(detail?.hasUnsavedChanges));
+    };
+
+    window.addEventListener(
+      PROFILE_UNSAVED_CHANGES_EVENT,
+      handleProfileUnsavedChanges as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        PROFILE_UNSAVED_CHANGES_EVENT,
+        handleProfileUnsavedChanges as EventListener,
+      );
+    };
+  }, [isProfileRoute]);
+
+  async function handleLogout() {
+    if (isLoggingOut) {
+      return;
+    }
+
+    setIsLoggingOut(true);
+
+    try {
+      await logoutUser();
+      window.location.href = "/";
+    } finally {
+      setIsLoggingOut(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-[#ddd5c6] bg-[#faf8f4]/95 backdrop-blur">
@@ -98,9 +146,8 @@ export function AppHeader() {
                     <button
                       type="button"
                       className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
-                      onClick={async () => {
-                        await logoutUser();
-                        window.location.href = "/";
+                      onClick={() => {
+                        setIsLogoutConfirmOpen(true);
                       }}
                     >
                       Log out
@@ -109,20 +156,30 @@ export function AppHeader() {
                 ) : null}
                 <Link
                   href="/profile"
-                  className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+                  className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
                   aria-label="Profile"
                 >
-                  <svg
-                    className="h-6 w-6"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden
-                  >
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
+                  {avatarUrl ? (
+                    <Image
+                      src={avatarUrl}
+                      alt={username ? `${username} profile photo` : "Profile photo"}
+                      width={40}
+                      height={40}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <svg
+                      className="h-6 w-6"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  )}
                 </Link>
               </>
             ) : null}
@@ -171,9 +228,8 @@ export function AppHeader() {
                 <button
                   type="button"
                   className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
-                  onClick={async () => {
-                    await logoutUser();
-                    window.location.href = "/";
+                  onClick={() => {
+                    setIsLogoutConfirmOpen(true);
                   }}
                 >
                   Log out
@@ -182,26 +238,51 @@ export function AppHeader() {
             ) : null}
             <Link
               href="/profile"
-              className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+              className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
               aria-label="Profile"
             >
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
+              {avatarUrl ? (
+                <Image
+                  src={avatarUrl}
+                  alt={username ? `${username} profile photo` : "Profile photo"}
+                  width={48}
+                  height={48}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <svg
+                  className="h-6 w-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
             </Link>
           </div>
         ) : (
           <div className="hidden xl:block xl:min-w-[220px]" />
         )}
       </div>
+      <ConfirmationDialog
+        cancelLabel="Stay signed in"
+        confirmLabel={isLoggingOut ? "Logging out..." : "Log out"}
+        confirmVariant="destructive"
+        description={
+          isProfileRoute && profileHasUnsavedChanges
+            ? "You have unsaved profile changes. Logging out will discard them and end your current session."
+            : "End your current session and return to the landing page."
+        }
+        isPending={isLoggingOut}
+        onConfirm={handleLogout}
+        onOpenChange={setIsLogoutConfirmOpen}
+        open={isLogoutConfirmOpen}
+        title="Log out now?"
+      />
     </header>
   );
 }
