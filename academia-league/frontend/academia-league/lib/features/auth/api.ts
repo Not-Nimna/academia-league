@@ -144,8 +144,9 @@ async function retryWithRefreshedSession<T>(request: () => Promise<Response>): P
 
 async function patchAuthRequest<T>(path: string, body: Record<string, unknown>): Promise<T> {
   return retryWithRefreshedSession<T>(() =>
-    fetch(`${API_BASE_URL}${path}`, {
+    fetch(apiUrl(path), {
       method: "PATCH",
+      cache: "no-store",
       headers: getAuthHeaders(),
       body: JSON.stringify(body),
     }),
@@ -154,8 +155,9 @@ async function patchAuthRequest<T>(path: string, body: Record<string, unknown>):
 
 async function putAuthRequest<T>(path: string, body: Record<string, unknown>): Promise<T> {
   return retryWithRefreshedSession<T>(() =>
-    fetch(`${API_BASE_URL}${path}`, {
+    fetch(apiUrl(path), {
       method: "PUT",
+      cache: "no-store",
       headers: getAuthHeaders(),
       body: JSON.stringify(body),
     }),
@@ -164,7 +166,8 @@ async function putAuthRequest<T>(path: string, body: Record<string, unknown>): P
 
 async function getAuthRequest<T>(path: string): Promise<T & ApiErrorPayload> {
   return retryWithRefreshedSession<T>(() =>
-    fetch(`${API_BASE_URL}${path}`, {
+    fetch(apiUrl(path), {
+      cache: "no-store",
       headers: getAuthHeaders(),
     }),
   );

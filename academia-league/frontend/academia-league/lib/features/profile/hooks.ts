@@ -5,8 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   getProfileUser,
+  removeProfileAvatar,
   saveNotificationPreferences,
   savePrivacyPreferences,
+  uploadProfileAvatar,
   saveProfileCourses,
   saveProfileDetails,
 } from "@/lib/features/profile/api";
@@ -26,6 +28,7 @@ export function useProfileSettings() {
   const [privacySettings, setPrivacySettings] = useState<PrivacySettings>(DEFAULT_PRIVACY_SETTINGS);
   const [courses, setCourses] = useState<string[]>([""]);
   const [coursesErrorMessage, setCoursesErrorMessage] = useState("");
+  const [isAvatarSubmitting, setIsAvatarSubmitting] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -162,6 +165,38 @@ export function useProfileSettings() {
     }
   };
 
+  const handleUploadAvatar = async (file: File) => {
+    setIsAvatarSubmitting(true);
+
+    try {
+      const profileUser = await uploadProfileAvatar(file);
+      setUser(profileUser);
+      toast.success("Profile photo updated.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not upload your profile photo.",
+      );
+    } finally {
+      setIsAvatarSubmitting(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setIsAvatarSubmitting(true);
+
+    try {
+      const profileUser = await removeProfileAvatar();
+      setUser(profileUser);
+      toast.success("Profile photo removed.");
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Could not remove your profile photo.",
+      );
+    } finally {
+      setIsAvatarSubmitting(false);
+    }
+  };
+
   const resetProfileForm = () => {
     if (!user) {
       return;
@@ -214,6 +249,7 @@ export function useProfileSettings() {
     courses,
     coursesErrorMessage,
     formData,
+    isAvatarSubmitting,
     notificationSettings,
     privacySettings,
     setCourses,
@@ -228,6 +264,8 @@ export function useProfileSettings() {
     handleSavePrivacy,
     handleSavePrivacyTab,
     handleSaveProfile,
+    handleUploadAvatar,
+    handleRemoveAvatar,
     resetCourses,
     resetNotificationSettings,
     resetPrivacySettings,

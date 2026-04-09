@@ -1,7 +1,24 @@
 const router = require('express').Router();
+const multer = require('multer');
 
 const pool = require('../../db');
+const { normalizeAndValidateCourseList } = require('../../lib/course-catalog');
 const { verifyToken } = require('../../middleware/auth');
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 2 * 1024 * 1024,
+  },
+  fileFilter: (_req, file, cb) => {
+    if (!file.mimetype || !file.mimetype.startsWith('image/')) {
+      cb(new Error('Avatar must be an image file'));
+      return;
+    }
+
+    cb(null, true);
+  },
+});
 
 const USER_PROFILE_SELECT = `
   SELECT
@@ -28,30 +45,13 @@ function normalizeSelectedMode(selectedMode) {
   return selectedMode === 'admin' ? 'admin' : 'participant';
 }
 
-function sanitizeCourseList(rawCourses) {
-  if (!Array.isArray(rawCourses)) {
-    return [];
+function formatInvalidCourseMessage(invalidCourses) {
+  if (invalidCourses.length === 0) {
+    return 'Courses must be selected from the University of Calgary catalog';
   }
 
-  const seenCourses = new Set();
-  const courses = [];
-
-  for (const rawCourse of rawCourses) {
-    const courseName = String(rawCourse || '').trim().slice(0, 150);
-    if (!courseName) {
-      continue;
-    }
-
-    const courseKey = courseName.toLowerCase();
-    if (seenCourses.has(courseKey)) {
-      continue;
-    }
-
-    seenCourses.add(courseKey);
-    courses.push(courseName);
-  }
-
-  return courses;
+  const preview = invalidCourses.slice(0, 3).join(', ');
+  return `Courses must be selected from the University of Calgary catalog. Invalid: ${preview}`;
 }
 
 function normalizeYear(year) {
@@ -205,9 +205,13 @@ router.get('/me/courses', verifyToken, async (req, res) => {
 // PUT /api/v1/users/me/courses
 // PUT /api/v1/profiles/me/courses
 router.put('/me/courses', verifyToken, async (req, res) => {
-  const courses = sanitizeCourseList(req.body?.courses);
+  const { courses, invalidCourses } = normalizeAndValidateCourseList(req.body?.courses);
   const major =
     req.body?.major !== undefined ? String(req.body.major || '').trim().slice(0, 100) : undefined;
+
+  if (invalidCourses.length > 0) {
+    return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+  }
 
   if (courses.length === 0) {
     return res.status(400).json({ error: 'At least one course is required' });
@@ -386,12 +390,65 @@ router.delete('/me', verifyToken, (req, res) => {
 
 // POST /api/v1/profiles/me/avatar
 router.post('/me/avatar', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+  avatarUpload.single('avatar')(req, res, async (uploadError) => {
+    if (uploadError) {
+      return res.status(400).json({
+        error:
+          uploadError instanceof Error
+            ? uploadError.message
+            : 'Could not upload avatar',
+      });
+    }
+
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Avatar file is required' });
+    }
+
+    try {
+      const avatarDataUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+
+      const result = await pool.query(
+        `UPDATE users
+            SET avatar_url = $1
+          WHERE id = $2
+          RETURNING id`,
+        [avatarDataUrl, req.user.id],
+      );
+
+      if (result.rows.length === 0) {
+        return res.status(404).json({ error: 'User not found' });
+      }
+
+      const payload = await buildProfileResponse(req.user.id);
+      return res.json(payload);
+    } catch (error) {
+      console.error(error);
+      return res.status(500).json({ error: 'Server error' });
+    }
+  });
 });
 
 // DELETE /api/v1/profiles/me/avatar
-router.delete('/me/avatar', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.delete('/me/avatar', verifyToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `UPDATE users
+          SET avatar_url = NULL
+        WHERE id = $1
+        RETURNING id`,
+      [req.user.id],
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const payload = await buildProfileResponse(req.user.id);
+    return res.json(payload);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/users/me/preferences

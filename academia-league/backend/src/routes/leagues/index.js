@@ -1,7 +1,39 @@
 const router = require('express').Router();
 const pool = require('../../db');
 const crypto = require('crypto');
+const { normalizeAndValidateCourseList } = require('../../lib/course-catalog');
 const { verifyToken, requireRole } = require('../../middleware/auth');
+
+function formatInvalidCourseMessage(invalidCourses) {
+  if (invalidCourses.length === 0) {
+    return 'Courses must be selected from the University of Calgary catalog';
+  }
+
+  const preview = invalidCourses.slice(0, 3).join(', ');
+  return `Courses must be selected from the University of Calgary catalog. Invalid: ${preview}`;
+}
+
+function parseLeagueCourses(rawCourses) {
+  if (rawCourses === undefined) {
+    return {
+      courses: undefined,
+      invalidCourses: [],
+    };
+  }
+
+  if (rawCourses === null) {
+    return {
+      courses: null,
+      invalidCourses: [],
+    };
+  }
+
+  const { courses, invalidCourses } = normalizeAndValidateCourseList(rawCourses);
+  return {
+    courses,
+    invalidCourses,
+  };
+}
 
 async function getMembership(leagueId, userId) {
   const r = await pool.query(
@@ -421,8 +453,22 @@ router.get('/', verifyToken, async (req, res) => {
 
 // POST /api/v1/leagues
 router.post('/', verifyToken, requireRole('league_admin'), async (req, res) => {
-  const { name, description, max_teams, budget_limit, start_date, end_date, courses, visibility, scoring_model } = req.body;
+  const {
+    name,
+    description,
+    max_teams,
+    budget_limit,
+    start_date,
+    end_date,
+    courses: rawCourses,
+    visibility,
+    scoring_model,
+  } = req.body;
+  const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
   if (!name) return res.status(400).json({ error: 'Name is required' });
+  if (invalidCourses.length > 0) {
+    return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+  }
 
   const client = await pool.connect();
   try {
@@ -491,7 +537,12 @@ router.patch('/:leagueId/config', verifyToken, async (req, res) => {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
 
-    const { max_teams, budget_limit, scoring_model, courses, visibility, start_date, end_date } = req.body;
+    const { max_teams, budget_limit, scoring_model, courses: rawCourses, visibility, start_date, end_date } = req.body;
+    const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
+    if (invalidCourses.length > 0) {
+      return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+    }
+
     const result = await pool.query(
       `UPDATE leagues SET
          max_teams    = COALESCE($1, max_teams),
@@ -539,7 +590,22 @@ router.patch('/:leagueId', verifyToken, async (req, res) => {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
 
-    const { name, description, max_teams, budget_limit, start_date, end_date, courses, visibility, scoring_model } = req.body;
+    const {
+      name,
+      description,
+      max_teams,
+      budget_limit,
+      start_date,
+      end_date,
+      courses: rawCourses,
+      visibility,
+      scoring_model,
+    } = req.body;
+    const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
+    if (invalidCourses.length > 0) {
+      return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+    }
+
     const result = await pool.query(
       `UPDATE leagues SET
          name          = COALESCE($1, name),

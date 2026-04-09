@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import {
@@ -159,12 +159,14 @@ function toggleAllSettings<T extends Record<string, boolean>>(
 
 export function ProfileView() {
   const router = useRouter();
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const {
     currentTab,
     courses,
     coursesErrorMessage,
     formData,
+    isAvatarSubmitting,
     notificationSettings,
     privacySettings,
     setCourses,
@@ -179,12 +181,24 @@ export function ProfileView() {
     handleSavePrivacy,
     handleSavePrivacyTab,
     handleSaveProfile,
+    handleUploadAvatar,
+    handleRemoveAvatar,
     resetCourses,
     resetNotificationSettings,
     resetPrivacySettings,
     resetProfileForm,
   } = useProfileSettings();
   const notificationsEnabled = hasEnabledNotifications(notificationSettings);
+
+  const onAvatarFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    void handleUploadAvatar(file);
+    event.target.value = "";
+  };
 
   const handleResetPrivacyTab = () => {
     resetPrivacySettings();
@@ -269,6 +283,37 @@ export function ProfileView() {
                         {user ? getProfileInitials(user.displayName) : "U"}
                       </AvatarFallback>
                     </Avatar>
+                    <input
+                      ref={avatarInputRef}
+                      accept="image/*"
+                      className="hidden"
+                      onChange={onAvatarFileChange}
+                      type="file"
+                    />
+                    <div className="mt-4 flex flex-wrap justify-center gap-3">
+                      <Button
+                        className="rounded-full px-5"
+                        disabled={isAvatarSubmitting}
+                        onClick={() => avatarInputRef.current?.click()}
+                        type="button"
+                        variant="outline"
+                      >
+                        {isAvatarSubmitting ? "Uploading..." : "Upload photo"}
+                      </Button>
+                      {user?.avatarUrl ? (
+                        <Button
+                          className="rounded-full px-5 text-slate-600"
+                          disabled={isAvatarSubmitting}
+                          onClick={() => {
+                            void handleRemoveAvatar();
+                          }}
+                          type="button"
+                          variant="outline"
+                        >
+                          Remove photo
+                        </Button>
+                      ) : null}
+                    </div>
                     <h3 className="mt-5 text-3xl font-semibold tracking-[-0.03em] text-slate-950">
                       {formData.displayName}
                     </h3>

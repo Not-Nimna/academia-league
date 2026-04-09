@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { authenticateUser } from "@/lib/features/auth/api";
-import { AUTH_DEMO_CREDENTIALS, AUTH_ROUTES } from "@/lib/features/auth/constants";
+import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
 
 function safeInternalPath(next: string | null): string | null {
@@ -28,7 +28,7 @@ export function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      const authenticatedUser = await authenticateUser(identifier, password, selectedMode);
+      const authenticatedUser = await authenticateUser(identifier, password);
       setErrorMessage("");
       persistLeaguesSession({
         mode: authenticatedUser.mode,
@@ -38,17 +38,10 @@ export function LoginForm() {
       });
       router.push(authenticatedUser.redirectTo);
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : "Sign in failed. Use one of the seeded accounts below.");
+      setErrorMessage(error instanceof Error ? error.message : "Sign in failed. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const fillDemoAccount = (mode: "participant" | "admin") => {
-    const account = AUTH_DEMO_CREDENTIALS[mode];
-    setIdentifier(account.identifier);
-    setPassword(account.password);
-    setErrorMessage("");
   };
 
   return (
@@ -93,37 +86,6 @@ export function LoginForm() {
           {isSubmitting ? "Logging in..." : "Login"}
         </button>
       </form>
-
-      <div className="mt-8 rounded-2xl border border-border bg-muted/40 p-4">
-        <p className="text-sm font-medium text-foreground">Demo accounts</p>
-        <div className="mt-3 grid gap-3">
-          <button type="button" onClick={() => fillDemoAccount("participant")} className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent">
-            <p className="text-sm font-medium text-foreground">{AUTH_DEMO_CREDENTIALS.participant.label}</p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.participant.identifier} / {AUTH_DEMO_CREDENTIALS.participant.password}
-            </p>
-          </button>
-          <button type="button" onClick={() => fillDemoAccount("admin")} className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent">
-            <p className="text-sm font-medium text-foreground">{AUTH_DEMO_CREDENTIALS.admin.label}</p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.admin.identifier} / {AUTH_DEMO_CREDENTIALS.admin.password}
-            </p>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setIdentifier(AUTH_DEMO_CREDENTIALS.adminExisting.identifier);
-              setPassword(AUTH_DEMO_CREDENTIALS.adminExisting.password);
-              setErrorMessage("");
-            }}
-            className="rounded-xl border border-border bg-background px-4 py-3 text-left transition hover:bg-accent">
-            <p className="text-sm font-medium text-foreground">{AUTH_DEMO_CREDENTIALS.adminExisting.label}</p>
-            <p className="text-xs text-muted-foreground">
-              {AUTH_DEMO_CREDENTIALS.adminExisting.identifier} / {AUTH_DEMO_CREDENTIALS.adminExisting.password}
-            </p>
-          </button>
-        </div>
-      </div>
 
       <div className="mt-10 h-px w-full bg-border" />
     </div>

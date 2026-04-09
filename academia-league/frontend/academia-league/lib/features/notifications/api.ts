@@ -1,3 +1,5 @@
+import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
+import { mockNotifications } from "@/lib/features/leagues/data/mock/notifications";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type { NotificationSettings as UserNotificationSettings } from "@/lib/features/leagues/types";
 import type { Notification } from "@/lib/features/notifications/types";
@@ -13,15 +15,6 @@ function mapNotification(raw: Record<string, unknown>): Notification {
     createdAt: String(raw.created_at ?? raw.createdAt ?? new Date().toISOString()),
     metadata: (raw.metadata as Record<string, unknown> | undefined) ?? {},
   };
-}
-
-function notificationsAreEnabled(settings: UserNotificationSettings | undefined): boolean {
-  if (!settings) {
-    return true;
-  }
-
-  const values = Object.values(settings);
-  return values.length === 0 ? true : values.some(Boolean);
 }
 
 function notificationsAreEnabled(settings: UserNotificationSettings | undefined): boolean {
