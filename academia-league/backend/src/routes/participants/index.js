@@ -338,6 +338,12 @@ router.patch('/:participantId/role', verifyToken, async (req, res) => {
   try {
     const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
     if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
+    if (String(req.params.participantId) === String(req.user.id)) {
+      return res.status(400).json({ error: 'League admin role cannot be reassigned' });
+    }
+    if (role !== 'member') {
+      return res.status(400).json({ error: 'Participants can only be members in this league' });
+    }
 
     const result = await pool.query(
       `UPDATE league_memberships

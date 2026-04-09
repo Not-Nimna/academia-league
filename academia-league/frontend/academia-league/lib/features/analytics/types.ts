@@ -8,6 +8,7 @@ export interface DashboardStat {
 export interface LeaderboardEntry {
   rank: number;
   name: string;
+  secondaryText?: string;
   initials: string;
   teamId: string;
   ownerId: string;
@@ -29,36 +30,13 @@ export interface ComparisonMetric {
   format: "number" | "currency" | "percent";
 }
 
-export interface UpcomingEvent {
-  id: number;
-  name: string;
-  component: string;
-  daysUntil: number;
-  impact: "High" | "Medium" | "Low";
-}
-
-export interface CalendarDay {
-  day: number;
-  highlighted: boolean;
-  muted: boolean;
-}
-
-export interface ProjectedRank {
-  current: number;
-  projected: number;
-  confidence: number;
-}
-
 export interface DashboardSnapshot {
   leagueId: string;
   leagueName: string;
   stats: DashboardStat[];
   leaderboard: LeaderboardEntry[];
+  profileLeaderboard: LeaderboardEntry[];
   pointsTrend: TrendPoint[];
   teamValueTrend: TrendPoint[];
   comparison: ComparisonMetric[];
-  projectedRank: ProjectedRank;
-  upcomingEvents: UpcomingEvent[];
-  calendarMonth: string;
-  calendarDays: CalendarDay[];
 }

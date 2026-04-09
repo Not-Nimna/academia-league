@@ -158,10 +158,18 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
         ),
       )
     },
-    acceptInvite: (inviteId) =>
-      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
-    declineInvite: (inviteId) =>
-      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId)),
+    acceptInvite: async (inviteId) => {
+      await LEAGUES_API.acceptPendingLeagueInvite(inviteId)
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId))
+      const nextLeagues = await LEAGUES_API.getLeagues()
+      setLeagues(nextLeagues)
+    },
+    declineInvite: async (inviteId) => {
+      await LEAGUES_API.declinePendingLeagueInvite(inviteId)
+      setPendingInvites((current) => current.filter((invite) => invite.id !== inviteId))
+      const nextLeagues = await LEAGUES_API.getLeagues()
+      setLeagues(nextLeagues)
+    },
     acceptAllInvites: () => setPendingInvites([]),
     declineAllInvites: () => setPendingInvites([]),
   }

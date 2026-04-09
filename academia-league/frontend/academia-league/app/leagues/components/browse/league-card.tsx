@@ -6,6 +6,7 @@ import { CalendarDays, Lock, Trophy, Users } from "lucide-react";
 import { Badge } from "@/app/leagues/components/ui/badge";
 import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent } from "@/app/leagues/components/ui/card";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type { League } from "@/lib/features/leagues";
 
 function getLeagueAccent(leagueId: string) {
@@ -27,11 +28,16 @@ export function LeagueCard({
   league: League;
   onJoinLeague?: (league: League) => void;
 }>) {
+  const session = readLeaguesAuthSession();
   const accent = getLeagueAccent(league.id);
   const isJoined = Boolean(league.myRole);
   const isJoinPending = league.myStatus === "pending";
+  const isJoinRejected = league.myStatus === "rejected";
+  const isOwnedByCurrentUser = session?.user.id === league.adminId;
   const actionLabel = isJoined
     ? "View league"
+    : isOwnedByCurrentUser
+      ? "You own this league"
     : isJoinPending
       ? "Request pending"
       : "Join league";
@@ -98,6 +104,16 @@ export function LeagueCard({
                   Join request pending
                 </Badge>
               ) : null}
+              {isJoinRejected ? (
+                <Badge className="rounded-full bg-rose-100 px-3 py-1 text-sm text-rose-700 hover:bg-rose-100">
+                  Previous request declined
+                </Badge>
+              ) : null}
+              {isOwnedByCurrentUser ? (
+                <Badge className="rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-700 hover:bg-amber-100">
+                  Cannot join this league as you own it
+                </Badge>
+              ) : null}
             </div>
           </div>
 
@@ -124,7 +140,7 @@ export function LeagueCard({
             ) : (
               <Button
                 className="rounded-full bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe] disabled:cursor-not-allowed disabled:bg-slate-300"
-                disabled={isJoinPending}
+                disabled={isJoinPending || isOwnedByCurrentUser}
                 onClick={() => onJoinLeague?.(league)}
                 type="button"
               >

@@ -174,16 +174,15 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     semester: deriveSemester(rawLeague.start_date),
     adminId: String(rawLeague.admin_id ?? ''),
     myRole:
-      rawLeague.my_role === 'admin' ||
-      rawLeague.my_role === 'moderator' ||
-      rawLeague.my_role === 'member'
+      rawLeague.my_role === 'admin' || rawLeague.my_role === 'member'
         ? rawLeague.my_role
         : undefined,
     myStatus:
       rawLeague.my_status === 'active' ||
       rawLeague.my_status === 'pending' ||
       rawLeague.my_status === 'inactive' ||
-      rawLeague.my_status === 'blocked'
+      rawLeague.my_status === 'blocked' ||
+      rawLeague.my_status === 'rejected'
         ? rawLeague.my_status
         : undefined,
     createdAt: normalizeDateString(rawLeague.created_at, new Date().toISOString().slice(0, 10)),
@@ -593,7 +592,30 @@ export const LEAGUES_API = {
   },
 
   async getPendingLeagueInvites() {
-    return mockPendingInvites
+    try {
+      const payload = await apiFetch<{ invitations: Partial<JsonRecord>[] }>('/api/v1/leagues/invitations')
+      return payload.invitations.map((invite) => ({
+        id: String(invite.id ?? ''),
+        leagueName: String(invite.league_name ?? 'League'),
+        inviteCount: Number(invite.member_count ?? 0),
+      }))
+    } catch {
+      return mockPendingInvites
+    }
+  },
+
+  async acceptPendingLeagueInvite(inviteId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/invitations/${inviteId}/accept`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
+  },
+
+  async declinePendingLeagueInvite(inviteId: string) {
+    return apiFetch<{ message: string }>(`/api/v1/leagues/invitations/${inviteId}/decline`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    })
   },
 
   async createLeague(input: Partial<League>) {
@@ -864,17 +886,6 @@ export const LEAGUES_API = {
       weight,
     }))
 
-    const bonusRules = scoringRules.bonusRules.map((rule) => ({
-      name: rule.name,
-      rule_type: rule.multiplier ? 'multiplier' : 'points',
-      config: {
-        description: rule.description,
-        points: rule.points,
-        multiplier: rule.multiplier,
-      },
-      active: rule.isActive,
-    }))
-
     const payload = await apiFetch<Partial<JsonRecord>>(
       `/api/v1/leagues/${leagueId}/scoring-rules`,
       {
@@ -882,7 +893,7 @@ export const LEAGUES_API = {
         body: JSON.stringify({
           points_per_grade: scoringRules.pointsPerGrade,
           categories,
-          bonus_rules: bonusRules,
+          bonus_rules: [],
         }),
       },
     )

@@ -1,13 +1,10 @@
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type {
-  CalendarDay,
   ComparisonMetric,
   DashboardSnapshot,
   DashboardStat,
   LeaderboardEntry,
-  ProjectedRank,
   TrendPoint,
-  UpcomingEvent,
 } from "./types";
 
 const API_BASE_URL =
@@ -39,18 +36,6 @@ function str(v: unknown, fallback = ""): string {
   return typeof v === "string" ? v : fallback;
 }
 
-function daysUntil(dateStr: unknown): number {
-  if (!dateStr) return 0;
-  const d = new Date(String(dateStr));
-  return Math.max(0, Math.ceil((d.getTime() - Date.now()) / 86_400_000));
-}
-
-function impactFromDays(days: number): UpcomingEvent["impact"] {
-  if (days <= 3) return "High";
-  if (days <= 7) return "Medium";
-  return "Low";
-}
-
 function initialsFromName(name: string) {
   return (
     name
@@ -68,31 +53,6 @@ function seededValue(seed: string, offset: number, min: number, max: number) {
     0,
   );
   return min + (total % (max - min + 1));
-}
-
-function buildCalendar(upcomingEvents: JsonRecord[]): { month: string; days: CalendarDay[] } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const today = now.getDate();
-
-  const highlighted = new Set<number>();
-  for (const ev of upcomingEvents) {
-    if (!ev.due_date) continue;
-    const d = new Date(String(ev.due_date));
-    if (d.getFullYear() === year && d.getMonth() === month) {
-      highlighted.add(d.getDate());
-    }
-  }
-
-  const days: CalendarDay[] = [];
-  for (let d = 1; d <= daysInMonth; d++) {
-    days.push({ day: d, highlighted: highlighted.has(d), muted: d !== today && !highlighted.has(d) });
-  }
-
-  const label = now.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-  return { month: label, days };
 }
 
 function leagueProgress(startDate: string, endDate: string): number {
@@ -114,6 +74,7 @@ function buildFallbackSnapshot(
     {
       rank: 0,
       name: `${currentUserName.split(" ")[0] || "My"} Team`,
+      secondaryText: currentUserName,
       initials: initialsFromName(currentUserName),
       teamId: `team-${leagueId}-me`,
       ownerId: currentUserId,
@@ -124,6 +85,7 @@ function buildFallbackSnapshot(
     ...mockNames.map((name, index) => ({
       rank: 0,
       name,
+      secondaryText: `${name} Captain`,
       initials: initialsFromName(name),
       teamId: `team-${leagueId}-${index + 1}`,
       ownerId: `mock-${leagueId}-${index + 1}`,
@@ -136,6 +98,11 @@ function buildFallbackSnapshot(
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
 
   const myEntry = leaderboard.find((entry) => entry.isMe) ?? leaderboard[0];
+  const profileLeaderboard = leaderboard.map((entry) => ({
+    ...entry,
+    name: entry.secondaryText ?? entry.name,
+    secondaryText: entry.name,
+  }));
   const pointValues = leaderboard.map((entry) => entry.totalPoints);
   const avgPoints = Math.round(pointValues.reduce((sum, value) => sum + value, 0) / pointValues.length);
   const topPoints = Math.max(...pointValues);
@@ -158,6 +125,7 @@ function buildFallbackSnapshot(
       },
     ],
     leaderboard,
+    profileLeaderboard,
     pointsTrend: [
       { label: "W1", value: Math.round(myEntry.totalPoints * 0.27) },
       { label: "W2", value: Math.round(myEntry.totalPoints * 0.54) },
@@ -193,22 +161,6 @@ function buildFallbackSnapshot(
         format: "number",
       },
     ],
-    projectedRank: {
-      current: myEntry.rank,
-      projected: Math.max(1, myEntry.rank - 1),
-      confidence: seededValue(leagueId, 15, 61, 86),
-    },
-    upcomingEvents: [
-      { id: 1, name: "Weekly quiz", component: "quiz", daysUntil: 2, impact: "High" },
-      { id: 2, name: "Assignment check-in", component: "assignment", daysUntil: 5, impact: "Medium" },
-      { id: 3, name: "Project milestone", component: "project", daysUntil: 8, impact: "Low" },
-    ],
-    calendarMonth: new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" }),
-    calendarDays: Array.from({ length: 30 }, (_, index) => ({
-      day: index + 1,
-      highlighted: [4, 11, 18, 25].includes(index + 1),
-      muted: ![4, 11, 18, 25].includes(index + 1),
-    })),
   };
 }
 
@@ -219,7 +171,7 @@ export const ANALYTICS_API = {
       .filter(
         (l) =>
           /^\d+$/.test(String(l.id)) &&
-          typeof l.my_role === "string" &&
+          l.my_role === "member" &&
           l.my_status === "active",
       )
       .map((l) => ({ id: String(l.id), name: str(l.name, "League") }));
@@ -227,7 +179,7 @@ export const ANALYTICS_API = {
 
   async getSnapshot(leagueId: string, currentUserId: string): Promise<DashboardSnapshot> {
     const session = readLeaguesAuthSession();
-    const [dash, leaderboard, pointsOverTime, teamValue, comparison, projections, events] =
+    const [dash, leaderboard, pointsOverTime, teamValue, comparison] =
       await Promise.all([
         // Router mounted at /analytics, sub-paths are relative to that mount point
         // /dashboard           → /api/v1/leagues/:id/analytics/dashboard
@@ -243,8 +195,6 @@ export const ANALYTICS_API = {
           `/api/v1/leagues/${leagueId}/analytics/analytics/team-value-over-time?interval=week`,
         ),
         get<{ comparison: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/analytics/comparison`),
-        get<{ projections: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/analytics/projections`),
-        get<{ events: JsonRecord[] }>(`/api/v1/leagues/${leagueId}/analytics/events/upcoming?limit=5`),
       ]);
 
     const league = dash.league;
@@ -284,6 +234,7 @@ export const ANALYTICS_API = {
 
     const leaderboardEntries: LeaderboardEntry[] = fullBoard.map((r) => {
       const displayName = str(r.name, "Team");
+      const ownerName = str(r.owner_name, displayName);
       const initials = displayName
         .split(" ")
         .map((w: string) => w[0] ?? "")
@@ -293,6 +244,7 @@ export const ANALYTICS_API = {
       return {
         rank: parseInt(String(r.rank ?? 1)),
         name: displayName,
+        secondaryText: ownerName,
         initials,
         teamId: String(r.id ?? ""),
         ownerId: String(r.owner_id ?? ""),
@@ -301,6 +253,13 @@ export const ANALYTICS_API = {
         isMe: String(r.owner_id) === currentUserId,
       };
     });
+
+    const profileLeaderboard: LeaderboardEntry[] = leaderboardEntries.map((entry) => ({
+      ...entry,
+      name: entry.secondaryText ?? entry.name,
+      secondaryText: entry.name,
+      initials: initialsFromName(entry.secondaryText ?? entry.name),
+    }));
 
     // Points over time
     const mySeries = pointsOverTime.series.filter((r) => String(r.team_id) === myTeamId);
@@ -348,42 +307,15 @@ export const ANALYTICS_API = {
       },
     ];
 
-    // Projections
-    const projs = projections.projections;
-    const myProjIdx = projs.findIndex((p) => String(p.team_id) === myTeamId);
-    const projectedRank: ProjectedRank = {
-      current: myRank,
-      projected: myProjIdx >= 0 ? myProjIdx + 1 : myRank,
-      confidence: myProjIdx >= 0 && num(projs[myProjIdx]?.points_per_day) > 0 ? 74 : 52,
-    };
-
-    // Upcoming events
-    const upcomingEvents: UpcomingEvent[] = events.events.slice(0, 4).map((e, i) => {
-      const days = daysUntil(e.due_date);
-      return {
-        id: i + 1,
-        name: str(e.name, "Assignment"),
-        component: str(e.component, "assignment"),
-        daysUntil: days,
-        impact: impactFromDays(days),
-      };
-    });
-
-    // Calendar
-    const { month, days: calendarDays } = buildCalendar(events.events);
-
     return {
       leagueId,
       leagueName,
       stats,
       leaderboard: leaderboardEntries,
+      profileLeaderboard,
       pointsTrend,
       teamValueTrend,
       comparison: comparisonMetrics,
-      projectedRank,
-      upcomingEvents,
-      calendarMonth: month,
-      calendarDays,
     };
   },
 };

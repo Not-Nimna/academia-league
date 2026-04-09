@@ -10,6 +10,27 @@ async function assertMember(leagueId, userId) {
   return r.rows.length > 0;
 }
 
+async function ensureLeagueTeamsExist(leagueId) {
+  await pool.query(
+    `INSERT INTO teams (league_id, owner_id, name, budget_remaining, settings)
+     SELECT
+       lm.league_id,
+       lm.user_id,
+       CONCAT(COALESCE(NULLIF(u.display_name, ''), u.username, 'Participant'), '''s Team'),
+       l.budget_limit,
+       '{}'::jsonb
+     FROM league_memberships lm
+     JOIN users u ON u.id = lm.user_id
+     JOIN leagues l ON l.id = lm.league_id
+     LEFT JOIN teams t ON t.league_id = lm.league_id AND t.owner_id = lm.user_id
+     WHERE lm.league_id = $1
+       AND lm.role = 'member'
+       AND lm.status = 'active'
+       AND t.id IS NULL`,
+    [leagueId]
+  );
+}
+
 // GET /api/v1/leagues/:leagueId/dashboard
 router.get('/dashboard', verifyToken, async (req, res) => {
   const { leagueId } = req.params;
@@ -17,6 +38,8 @@ router.get('/dashboard', verifyToken, async (req, res) => {
     if (!await assertMember(leagueId, req.user.id)) {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
+
+    await ensureLeagueTeamsExist(leagueId);
 
     const [leagueRes, leaderboardRes, activityRes, upcomingRes, myTeamRes] = await Promise.all([
       pool.query('SELECT * FROM leagues WHERE id = $1', [leagueId]),
@@ -89,6 +112,8 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
 
+    await ensureLeagueTeamsExist(leagueId);
+
     const result = await pool.query(
       `SELECT t.id, t.name, t.budget_remaining,
               u.id as owner_id, u.display_name as owner_name,
@@ -123,6 +148,8 @@ router.get('/analytics/points-over-time', verifyToken, async (req, res) => {
     if (!await assertMember(leagueId, req.user.id)) {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
+
+    await ensureLeagueTeamsExist(leagueId);
 
     const rows = await pool.query(
       `SELECT t.id as team_id, t.name as team_name,
@@ -171,6 +198,8 @@ router.get('/analytics/team-value-over-time', verifyToken, async (req, res) => {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
 
+    await ensureLeagueTeamsExist(leagueId);
+
     // draft baseline: initial team value = sum(cost_at_draft) per team
     const baselineRes = await pool.query(
       `SELECT t.id as team_id, t.name as team_name,
@@ -218,6 +247,8 @@ router.get('/analytics/comparison', verifyToken, async (req, res) => {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
 
+    await ensureLeagueTeamsExist(leagueId);
+
     // optional ?teamIds=1,2,3 filter
     let teamFilter = '';
     const params = [leagueId];
@@ -262,6 +293,8 @@ router.get('/analytics/projections', verifyToken, async (req, res) => {
     if (!await assertMember(leagueId, req.user.id)) {
       return res.status(403).json({ error: 'Not a member of this league' });
     }
+
+    await ensureLeagueTeamsExist(leagueId);
 
     const leagueRes = await pool.query('SELECT end_date FROM leagues WHERE id = $1', [leagueId]);
     if (leagueRes.rows.length === 0) return res.status(404).json({ error: 'League not found' });

@@ -11,12 +11,43 @@ async function getMembership(leagueId, userId) {
   return r.rows[0] || null;
 }
 
+async function ensureTeamForUser(client, leagueId, userId) {
+  const existingTeam = await client.query(
+    'SELECT id FROM teams WHERE league_id = $1 AND owner_id = $2',
+    [leagueId, userId]
+  );
+  if (existingTeam.rows.length > 0) return existingTeam.rows[0];
+
+  const [leagueResult, userResult] = await Promise.all([
+    client.query('SELECT budget_limit FROM leagues WHERE id = $1', [leagueId]),
+    client.query('SELECT display_name, username FROM users WHERE id = $1', [userId]),
+  ]);
+
+  const budgetLimit = leagueResult.rows[0]?.budget_limit ?? 1000.0;
+  const baseName =
+    userResult.rows[0]?.display_name ||
+    userResult.rows[0]?.username ||
+    'Participant';
+
+  const insertedTeam = await client.query(
+    `INSERT INTO teams (league_id, owner_id, name, budget_remaining, settings)
+     VALUES ($1, $2, $3, $4, '{}'::jsonb)
+     RETURNING id, name`,
+    [leagueId, userId, `${baseName}'s Team`, budgetLimit]
+  );
+
+  return insertedTeam.rows[0];
+}
+
 async function createMembershipForUser(client, leagueId, userId) {
   const existing = await client.query(
     'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
     [leagueId, userId]
   );
-  if (existing.rows.length > 0) return;
+  if (existing.rows.length > 0) {
+    await ensureTeamForUser(client, leagueId, userId);
+    return;
+  }
 
   const league = await client.query('SELECT * FROM leagues WHERE id = $1', [leagueId]);
   const l = league.rows[0];
@@ -37,6 +68,8 @@ async function createMembershipForUser(client, leagueId, userId) {
      VALUES ($1, $2, 'member', 'active', $3)`,
     [leagueId, userId, playerId]
   );
+
+  await ensureTeamForUser(client, leagueId, userId);
 }
 
 async function acceptInvite(client, invite, userId) {
@@ -56,7 +89,8 @@ router.get('/invitations', verifyToken, async (req, res) => {
 
     const result = await pool.query(
       `SELECT i.*, l.name as league_name, l.description as league_description,
-              u.display_name as invited_by_name
+              u.display_name as invited_by_name,
+              (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count
        FROM invitations i
        JOIN leagues l ON l.id = i.league_id
        JOIN users u ON u.id = i.invited_by
@@ -361,11 +395,20 @@ router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (re
 router.get('/', verifyToken, async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT l.*, lm.role as my_role, lm.status as my_status,
+      `SELECT l.*, lm.role as my_role,
+              COALESCE(lm.status, jr.status) as my_status,
               (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count,
               (SELECT COUNT(*) FROM teams WHERE league_id = l.id) as team_count
        FROM leagues l
        LEFT JOIN league_memberships lm ON lm.league_id = l.id AND lm.user_id = $1
+       LEFT JOIN LATERAL (
+         SELECT status
+           FROM league_join_requests
+          WHERE league_id = l.id
+            AND requester_id = $1
+          ORDER BY created_at DESC
+          LIMIT 1
+       ) jr ON TRUE
        ORDER BY l.created_at DESC`,
       [req.user.id]
     );

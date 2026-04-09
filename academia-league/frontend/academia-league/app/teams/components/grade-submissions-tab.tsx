@@ -1,5 +1,6 @@
 'use client'
 
+import Link from "next/link";
 import { useState } from 'react'
 import { Paperclip, Eye, Edit, Trash2 } from 'lucide-react'
 import { Badge } from "@/app/leagues/components/ui/badge";
@@ -23,6 +24,7 @@ import {
   mockGradeSubmissions,
   mockRoster,
 } from '@/lib/features/leagues/data/mock'
+import { TEAMS_ROUTES } from '@/lib/features/teams/constants'
 
 /**
  * GradeSubmissionsTab - Student grade submission management
@@ -182,7 +184,12 @@ export function GradeSubmissionsTab() {
                                     {teamSubmissions.map((submission, idx) => (
                                         <TableRow key={`${submission.id}-${idx}`}>
                                             <TableCell className="px-6">
-                                                <span className="font-medium text-slate-900">{submission.playerName}</span>
+                                                <Link
+                                                    href={TEAMS_ROUTES.playerDetail(submission.playerId)}
+                                                    className="font-medium text-slate-900 transition-colors hover:text-sky-600"
+                                                >
+                                                    {submission.playerName}
+                                                </Link>
                                             </TableCell>
                                             <TableCell>
                                                 <div>

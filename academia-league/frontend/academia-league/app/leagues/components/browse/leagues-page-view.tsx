@@ -16,6 +16,9 @@ import { LeagueFiltersSidebar } from "./league-filters-sidebar";
 import { PendingInvitesPanel } from "./pending-invites-panel";
 import { useLeaguesBrowseState } from "@/lib/features/leagues";
 
+const ADMIN_CREATE_LEAGUE_BUTTON_CLASSNAME =
+  "h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe]";
+
 function AdminLeaguesView() {
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(true);
@@ -87,7 +90,7 @@ function AdminLeaguesView() {
           </div>
 
           <Button
-            className="h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe]"
+            className={ADMIN_CREATE_LEAGUE_BUTTON_CLASSNAME}
             onClick={() => setShowCreateLeagueDialog(true)}
             type="button"
           >
@@ -106,7 +109,7 @@ function AdminLeaguesView() {
               drafting, and verification.
             </p>
             <Button
-              className="mt-5 h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium text-white hover:bg-[#3b7fbe]"
+              className={`mt-5 ${ADMIN_CREATE_LEAGUE_BUTTON_CLASSNAME}`}
               onClick={() => setShowCreateLeagueDialog(true)}
               type="button"
             >

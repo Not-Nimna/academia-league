@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { LEAGUES_SESSION_UPDATED_EVENT } from "@/lib/features/leagues/api";
 import {
   fetchNotifications,
   markNotificationRead,
@@ -40,6 +41,28 @@ export function useNotifications(): UseNotificationsResult {
 
   useEffect(() => {
     void load();
+  }, [load]);
+
+  useEffect(() => {
+    const handleWindowFocus = () => {
+      void load();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    };
+
+    window.addEventListener("focus", handleWindowFocus);
+    window.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
+
+    return () => {
+      window.removeEventListener("focus", handleWindowFocus);
+      window.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(LEAGUES_SESSION_UPDATED_EVENT, handleWindowFocus);
+    };
   }, [load]);
 
   const handleMarkAsRead = useCallback(

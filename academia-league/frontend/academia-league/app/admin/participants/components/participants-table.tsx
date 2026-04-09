@@ -25,7 +25,6 @@ import type { Participant } from '@/lib/features/leagues/types'
 interface ParticipantsTableProps {
   participants: Participant[]
   isLoading: boolean
-  onRoleChange: (participant: Participant, role: Participant['role']) => void
   onStatusChange: (participant: Participant, status: Participant['status']) => void
   onRemove: (participant: Participant) => void
 }
@@ -50,7 +49,6 @@ function getStatusTone(status: Participant['status']) {
 export function ParticipantsTable({
   participants,
   isLoading,
-  onRoleChange,
   onStatusChange,
   onRemove,
 }: ParticipantsTableProps) {
@@ -122,21 +120,15 @@ export function ParticipantsTable({
                   </TableCell>
 
                   <TableCell className="py-3.5">
-                    <Select
-                      value={participant.role}
-                      onValueChange={(value) =>
-                        onRoleChange(participant, value as Participant['role'])
+                    <span
+                      className={
+                        participant.role === 'admin'
+                          ? 'inline-flex rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700'
+                          : 'inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600'
                       }
                     >
-                      <SelectTrigger className="h-8 w-[120px] rounded-[10px] border-[#e7e1d6] bg-[#f7f3ea] text-xs font-semibold text-slate-600 shadow-none">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="admin">Admin</SelectItem>
-                        <SelectItem value="moderator">Moderator</SelectItem>
-                        <SelectItem value="member">Member</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      {participant.role === 'admin' ? 'League admin' : 'Member'}
+                    </span>
                   </TableCell>
 
                   <TableCell className="py-3.5">
