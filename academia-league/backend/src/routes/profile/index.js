@@ -33,9 +33,9 @@ const USER_PROFILE_SELECT = `
     u.year,
     u.bio,
     (COALESCE(up.email_notifications, TRUE) OR COALESCE(up.push_notifications, TRUE)) AS notifications_enabled,
-    COALESCE(up.profile_private, FALSE) AS profile_private,
-    COALESCE(up.show_gpa_on_profile, TRUE) AS show_gpa_on_profile,
-    COALESCE(up.allow_league_invitations, TRUE) AS allow_league_invitations,
+    u.profile_private,
+    u.show_gpa_on_profile,
+    u.allow_league_invitations,
     u.selected_mode,
     u.created_at
   FROM users u
@@ -56,7 +56,7 @@ function formatInvalidCourseMessage(invalidCourses) {
 }
 
 async function getUserById(userId, db = pool) {
-  const result = await db.query(`${USER_PROFILE_SELECT} WHERE id = $1`, [userId]);
+  const result = await db.query(`${USER_PROFILE_SELECT} WHERE u.id = $1`, [userId]);
   return result.rows[0] || null;
 }
 
@@ -327,8 +327,11 @@ router.patch('/me', verifyToken, async (req, res) => {
               display_name = COALESCE($3, display_name),
               major = COALESCE($4, major),
               university = COALESCE($5, university),
-              bio = COALESCE($6, bio)
-        WHERE id = $7`,
+              bio = COALESCE($6, bio),
+              profile_private = COALESCE($7, profile_private),
+              show_gpa_on_profile = COALESCE($8, show_gpa_on_profile),
+              allow_league_invitations = COALESCE($9, allow_league_invitations)
+        WHERE id = $10`,
       [
         username || null,
         email || null,
@@ -336,6 +339,9 @@ router.patch('/me', verifyToken, async (req, res) => {
         major === undefined ? null : major || null,
         university === undefined ? null : university || null,
         bio === undefined ? null : bio || null,
+        profilePrivate === undefined ? null : profilePrivate,
+        showGpaOnProfile === undefined ? null : showGpaOnProfile,
+        allowLeagueInvitations === undefined ? null : allowLeagueInvitations,
         req.user.id,
       ],
     );
@@ -344,17 +350,11 @@ router.patch('/me', verifyToken, async (req, res) => {
       `UPDATE user_preferences
           SET email_notifications = COALESCE($1, email_notifications),
               push_notifications = COALESCE($2, push_notifications),
-              profile_private = COALESCE($3, profile_private),
-              show_gpa_on_profile = COALESCE($4, show_gpa_on_profile),
-              allow_league_invitations = COALESCE($5, allow_league_invitations),
               updated_at = NOW()
-        WHERE user_id = $6`,
+        WHERE user_id = $3`,
       [
         notificationsEnabled === undefined ? null : notificationsEnabled,
         notificationsEnabled === undefined ? null : notificationsEnabled,
-        profilePrivate === undefined ? null : profilePrivate,
-        showGpaOnProfile === undefined ? null : showGpaOnProfile,
-        allowLeagueInvitations === undefined ? null : allowLeagueInvitations,
         req.user.id,
       ],
     );

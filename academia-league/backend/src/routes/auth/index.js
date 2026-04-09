@@ -25,9 +25,9 @@ const USER_PROFILE_SELECT = `
     u.year,
     u.bio,
     (COALESCE(up.email_notifications, TRUE) OR COALESCE(up.push_notifications, TRUE)) AS notifications_enabled,
-    COALESCE(up.profile_private, FALSE) AS profile_private,
-    COALESCE(up.show_gpa_on_profile, TRUE) AS show_gpa_on_profile,
-    COALESCE(up.allow_league_invitations, TRUE) AS allow_league_invitations,
+    u.profile_private,
+    u.show_gpa_on_profile,
+    u.allow_league_invitations,
     u.selected_mode,
     u.created_at
   FROM users u
@@ -93,7 +93,7 @@ function toUserPayload(user, courses = []) {
 }
 
 async function getUserById(userId, db = pool) {
-  const result = await db.query(`${USER_PROFILE_SELECT} WHERE id = $1`, [userId]);
+  const result = await db.query(`${USER_PROFILE_SELECT} WHERE u.id = $1`, [userId]);
   return result.rows[0] || null;
 }
 
@@ -107,7 +107,7 @@ function buildAccessToken(user) {
 
 function buildRefreshToken(userId) {
   return jwt.sign(
-    { id: userId, type: 'refresh' },
+    { id: userId, type: 'refresh', jti: crypto.randomUUID() },
     getJwtSecret(),
     { expiresIn: REFRESH_TOKEN_TTL },
   );
