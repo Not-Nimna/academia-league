@@ -1,6 +1,6 @@
 # seng513-202601-pg-6
 
-Academia League is a full-stack project with:
+Academia League is a full-stack project with :
 
 - a PostgreSQL database
 - an Express backend API
