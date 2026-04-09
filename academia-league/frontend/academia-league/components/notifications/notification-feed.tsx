@@ -1,10 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 
-import { Button } from "@/app/leagues/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
-import { Input } from "@/app/leagues/components/ui/input";
+import { ACTIVITY_ROUTES } from "@/lib/features/activity/constants";
 import {
   NOTIFICATION_STATUS_FILTERS,
   NOTIFICATION_TYPE_FILTERS,
@@ -13,9 +12,14 @@ import {
   filterNotifications,
   formatNotificationDate,
   notificationTypeLabel,
+  type UseNotificationsResult,
 } from "@/lib/features/notifications/hooks";
 import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
-import type { NotificationType } from "@/lib/features/notifications/types";
+import type { Notification, NotificationType } from "@/lib/features/notifications/types";
+
+const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS.filter(
+  (f) => f.value === "all" || f.value === "grades",
+);
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
   const className = "h-5 w-5 shrink-0";
@@ -111,39 +115,109 @@ function NotificationTypeIcon({ type }: { type: NotificationType }) {
   }
 }
 
-const chipBase =
-  "rounded-full border px-3.5 py-2 text-sm font-medium transition-colors";
-const chipActive = "border-[#458bd1] bg-[#458bd1] text-white";
-const chipInactive =
-  "border-[#ddd5c6] bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900";
+const chipBase = "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors";
+const chipActive = "border-primary bg-primary text-primary-foreground";
+const chipInactive = "border-border bg-background text-muted-foreground hover:bg-accent hover:text-accent-foreground";
+const cardShell = "rounded-xl border bg-card p-4 shadow-sm";
+
+export type NotificationFeedVariant = "notifications" | "activity";
+
+function NotificationFeedItem({
+  notification,
+  feedVariant,
+  markAsRead,
+}: {
+  notification: Notification;
+  feedVariant: NotificationFeedVariant;
+  markAsRead: (id: string) => void;
+}) {
+  const shellClass = `${cardShell} transition-colors ${!notification.isRead ? "border-primary/40 bg-accent/30" : ""}${feedVariant === "activity" ? " block hover:bg-accent/15" : ""}`;
+
+  const body = (
+    <div className="flex items-start gap-4">
+      <div className="mt-0.5">
+        <NotificationTypeIcon type={notification.type} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="mb-1 flex flex-wrap items-center gap-2">
+          <span className={`font-semibold ${notification.type === "grade_approved" ? "text-emerald-600" : notification.type === "grade_rejected" ? "text-red-600" : "text-foreground"}`}>
+            {notification.title}
+          </span>
+          {!notification.isRead ? <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="Unread" /> : null}
+          <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+            {notificationTypeLabel(notification.type)}
+          </span>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">{notification.message}</p>
+        {!notification.isRead ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.preventDefault();
+              void markAsRead(notification.id);
+            }}
+            className="mt-2 p-0 text-sm font-medium text-primary underline-offset-2 hover:underline"
+          >
+            Mark as read
+          </button>
+        ) : null}
+      </div>
+      <time className="whitespace-nowrap text-xs text-muted-foreground" dateTime={notification.createdAt}>
+        {formatNotificationDate(notification.createdAt)}
+      </time>
+    </div>
+  );
+
+  if (feedVariant === "activity") {
+    return (
+      <Link href={ACTIVITY_ROUTES.submission(notification.id)} className={shellClass}>
+        {body}
+      </Link>
+    );
+  }
+
+  return <article className={shellClass}>{body}</article>;
+}
 
 export interface NotificationFeedProps {
   title?: string;
   description?: string;
   loadingMessage?: string;
   emptyMessage?: string;
+  /** When set, load feed from this hook instead of the global notification inbox. */
+  useInbox?: () => UseNotificationsResult;
+  feedVariant?: NotificationFeedVariant;
 }
 
-export function NotificationFeed({
+type NotificationFeedBodyProps = Omit<NotificationFeedProps, "useInbox"> & {
+  inbox: UseNotificationsResult;
+};
+
+function NotificationFeedBody({
   title = "Notifications",
   description = "Stay up to date with all your league notifications",
   loadingMessage = "Loading notifications...",
   emptyMessage = 'No notifications match your search or filters. Try clearing filters or changing the status to "All".',
-}: NotificationFeedProps) {
-  const { notifications, isLoading, error, refetch, markAsRead } =
-    useNotificationInbox();
+  feedVariant = "notifications",
+  inbox,
+}: NotificationFeedBodyProps) {
+  const { notifications, isLoading, error, refetch, markAsRead } = inbox;
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<(typeof NOTIFICATION_TYPE_FILTERS)[number]["value"]>("all");
   const [statusFilter, setStatusFilter] = useState<(typeof NOTIFICATION_STATUS_FILTERS)[number]["value"]>("all");
+
+  const typeFilters =
+    feedVariant === "activity" ? ACTIVITY_TYPE_FILTERS : NOTIFICATION_TYPE_FILTERS;
 
   const filtered = useMemo(
     () =>
       filterNotifications(notifications, {
         searchQuery,
         typeFilter,
-        statusFilter,
+        statusFilter:
+          feedVariant === "activity" ? "all" : statusFilter,
       }),
-    [notifications, searchQuery, typeFilter, statusFilter],
+    [notifications, searchQuery, typeFilter, statusFilter, feedVariant],
   );
 
   if (isLoading) {
@@ -162,118 +236,108 @@ export function NotificationFeed({
   }
 
   return (
-    <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
-      <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="space-y-6">
-          <div className="space-y-2">
-            <h1 className="text-[2.35rem] font-semibold tracking-[-0.05em] text-slate-950">
-              {title}
-            </h1>
-            <p className="text-lg leading-8 text-slate-500">{description}</p>
-          </div>
+    <div className="mx-auto max-w-4xl p-6">
+      <h1 className="mb-2 text-2xl font-bold text-foreground">{title}</h1>
+      <p className="mb-6 text-muted-foreground">{description}</p>
 
-          <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-38px_rgba(15,23,42,0.22)]">
-            <CardHeader className="gap-4 border-b border-slate-200/80 px-6 py-6">
-              <CardTitle className="text-xl tracking-[-0.03em] text-slate-900">
-                Filter Notifications
-              </CardTitle>
-              <div className="relative min-w-[200px] flex-1">
-                <span
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-                  aria-hidden
-                >
-                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                    <circle cx="11" cy="11" r="8" />
-                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                  </svg>
-                </span>
-                <Input
-                  type="search"
-                  placeholder="Search notifications..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="h-12 rounded-[18px] border-[#ddd5c6] bg-white pl-10 pr-3 text-sm text-slate-900 shadow-sm placeholder:text-slate-400"
-                  aria-label="Search notifications"
-                />
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-5 px-6 py-6">
-              <div>
-                <span className="mb-3 block text-sm font-medium text-slate-500">Type</span>
-                <div className="flex flex-wrap gap-2">
-                  {NOTIFICATION_TYPE_FILTERS.map((filter) => (
-                    <button key={filter.value} type="button" onClick={() => setTypeFilter(filter.value)} className={`${chipBase} ${typeFilter === filter.value ? chipActive : chipInactive}`}>
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div>
-                <span className="mb-3 block text-sm font-medium text-slate-500">Status</span>
-                <div className="flex flex-wrap gap-2">
-                  {NOTIFICATION_STATUS_FILTERS.map((filter) => (
-                    <button key={filter.value} type="button" onClick={() => setStatusFilter(filter.value)} className={`${chipBase} ${statusFilter === filter.value ? chipActive : chipInactive}`}>
-                      {filter.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <div className="space-y-4">
-            {filtered.length === 0 ? (
-              <div
-                className="rounded-[28px] border border-[#ddd5c6] bg-white/92 px-6 py-12 text-center text-sm text-slate-500 shadow-sm"
-                role="status"
-              >
-                {emptyMessage}
-              </div>
-            ) : null}
-            {filtered.map((notification) => (
-              <article
-                key={notification.id}
-                className={`rounded-[24px] border px-5 py-5 shadow-[0_18px_50px_-38px_rgba(15,23,42,0.2)] transition-colors ${
-                  !notification.isRead
-                    ? "border-sky-200 bg-sky-50/65"
-                    : "border-[#ddd5c6] bg-white/92"
-                }`}
-              >
-                <div className="flex items-start gap-4">
-                  <div className="mt-0.5">
-                    <NotificationTypeIcon type={notification.type} />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span className={`font-semibold ${notification.type === "grade_approved" ? "text-emerald-600" : notification.type === "grade_rejected" ? "text-red-600" : "text-slate-900"}`}>
-                        {notification.title}
-                      </span>
-                      {!notification.isRead ? <span className="h-2 w-2 shrink-0 rounded-full bg-[#458bd1]" aria-label="Unread" /> : null}
-                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-500">
-                        {notificationTypeLabel(notification.type)}
-                      </span>
-                    </div>
-                    <p className="text-sm leading-7 text-slate-500">{notification.message}</p>
-                    {!notification.isRead ? (
-                      <Button
-                        type="button"
-                        variant="link"
-                        onClick={() => void markAsRead(notification.id)}
-                        className="mt-2 h-auto p-0 text-sm font-medium text-sky-600"
-                      >
-                        Mark as read
-                      </Button>
-                    ) : null}
-                  </div>
-                  <time className="whitespace-nowrap text-xs text-slate-400" dateTime={notification.createdAt}>
-                    {formatNotificationDate(notification.createdAt)}
-                  </time>
-                </div>
-              </article>
-            ))}
+      <div className={`${cardShell} mb-6`}>
+        <div className="mb-4 flex flex-wrap items-center gap-4">
+          <div className="relative min-w-[200px] flex-1">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden>
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </span>
+            <input
+              type="search"
+              placeholder={
+                feedVariant === "activity"
+                  ? "Search activity..."
+                  : "Search notifications..."
+              }
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full rounded-md border border-input bg-input py-2 pl-9 pr-3 text-sm"
+              aria-label={
+                feedVariant === "activity"
+                  ? "Search activity"
+                  : "Search notifications"
+              }
+            />
           </div>
         </div>
+
+        <div className="space-y-4">
+          <div>
+            <span className="mb-2 block text-sm text-muted-foreground">Type:</span>
+            <div className="flex flex-wrap gap-2">
+              {typeFilters.map((filter) => (
+                <button key={filter.value} type="button" onClick={() => setTypeFilter(filter.value)} className={`${chipBase} ${typeFilter === filter.value ? chipActive : chipInactive}`}>
+                  {filter.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          {feedVariant === "notifications" ? (
+            <div>
+              <span className="mb-2 block text-sm text-muted-foreground">Status:</span>
+              <div className="flex flex-wrap gap-2">
+                {NOTIFICATION_STATUS_FILTERS.map((filter) => (
+                  <button key={filter.value} type="button" onClick={() => setStatusFilter(filter.value)} className={`${chipBase} ${statusFilter === filter.value ? chipActive : chipInactive}`}>
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {filtered.length === 0 ? (
+          <p className={`${cardShell} text-center text-sm text-muted-foreground`} role="status">
+            {emptyMessage}
+          </p>
+        ) : null}
+        {filtered.map((notification) => (
+          <NotificationFeedItem
+            key={notification.id}
+            notification={notification}
+            feedVariant={feedVariant}
+            markAsRead={markAsRead}
+          />
+        ))}
       </div>
     </div>
   );
+}
+
+function NotificationFeedDefaultInbox(
+  props: Omit<NotificationFeedProps, "useInbox">,
+) {
+  const inbox = useNotificationInbox();
+  return <NotificationFeedBody {...props} inbox={inbox} />;
+}
+
+function NotificationFeedCustomInbox({
+  useInbox,
+  ...rest
+}: Omit<NotificationFeedProps, "useInbox"> & {
+  useInbox: () => UseNotificationsResult;
+}) {
+  const inbox = useInbox();
+  return <NotificationFeedBody {...rest} inbox={inbox} />;
+}
+
+export function NotificationFeed({
+  useInbox: useInboxProp,
+  ...props
+}: NotificationFeedProps) {
+  if (useInboxProp) {
+    return (
+      <NotificationFeedCustomInbox {...props} useInbox={useInboxProp} />
+    );
+  }
+  return <NotificationFeedDefaultInbox {...props} />;
 }

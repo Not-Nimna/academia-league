@@ -34,6 +34,7 @@ function mapSubmissionRow(row) {
     reviewer_name: row.reviewer_name,
     derived_grade: deriveGrade(row.raw_score),
     league_id: row.league_id,
+    league_name: row.league_name ?? null,
   };
 }
 
@@ -45,10 +46,12 @@ const SUBMISSION_LIST_SELECT = `SELECT s.*,
             p.course AS course_code,
             p.display_name AS player_display_name,
             submitter.display_name AS submitter_name,
-            reviewer.display_name AS reviewer_name
+            reviewer.display_name AS reviewer_name,
+            lg.name AS league_name
        FROM submissions s
        JOIN assignments a ON a.id = s.assignment_id
        JOIN players p ON p.id = s.player_id
+       JOIN leagues lg ON lg.id = a.league_id
        LEFT JOIN users submitter ON submitter.id = s.submitted_by
        LEFT JOIN users reviewer ON reviewer.id = s.reviewed_by`;
 
