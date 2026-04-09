@@ -1,6 +1,7 @@
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import type { AuthMode, AuthenticatedSession, AuthTokenResponse, BasicApiMessage, ForgotPasswordResponse, RegisterUserInput, UserModeResponse } from "@/lib/features/auth/types";
 import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
+import { validateCourseSelection } from "@/lib/features/courses/api";
 import { clearLeaguesSession, normalizeBackendUser, persistLeaguesSession, readLeaguesAuthSession } from "@/lib/features/leagues/api";
 
 function apiUrl(path: string): string {
@@ -385,13 +386,14 @@ export async function getParticipantOnboardingState() {
 }
 
 export async function saveParticipantCourses(courses: string[]) {
+  const validatedCourses = await validateCourseSelection(courses);
   const session = readLeaguesAuthSession();
   if (session && !session.token) {
-    return syncLocalSessionState("participant", { courses });
+    return syncLocalSessionState("participant", { courses: validatedCourses });
   }
 
   const payload = await putAuthRequest<UserModeResponse>("/api/v1/users/me/courses", {
-    courses,
+    courses: validatedCourses,
   });
 
   return syncStoredSessionFromUserModePayload(payload);
@@ -399,17 +401,18 @@ export async function saveParticipantCourses(courses: string[]) {
 
 export async function saveParticipantSetup(input: { courses: string[]; major: string }) {
   const session = readLeaguesAuthSession();
+  const validatedCourses = await validateCourseSelection(input.courses);
   const major = input.major.trim();
 
   if (session && !session.token) {
     return syncLocalSessionState("participant", {
-      courses: input.courses,
+      courses: validatedCourses,
       major,
     });
   }
 
   const payload = await putAuthRequest<UserModeResponse>("/api/v1/users/me/courses", {
-    courses: input.courses,
+    courses: validatedCourses,
     major,
   });
 

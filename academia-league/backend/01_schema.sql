@@ -254,6 +254,9 @@ CREATE TABLE user_preferences (
   user_id             INTEGER      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   email_notifications BOOLEAN      NOT NULL DEFAULT TRUE,
   push_notifications  BOOLEAN      NOT NULL DEFAULT TRUE,
+  profile_private     BOOLEAN      NOT NULL DEFAULT FALSE,
+  show_gpa_on_profile BOOLEAN      NOT NULL DEFAULT TRUE,
+  allow_league_invitations BOOLEAN NOT NULL DEFAULT TRUE,
   theme               VARCHAR(20)  NOT NULL DEFAULT 'light'
                         CHECK (theme IN ('light', 'dark', 'system')),
   created_at          TIMESTAMPTZ  NOT NULL DEFAULT NOW(),

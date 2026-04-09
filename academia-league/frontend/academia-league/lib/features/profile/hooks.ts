@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
+import { normalizeCourseList } from "@/lib/features/courses/utils";
 import {
   getProfileUser,
   removeProfileAvatar,
@@ -133,9 +134,7 @@ export function useProfileSettings() {
   };
 
   const handleSaveCourses = async () => {
-    const normalizedCourses = courses
-      .map((course) => course.trim())
-      .filter((course, index, list) => course && list.indexOf(course) === index);
+    const normalizedCourses = normalizeCourseList(courses);
 
     if (normalizedCourses.length === 0) {
       setCoursesErrorMessage("Add at least one course before saving.");

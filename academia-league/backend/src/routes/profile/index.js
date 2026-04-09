@@ -22,23 +22,24 @@ const avatarUpload = multer({
 
 const USER_PROFILE_SELECT = `
   SELECT
-    id,
-    username,
-    email,
-    role,
-    display_name,
-    avatar_url,
-    major,
-    university,
-    year,
-    bio,
-    notifications_enabled,
-    profile_private,
-    show_gpa_on_profile,
-    allow_league_invitations,
-    selected_mode,
-    created_at
-  FROM users
+    u.id,
+    u.username,
+    u.email,
+    u.role,
+    u.display_name,
+    u.avatar_url,
+    u.major,
+    u.university,
+    u.year,
+    u.bio,
+    (COALESCE(up.email_notifications, TRUE) OR COALESCE(up.push_notifications, TRUE)) AS notifications_enabled,
+    COALESCE(up.profile_private, FALSE) AS profile_private,
+    COALESCE(up.show_gpa_on_profile, TRUE) AS show_gpa_on_profile,
+    COALESCE(up.allow_league_invitations, TRUE) AS allow_league_invitations,
+    u.selected_mode,
+    u.created_at
+  FROM users u
+  LEFT JOIN user_preferences up ON up.user_id = u.id
 `;
 
 function normalizeSelectedMode(selectedMode) {
@@ -52,32 +53,6 @@ function formatInvalidCourseMessage(invalidCourses) {
 
   const preview = invalidCourses.slice(0, 3).join(', ');
   return `Courses must be selected from the University of Calgary catalog. Invalid: ${preview}`;
-}
-
-function normalizeYear(year) {
-  if (year === undefined) {
-    return undefined;
-  }
-
-  const normalizedYear = String(year || '').trim().toLowerCase();
-  if (!normalizedYear) {
-    return null;
-  }
-
-  const allowedYears = new Set([
-    'freshman',
-    'sophomore',
-    'junior',
-    'senior',
-    'graduate',
-    'faculty',
-  ]);
-
-  if (!allowedYears.has(normalizedYear)) {
-    throw new Error('Year must be one of freshman, sophomore, junior, senior, graduate, or faculty');
-  }
-
-  return normalizedYear;
 }
 
 async function getUserById(userId, db = pool) {
@@ -95,6 +70,15 @@ async function getUserCourses(userId, db = pool) {
   );
 
   return result.rows.map((row) => row.course_name);
+}
+
+async function ensureUserPreferencesRow(userId, db = pool) {
+  await db.query(
+    `INSERT INTO user_preferences (user_id)
+     VALUES ($1)
+     ON CONFLICT (user_id) DO NOTHING`,
+    [userId],
+  );
 }
 
 function toUserPayload(user, courses) {
@@ -139,6 +123,7 @@ async function buildProfileResponse(userId, db = pool) {
 // GET /api/v1/profiles/me
 router.get('/me', verifyToken, async (req, res) => {
   try {
+    await ensureUserPreferencesRow(req.user.id);
     const payload = await buildProfileResponse(req.user.id);
     if (!payload) {
       return res.status(404).json({ error: 'User not found' });
@@ -185,6 +170,7 @@ router.patch('/me/mode', verifyToken, async (req, res) => {
 // GET /api/v1/profiles/me/courses
 router.get('/me/courses', verifyToken, async (req, res) => {
   try {
+    await ensureUserPreferencesRow(req.user.id);
     const payload = await buildProfileResponse(req.user.id);
     if (!payload) {
       return res.status(404).json({ error: 'User not found' });
@@ -290,15 +276,6 @@ router.patch('/me', verifyToken, async (req, res) => {
       ? Boolean(req.body.allowLeagueInvitations)
       : undefined;
 
-  let year;
-  try {
-    year = normalizeYear(req.body?.year);
-  } catch (error) {
-    return res.status(400).json({
-      error: error instanceof Error ? error.message : 'Invalid year value',
-    });
-  }
-
   if (username !== undefined && !username) {
     return res.status(400).json({ error: 'Username cannot be empty' });
   }
@@ -341,6 +318,8 @@ router.patch('/me', verifyToken, async (req, res) => {
       }
     }
 
+    await ensureUserPreferencesRow(req.user.id, client);
+
     await client.query(
       `UPDATE users
           SET username = COALESCE($1, username),
@@ -348,21 +327,30 @@ router.patch('/me', verifyToken, async (req, res) => {
               display_name = COALESCE($3, display_name),
               major = COALESCE($4, major),
               university = COALESCE($5, university),
-              year = COALESCE($6, year),
-              bio = COALESCE($7, bio),
-              notifications_enabled = COALESCE($8, notifications_enabled),
-              profile_private = COALESCE($9, profile_private),
-              show_gpa_on_profile = COALESCE($10, show_gpa_on_profile),
-              allow_league_invitations = COALESCE($11, allow_league_invitations)
-        WHERE id = $12`,
+              bio = COALESCE($6, bio)
+        WHERE id = $7`,
       [
         username || null,
         email || null,
         displayName === undefined ? null : displayName || null,
         major === undefined ? null : major || null,
         university === undefined ? null : university || null,
-        year === undefined ? null : year,
         bio === undefined ? null : bio || null,
+        req.user.id,
+      ],
+    );
+
+    await client.query(
+      `UPDATE user_preferences
+          SET email_notifications = COALESCE($1, email_notifications),
+              push_notifications = COALESCE($2, push_notifications),
+              profile_private = COALESCE($3, profile_private),
+              show_gpa_on_profile = COALESCE($4, show_gpa_on_profile),
+              allow_league_invitations = COALESCE($5, allow_league_invitations),
+              updated_at = NOW()
+        WHERE user_id = $6`,
+      [
+        notificationsEnabled === undefined ? null : notificationsEnabled,
         notificationsEnabled === undefined ? null : notificationsEnabled,
         profilePrivate === undefined ? null : profilePrivate,
         showGpaOnProfile === undefined ? null : showGpaOnProfile,

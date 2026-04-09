@@ -14,23 +14,24 @@ const GENERIC_PASSWORD_RESET_MESSAGE =
   'If an account exists for that email, a reset link has been generated.';
 const USER_PROFILE_SELECT = `
   SELECT
-    id,
-    username,
-    email,
-    role,
-    display_name,
-    avatar_url,
-    major,
-    university,
-    year,
-    bio,
-    notifications_enabled,
-    profile_private,
-    show_gpa_on_profile,
-    allow_league_invitations,
-    selected_mode,
-    created_at
-  FROM users
+    u.id,
+    u.username,
+    u.email,
+    u.role,
+    u.display_name,
+    u.avatar_url,
+    u.major,
+    u.university,
+    u.year,
+    u.bio,
+    (COALESCE(up.email_notifications, TRUE) OR COALESCE(up.push_notifications, TRUE)) AS notifications_enabled,
+    COALESCE(up.profile_private, FALSE) AS profile_private,
+    COALESCE(up.show_gpa_on_profile, TRUE) AS show_gpa_on_profile,
+    COALESCE(up.allow_league_invitations, TRUE) AS allow_league_invitations,
+    u.selected_mode,
+    u.created_at
+  FROM users u
+  LEFT JOIN user_preferences up ON up.user_id = u.id
 `;
 
 function normalizeEmail(email) {
@@ -217,6 +218,13 @@ router.post('/register', async (req, res) => {
         major || null,
         selectedMode,
       ],
+    );
+
+    await client.query(
+      `INSERT INTO user_preferences (user_id)
+       VALUES ($1)
+       ON CONFLICT (user_id) DO NOTHING`,
+      [createdUser.rows[0].id],
     );
 
     const session = await createSessionForUser(createdUser.rows[0].id, client);

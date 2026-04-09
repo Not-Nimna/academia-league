@@ -8,7 +8,10 @@ const MAX_SEARCH_LIMIT = 25;
 let courseCatalogCache = null;
 
 function normalizeWhitespace(value) {
-  return String(value || '').replace(/\s+/g, ' ').trim();
+  return String(value || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function normalizeCourseKey(value) {

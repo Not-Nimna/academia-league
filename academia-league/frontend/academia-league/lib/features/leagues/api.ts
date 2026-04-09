@@ -106,6 +106,20 @@ function deriveSemester(value: unknown) {
 }
 
 export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undefined): User {
+  const rawSettings =
+    typeof rawUser?.settings === 'object' && rawUser.settings !== null
+      ? (rawUser.settings as Partial<User['settings']>)
+      : undefined
+  const rawNotifications =
+    typeof rawSettings?.notifications === 'object' && rawSettings.notifications !== null
+      ? (rawSettings.notifications as Partial<User['settings']['notifications']>)
+      : undefined
+
+  const nestedNotificationsEnabled =
+    rawNotifications &&
+    Object.values(rawNotifications).some((value) => typeof value === 'boolean')
+      ? Object.values(rawNotifications).some((value) => value === true)
+      : undefined
   const displayName =
     typeof rawUser?.display_name === 'string'
       ? rawUser.display_name
@@ -119,18 +133,23 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
 
   const notificationsEnabled = normalizeBoolean(
     rawUser?.notifications_enabled ?? rawUser?.notificationsEnabled,
-    true,
+    nestedNotificationsEnabled ?? true,
   )
-  const showProfilePublicly = !normalizeBoolean(
-    rawUser?.profile_private ?? rawUser?.profilePrivate,
-    false,
-  )
+  const showProfilePublicly =
+    typeof rawUser?.profile_private === 'boolean' ||
+    typeof rawUser?.profilePrivate === 'boolean'
+      ? !normalizeBoolean(rawUser?.profile_private ?? rawUser?.profilePrivate, false)
+      : normalizeBoolean(rawSettings?.showProfilePublicly, true)
   const showGpaOnProfile = normalizeBoolean(
-    rawUser?.show_gpa_on_profile ?? rawUser?.showGpaOnProfile,
+    rawUser?.show_gpa_on_profile ??
+      rawUser?.showGpaOnProfile ??
+      rawSettings?.showGpaOnProfile,
     true,
   )
   const allowLeagueInvitations = normalizeBoolean(
-    rawUser?.allow_league_invitations ?? rawUser?.allowLeagueInvitations,
+    rawUser?.allow_league_invitations ??
+      rawUser?.allowLeagueInvitations ??
+      rawSettings?.allowLeagueInvitations,
     true,
   )
 
@@ -168,16 +187,40 @@ export function normalizeBackendUser(rawUser: Partial<JsonRecord> | null | undef
       showGpaOnProfile,
       allowLeagueInvitations,
       notifications: {
-        scoreUpdates: notificationsEnabled,
-        leaderboardChanges: notificationsEnabled,
-        draftReminders: notificationsEnabled,
-        leagueInvitations: notificationsEnabled,
-        weeklySummary: notificationsEnabled,
-        tradeAlerts: notificationsEnabled,
-        gradeStatusUpdates: notificationsEnabled,
+        scoreUpdates: normalizeBoolean(
+          rawNotifications?.scoreUpdates,
+          notificationsEnabled,
+        ),
+        leaderboardChanges: normalizeBoolean(
+          rawNotifications?.leaderboardChanges,
+          notificationsEnabled,
+        ),
+        draftReminders: normalizeBoolean(
+          rawNotifications?.draftReminders,
+          notificationsEnabled,
+        ),
+        leagueInvitations: normalizeBoolean(
+          rawNotifications?.leagueInvitations,
+          notificationsEnabled,
+        ),
+        weeklySummary: normalizeBoolean(
+          rawNotifications?.weeklySummary,
+          notificationsEnabled,
+        ),
+        tradeAlerts: normalizeBoolean(
+          rawNotifications?.tradeAlerts,
+          notificationsEnabled,
+        ),
+        gradeStatusUpdates: normalizeBoolean(
+          rawNotifications?.gradeStatusUpdates,
+          notificationsEnabled,
+        ),
       },
     },
-    createdAt: normalizeDateString(rawUser?.created_at, new Date().toISOString().slice(0, 10)),
+    createdAt: normalizeDateString(
+      rawUser?.created_at ?? rawUser?.createdAt,
+      new Date().toISOString().slice(0, 10),
+    ),
   }
 }
 

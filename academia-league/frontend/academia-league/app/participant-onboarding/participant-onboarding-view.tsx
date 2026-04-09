@@ -3,34 +3,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Plus, Trash2 } from "lucide-react";
+import { CourseSearchField } from "@/app/leagues/components/ui/course-search-field";
+import { normalizeCourseList } from "@/lib/features/courses/utils";
 
 import {
   getParticipantOnboardingState,
   saveParticipantSetup,
 } from "@/lib/features/auth/api";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
-
-function normalizeCourses(courseInputs: string[]) {
-  const seenCourses = new Set<string>();
-  const courses: string[] = [];
-
-  for (const courseInput of courseInputs) {
-    const courseName = courseInput.trim();
-    if (!courseName) {
-      continue;
-    }
-
-    const courseKey = courseName.toLowerCase();
-    if (seenCourses.has(courseKey)) {
-      continue;
-    }
-
-    seenCourses.add(courseKey);
-    courses.push(courseName);
-  }
-
-  return courses;
-}
 
 export function ParticipantOnboardingView() {
   const router = useRouter();
@@ -89,10 +69,12 @@ export function ParticipantOnboardingView() {
         courseIndex === index ? value : courseInput,
       ),
     );
+    setErrorMessage("");
   };
 
   const addCourseInput = () => {
     setCourseInputs((currentInputs) => [...currentInputs, ""]);
+    setErrorMessage("");
   };
 
   const removeCourseInput = (index: number) => {
@@ -103,12 +85,13 @@ export function ParticipantOnboardingView() {
 
       return currentInputs.filter((_, courseIndex) => courseIndex !== index);
     });
+    setErrorMessage("");
   };
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const courses = normalizeCourses(courseInputs);
+    const courses = normalizeCourseList(courseInputs);
     const normalizedMajor = major.trim();
 
     if (!normalizedMajor) {
@@ -155,7 +138,8 @@ export function ParticipantOnboardingView() {
               <p className="mt-3 max-w-2xl text-base leading-7 text-slate-500">
                 Enter your major and the courses you want associated with your
                 participant profile. Start with the courses that matter for your
-                active leagues.
+                active leagues and choose each one from the University of
+                Calgary catalog.
               </p>
             </div>
 
@@ -197,15 +181,15 @@ export function ParticipantOnboardingView() {
                       >
                         Course {index + 1}
                       </label>
-                      <input
+                      <CourseSearchField
                         id={`course-input-${index}`}
-                        type="text"
+                        inputClassName="h-12 rounded-2xl border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
+                        onChange={(value) => updateCourseInput(index, value)}
+                        onSelectCourse={() => {
+                          setErrorMessage("");
+                        }}
+                        placeholder="Search by code or title"
                         value={courseInput}
-                        onChange={(event) =>
-                          updateCourseInput(index, event.target.value)
-                        }
-                        placeholder="Example: SENG 513"
-                        className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
                       />
                     </div>
 

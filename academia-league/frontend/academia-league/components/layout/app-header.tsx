@@ -34,6 +34,7 @@ export function AppHeader() {
   const pathname = usePathname();
   const [session, setSession] = useState<ReturnType<typeof readLeaguesAuthSession>>(null);
   const username = session?.user.username ?? null;
+  const avatarUrl = session?.user.avatarUrl ?? null;
   const isAdmin = session?.mode === "admin";
   const isRegisterRoute = pathname.startsWith("/register");
   const isOnboardingRoute = pathname.startsWith("/participant-onboarding");
@@ -111,20 +112,30 @@ export function AppHeader() {
                 ) : null}
                 <Link
                   href="/profile"
-                  className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+                  className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
                   aria-label="Profile"
                 >
-                  <svg
-                    className="h-6 w-6"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    aria-hidden
-                  >
-                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                    <circle cx="12" cy="7" r="4" />
-                  </svg>
+                  {avatarUrl ? (
+                    <Image
+                      src={avatarUrl}
+                      alt={username ? `${username} profile photo` : "Profile photo"}
+                      width={40}
+                      height={40}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <svg
+                      className="h-6 w-6"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden
+                    >
+                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                      <circle cx="12" cy="7" r="4" />
+                    </svg>
+                  )}
                 </Link>
               </>
             ) : null}
@@ -184,20 +195,30 @@ export function AppHeader() {
             ) : null}
             <Link
               href="/profile"
-              className="rounded-full bg-white p-2 text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
+              className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-full bg-white text-slate-600 shadow-[0_6px_18px_rgba(15,23,42,0.1)] transition-colors hover:text-slate-900"
               aria-label="Profile"
             >
-              <svg
-                className="h-6 w-6"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden
-              >
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                <circle cx="12" cy="7" r="4" />
-              </svg>
+              {avatarUrl ? (
+                <Image
+                  src={avatarUrl}
+                  alt={username ? `${username} profile photo` : "Profile photo"}
+                  width={48}
+                  height={48}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <svg
+                  className="h-6 w-6"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden
+                >
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                  <circle cx="12" cy="7" r="4" />
+                </svg>
+              )}
             </Link>
           </div>
         ) : (

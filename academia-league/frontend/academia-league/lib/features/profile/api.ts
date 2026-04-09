@@ -1,4 +1,5 @@
 import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
+import { normalizeCourseList } from "@/lib/features/courses/utils";
 import {
   saveParticipantCourses,
   updateCurrentUserProfile,
@@ -63,28 +64,6 @@ function syncProfileResponse(payload: ProfileResponsePayload): ProfileUser {
   return mapSessionUserToProfile(user);
 }
 
-function normalizeCourses(courses: string[]): string[] {
-  const seenCourses = new Set<string>();
-  const nextCourses: string[] = [];
-
-  for (const course of courses) {
-    const courseName = course.trim();
-    if (!courseName) {
-      continue;
-    }
-
-    const courseKey = courseName.toLowerCase();
-    if (seenCourses.has(courseKey)) {
-      continue;
-    }
-
-    seenCourses.add(courseKey);
-    nextCourses.push(courseName);
-  }
-
-  return nextCourses;
-}
-
 function mapSessionUserToProfile(user: User): ProfileUser {
   return {
     displayName: user.displayName,
@@ -147,7 +126,6 @@ export async function saveProfileDetails(formData: ProfileFormData): Promise<Pro
     email: formData.email,
     major: formData.major,
     university: formData.university,
-    year: formData.year,
     bio: formData.bio,
   });
 
@@ -191,7 +169,7 @@ export async function savePrivacyPreferences(
 }
 
 export async function saveProfileCourses(courses: string[]): Promise<string[]> {
-  const normalizedCourses = normalizeCourses(courses);
+  const normalizedCourses = normalizeCourseList(courses);
   const session = readLeaguesAuthSession();
 
   if (!session) {

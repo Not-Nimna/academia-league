@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/app/leagues/components/ui/card";
 import { cn } from "@/app/leagues/components/ui/cn";
+import { CourseSearchField } from "@/app/leagues/components/ui/course-search-field";
 import { Input } from "@/app/leagues/components/ui/input";
 import { Label } from "@/app/leagues/components/ui/label";
 import { Switch } from "@/app/leagues/components/ui/switch";
@@ -431,7 +432,7 @@ export function ProfileView() {
             {currentTab === "courses" ? (
               <SurfaceCard
                 className="max-w-5xl"
-                description="Add or remove the courses tied to your participant profile."
+                description="Add or remove the courses tied to your participant profile. Every course must come from the University of Calgary catalog."
                 title="Course Enrollment"
               >
                 <div className="space-y-5">
@@ -444,10 +445,13 @@ export function ProfileView() {
                         Course {index + 1}
                       </Label>
                       <div className="mt-3 flex flex-col gap-3 lg:flex-row lg:items-center">
-                        <Input
-                          className="h-14 flex-1 rounded-[22px] border-slate-200 bg-white px-5 text-base shadow-sm"
-                          onChange={(event) => updateCourse(index, event.target.value)}
-                          placeholder="Example: SENG 513"
+                        <CourseSearchField
+                          inputClassName="h-14 flex-1 rounded-[22px] border-slate-200 bg-white px-5 text-base shadow-sm"
+                          onChange={(value) => updateCourse(index, value)}
+                          onSelectCourse={() => {
+                            setCoursesErrorMessage("");
+                          }}
+                          placeholder="Search by code or title"
                           value={course}
                         />
                         <Button
