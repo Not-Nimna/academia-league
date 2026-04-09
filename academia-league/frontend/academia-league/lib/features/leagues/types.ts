@@ -27,6 +27,8 @@ export interface User {
   bio: string
   gpa?: number
   role: 'admin' | 'moderator' | 'participant'
+  selectedMode: 'admin' | 'participant'
+  enrolledCourses: string[]
   settings: UserSettings
   createdAt: string
 }

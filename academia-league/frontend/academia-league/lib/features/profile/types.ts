@@ -1,4 +1,4 @@
-export type ProfileTabId = "personal" | "account" | "notifications" | "privacy";
+export type ProfileTabId = "personal" | "account" | "courses" | "privacy";
 
 export type ProfileTabDefinition = {
   id: ProfileTabId;
@@ -38,5 +38,6 @@ export type ProfileUserSettings = PrivacySettings & {
 
 export type ProfileUser = ProfileFormData & {
   avatarUrl?: string;
+  courses: string[];
   settings: ProfileUserSettings;
 };
