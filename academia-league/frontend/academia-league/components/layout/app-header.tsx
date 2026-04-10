@@ -12,6 +12,8 @@ import {
   LEAGUES_SESSION_UPDATED_EVENT,
   readLeaguesAuthSession,
 } from "@/lib/features/leagues/api";
+import { logoutUser } from "@/lib/features/auth/api";
+import { PROFILE_UNSAVED_CHANGES_EVENT } from "@/lib/features/profile/constants";
 
 const participantNavItems = [
   { label: "Leagues", href: "/leagues", matches: ["/leagues"] },
@@ -137,9 +139,20 @@ export function AppHeader() {
               <>
                 <NotificationBellDropdown />
                 {username ? (
-                  <span className="max-w-[9rem] truncate text-sm font-medium text-slate-600">
-                    {username}
-                  </span>
+                  <div className="flex flex-col items-end leading-tight">
+                    <span className="max-w-[9rem] truncate text-sm font-medium text-slate-600">
+                      {username}
+                    </span>
+                    <button
+                      type="button"
+                      className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
+                      onClick={() => {
+                        setIsLogoutConfirmOpen(true);
+                      }}
+                    >
+                      Log out
+                    </button>
+                  </div>
                 ) : null}
                 <Link
                   href="/profile"
@@ -205,12 +218,23 @@ export function AppHeader() {
           <div className="hidden items-center justify-end gap-3 xl:flex xl:min-w-[220px]">
             <NotificationBellDropdown />
             {username ? (
-              <Link
-                href="/profile"
-                className="max-w-[10rem] truncate text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
-              >
-                {username}
-              </Link>
+              <div className="flex flex-col items-end leading-tight">
+                <Link
+                  href="/profile"
+                  className="max-w-[10rem] truncate text-sm font-medium text-slate-600 transition-colors hover:text-slate-900"
+                >
+                  {username}
+                </Link>
+                <button
+                  type="button"
+                  className="text-xs font-semibold text-slate-400 transition-colors hover:text-rose-500 cursor-pointer"
+                  onClick={() => {
+                    setIsLogoutConfirmOpen(true);
+                  }}
+                >
+                  Log out
+                </button>
+              </div>
             ) : null}
             <Link
               href="/profile"
