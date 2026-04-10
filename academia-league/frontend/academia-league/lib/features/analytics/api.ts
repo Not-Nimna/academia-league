@@ -203,7 +203,7 @@ export const ANALYTICS_API = {
     const leagueName = str(league.name, "League");
     const currentUserName = session?.user.displayName ?? session?.user.username ?? "My Team";
 
-    // ── Stats ────────────────────────────────────────────────────────────────
+    // Stats
     const fullBoard = leaderboard.leaderboard;
     if (fullBoard.length === 0 || !myTeam) {
       return buildFallbackSnapshot(leagueId, leagueName, currentUserId, currentUserName);
@@ -224,7 +224,7 @@ export const ANALYTICS_API = {
       { id: "progress", label: "League Progress", value: progress, format: "percent" },
     ];
 
-    // ── Leaderboard ───────────────────────────────────────────────────────────
+    // Leaderboard
     // Build map of team_id → last-period points_in_period for delta
     const lastPeriodByTeam = new Map<string, number>();
     const allSeries = pointsOverTime.series;
@@ -254,13 +254,20 @@ export const ANALYTICS_API = {
       };
     });
 
-    // ── Points over time ──────────────────────────────────────────────────────
+    const profileLeaderboard: LeaderboardEntry[] = leaderboardEntries.map((entry) => ({
+      ...entry,
+      name: entry.secondaryText ?? entry.name,
+      secondaryText: entry.name,
+      initials: initialsFromName(entry.secondaryText ?? entry.name),
+    }));
+
+    // Points over time
     const mySeries = pointsOverTime.series.filter((r) => String(r.team_id) === myTeamId);
     const pointsTrend: TrendPoint[] = mySeries.length > 0
       ? mySeries.map((r, i) => ({ label: `W${i + 1}`, value: num(r.cumulative_points) }))
       : [{ label: "W1", value: myPoints }];
 
-    // ── Team value over time ──────────────────────────────────────────────────
+    // Team value over time
     const myBaseline = teamValue.baselines.find((r) => String(r.team_id) === myTeamId);
     const draftValue = myBaseline ? num(myBaseline.draft_value) : 0;
     const mySnapshots = teamValue.snapshots.filter((r) => String(r.team_id) === myTeamId);
@@ -268,7 +275,7 @@ export const ANALYTICS_API = {
       ? mySnapshots.map((r, i) => ({ label: `W${i + 1}`, value: draftValue + num(r.player_value_sum) }))
       : [{ label: "W1", value: draftValue > 0 ? draftValue : teamValue_ }];
 
-    // ── Comparison ────────────────────────────────────────────────────────────
+    // Comparison
     const allTeams = comparison.comparison;
     const myTeamRow = allTeams.find((r) => String(r.id) === myTeamId) ?? allTeams[0];
     const avg = (key: string) =>
@@ -299,30 +306,6 @@ export const ANALYTICS_API = {
         format: "number",
       },
     ];
-
-    // ── Projections ───────────────────────────────────────────────────────────
-    const projs = projections.projections;
-    const myProjIdx = projs.findIndex((p) => String(p.team_id) === myTeamId);
-    const projectedRank: ProjectedRank = {
-      current: myRank,
-      projected: myProjIdx >= 0 ? myProjIdx + 1 : myRank,
-      confidence: myProjIdx >= 0 && num(projs[myProjIdx]?.points_per_day) > 0 ? 74 : 52,
-    };
-
-    // ── Upcoming events ───────────────────────────────────────────────────────
-    const upcomingEvents: UpcomingEvent[] = events.events.slice(0, 4).map((e, i) => {
-      const days = daysUntil(e.due_date);
-      return {
-        id: i + 1,
-        name: str(e.name, "Assignment"),
-        component: str(e.component, "assignment"),
-        daysUntil: days,
-        impact: impactFromDays(days),
-      };
-    });
-
-    // ── Calendar ──────────────────────────────────────────────────────────────
-    const { month, days: calendarDays } = buildCalendar(events.events);
 
     return {
       leagueId,
