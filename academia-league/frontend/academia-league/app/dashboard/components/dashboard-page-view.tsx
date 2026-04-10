@@ -12,6 +12,12 @@ export function DashboardPageView() {
   const { isLoading, error, leagues, selectedLeagueId, setSelectedLeagueId, snapshot } =
     useDashboardState();
 
+  const progressStat = useMemo(
+    () => snapshot?.stats.find((s) => s.id === "progress")?.value ?? 0,
+    [snapshot],
+  );
+
+  // ── Loading ────────────────────────────────────────────────────────────────
   if (isLoading && !snapshot) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
@@ -23,6 +29,7 @@ export function DashboardPageView() {
     );
   }
 
+  // ── Error ──────────────────────────────────────────────────────────────────
   if (error) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
@@ -33,6 +40,7 @@ export function DashboardPageView() {
     );
   }
 
+  // ── No leagues ─────────────────────────────────────────────────────────────
   if (!isLoading && leagues.length === 0) {
     return (
       <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#f5f3ef]">
