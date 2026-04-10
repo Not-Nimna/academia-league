@@ -584,15 +584,17 @@ export function ProfileView() {
                             placeholder="Search by code or title"
                             value={course}
                           />
-                          <Button
-                            className="rounded-full border-slate-200 bg-white px-5 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"
-                            onClick={() => removeCourse(index)}
-                            type="button"
-                            variant="outline"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Remove
-                          </Button>
+                          {course.trim() || courses.length > 1 ? (
+                            <Button
+                              className="rounded-full border-slate-200 bg-white px-5 text-slate-600 hover:border-slate-300 hover:bg-white hover:text-slate-900"
+                              onClick={() => removeCourse(index)}
+                              type="button"
+                              variant="outline"
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Remove
+                            </Button>
+                          ) : null}
                         </div>
                       </div>
                     ))}

@@ -20,12 +20,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/app/leagues/components/ui/table'
-import type { Participant } from '@/lib/features/leagues/types'
+import type { Participant, Team } from '@/lib/features/leagues/types'
 
 interface ParticipantsTableProps {
   participants: Participant[]
+  teams: Team[]
   isLoading: boolean
   onStatusChange: (participant: Participant, status: Participant['status']) => void
+  onTeamChange: (participant: Participant, teamId: string) => void
   onRemove: (participant: Participant) => void
 }
 
@@ -48,8 +50,10 @@ function getStatusTone(status: Participant['status']) {
 
 export function ParticipantsTable({
   participants,
+  teams,
   isLoading,
   onStatusChange,
+  onTeamChange,
   onRemove,
 }: ParticipantsTableProps) {
   return (
@@ -68,7 +72,10 @@ export function ParticipantsTable({
                 PARTICIPANT
               </TableHead>
               <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
-                ROLE
+                LEAGUE ROLE
+              </TableHead>
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
+                TEAM ROLE
               </TableHead>
               <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 STATUS
@@ -87,13 +94,13 @@ export function ParticipantsTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
+                <TableCell colSpan={7} className="px-5 py-7 text-center text-sm text-slate-500">
                   Loading participants...
                 </TableCell>
               </TableRow>
             ) : participants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
+                <TableCell colSpan={7} className="px-5 py-7 text-center text-sm text-slate-500">
                   No participants match the current filters.
                 </TableCell>
               </TableRow>
@@ -121,14 +128,26 @@ export function ParticipantsTable({
 
                   <TableCell className="py-3.5">
                     <span
-                      className={
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
                         participant.role === 'admin'
-                          ? 'inline-flex rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700'
-                          : 'inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600'
-                      }
+                          ? 'bg-sky-100 text-sky-700'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
                     >
                       {participant.role === 'admin' ? 'League admin' : 'Member'}
                     </span>
+                  </TableCell>
+
+                  <TableCell className="py-3.5">
+                    {participant.role === 'admin' ? (
+                      <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        Owner
+                      </span>
+                    ) : (
+                      <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        Member
+                      </span>
+                    )}
                   </TableCell>
 
                   <TableCell className="py-3.5">
@@ -154,7 +173,26 @@ export function ParticipantsTable({
                   </TableCell>
 
                   <TableCell className="py-3.5 text-sm text-slate-800">
-                    {participant.teamName ?? 'Unassigned'}
+                    {participant.role === 'admin' ? (
+                      'Owner'
+                    ) : (
+                      <Select
+                        value={participant.teamId ?? 'unassigned'}
+                        onValueChange={(value) => onTeamChange(participant, value)}
+                      >
+                        <SelectTrigger className="h-8 w-[170px] rounded-[10px] border-[#e7e1d6] bg-[#f7f3ea] text-xs font-semibold text-slate-600 shadow-none">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="unassigned">Unassigned</SelectItem>
+                          {teams.map((team) => (
+                            <SelectItem key={team.id} value={team.id}>
+                              {team.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                   </TableCell>
 
                   <TableCell className="py-3.5 text-sm text-slate-500">

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowLeft, Trophy, Users } from "lucide-react";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
@@ -9,6 +9,9 @@ import { TeamAnalyticsTab } from "@/app/teams/components/team-analytics-tab";
 import { TeamPageTabs } from "@/app/teams/components/team-page-tabs";
 import { GradeSubmissionsTab } from "@/app/teams/components/grade-submissions-tab";
 import { RosterTab } from "@/app/teams/components/roster-tab";
+import { LEAGUES_API } from "@/lib/features/leagues/api";
+import type { League } from "@/lib/features/leagues/types";
+import { getTeamById, type BackendTeamRecord } from "@/lib/features/teams/api";
 import type { TeamTabId } from "@/lib/features/teams/types";
 
 const profileTabs: { id: TeamTabId; label: string }[] = [
@@ -31,21 +34,71 @@ export function TeamProfilePage({
   rank: number;
   teamId: string;
   teamName: string;
-}>) {
+  }>) {
   const [activeTab, setActiveTab] = useState<TeamTabId>("roster");
+  const [liveLeague, setLiveLeague] = useState<League | null>(null);
+  const [liveTeam, setLiveTeam] = useState<BackendTeamRecord | null>(null);
+  const [liveTeamDetails, setLiveTeamDetails] = useState<BackendTeamRecord | null>(null);
 
-  const summary = useMemo(() => {
-    const seed = Array.from(`${ownerId}:${teamId}:${leagueId}`).reduce(
-      (sum, char) => sum + char.charCodeAt(0),
-      0,
-    );
+  useEffect(() => {
+    let cancelled = false;
 
-    return {
-      members: 5 + (seed % 4),
-      budgetUsed: 68 + (seed % 19),
-      form: ["Steady", "Climbing", "Hot streak"][seed % 3],
+    if (!leagueId) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const loadLiveData = async () => {
+      try {
+        const [nextLeague, nextTeams, nextTeamDetails] = await Promise.all([
+          LEAGUES_API.getLeagueById(leagueId),
+          LEAGUES_API.getLeagueTeams(leagueId),
+          teamId ? getTeamById(teamId) : Promise.resolve(null),
+        ]);
+
+        if (cancelled) {
+          return;
+        }
+
+        setLiveLeague(nextLeague);
+        setLiveTeam(
+          nextTeams.find((team) => String(team.id) === teamId)
+            ?? nextTeamDetails
+            ?? null,
+        );
+        setLiveTeamDetails(nextTeamDetails);
+      } catch {
+        if (!cancelled) {
+          setLiveLeague(null);
+          setLiveTeam(null);
+          setLiveTeamDetails(null);
+        }
+      }
+    };
+
+    void loadLiveData();
+    const refreshInterval = window.setInterval(() => {
+      void loadLiveData();
+    }, 15000);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(refreshInterval);
     };
   }, [leagueId, ownerId, teamId]);
+
+  const liveRank = Number(liveTeam?.rank ?? rank ?? 0);
+  const livePoints = Number(liveTeam?.total_points ?? points ?? 0);
+  const budgetRemaining = Number(liveTeamDetails?.budget_remaining ?? liveTeam?.budget_remaining ?? 0);
+  const budgetCap = Number(liveLeague?.teamBudgetCap ?? 1000);
+  const budgetUsed =
+    budgetCap > 0
+      ? Math.max(0, Math.min(100, Math.round(((budgetCap - budgetRemaining) / budgetCap) * 100)))
+      : 0;
+  const netWorth = Math.round(livePoints + budgetRemaining);
+  const members = Number(liveTeamDetails?.player_count ?? 0);
+  const form = livePoints >= 100 ? "Hot streak" : livePoints >= 25 ? "Climbing" : "Steady";
 
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
@@ -80,7 +133,7 @@ export function TeamProfilePage({
                   Rank
                 </p>
                 <p className="mt-2 text-3xl font-light tracking-[-0.05em] text-slate-800">
-                  #{rank}
+                  #{liveRank || 1}
                 </p>
               </div>
               <div className="rounded-[20px] border border-[#ddd5c6] bg-slate-50/80 px-4 py-4 text-center">
@@ -88,14 +141,17 @@ export function TeamProfilePage({
                   Points
                 </p>
                 <p className="mt-2 text-3xl font-light tracking-[-0.05em] text-sky-600">
-                  {points.toLocaleString()}
+                  {livePoints.toLocaleString()}
                 </p>
               </div>
               <div className="rounded-[20px] border border-[#ddd5c6] bg-slate-50/80 px-4 py-4 text-center">
                 <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-400">
-                  Team Form
+                  Net Worth
                 </p>
-                <p className="mt-2 text-lg font-semibold text-slate-800">{summary.form}</p>
+                <p className="mt-2 text-3xl font-light tracking-[-0.05em] text-slate-800">
+                  {netWorth.toLocaleString()}
+                </p>
+                <p className="mt-1 text-sm font-medium text-slate-500">{form}</p>
               </div>
             </div>
           </div>
@@ -103,11 +159,14 @@ export function TeamProfilePage({
           <div className="mt-5 flex flex-wrap gap-2">
             <Badge className="rounded-full bg-slate-100 px-3 py-1 text-sm text-slate-600 hover:bg-slate-100">
               <Users className="mr-2 h-4 w-4" />
-              {summary.members} members
+              {members} members
             </Badge>
             <Badge className="rounded-full bg-sky-100 px-3 py-1 text-sm text-sky-700 hover:bg-sky-100">
               <Trophy className="mr-2 h-4 w-4" />
-              {summary.budgetUsed}% budget used
+              {budgetUsed}% budget used
+            </Badge>
+            <Badge className="rounded-full bg-amber-100 px-3 py-1 text-sm text-amber-700 hover:bg-amber-100">
+              Net worth {netWorth.toLocaleString()}
             </Badge>
           </div>
         </div>
@@ -120,11 +179,20 @@ export function TeamProfilePage({
             label: tab.label,
             content:
               tab.id === "roster" ? (
-                <RosterTab key={leagueId} leagueId={leagueId} />
+                <RosterTab
+                  key={`${leagueId}:${teamId}`}
+                  leagueId={leagueId}
+                  teamId={teamId}
+                  canManage={false}
+                />
               ) : tab.id === "submissions" ? (
-                <GradeSubmissionsTab />
+                <GradeSubmissionsTab
+                  leagueId={leagueId}
+                  teamId={teamId}
+                  showMySubmissions={false}
+                />
               ) : (
-                <TeamAnalyticsTab />
+                <TeamAnalyticsTab teamId={teamId} />
               ),
           }))}
         />

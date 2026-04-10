@@ -16,8 +16,16 @@ export interface FindPlayerCandidate {
   id: string;
   name: string;
   major: string;
-  gpa: number;
+  gpa?: number | null;
   worth: number;
+}
+
+export interface TeamRosterDashboard {
+  rosterSize: number;
+  budgetRemaining: number;
+  bestPerformer: string | null;
+  pointsThisWeek: number;
+  topTeams: TopTeamEntry[];
 }
 
 export interface TopTeamEntry {

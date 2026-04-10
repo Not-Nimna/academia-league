@@ -81,6 +81,23 @@ async function ensureUserPreferencesRow(userId, db = pool) {
   );
 }
 
+async function sharesActiveLeague(viewerId, targetUserId, db = pool) {
+  const result = await db.query(
+    `SELECT 1
+       FROM league_memberships viewer_membership
+       JOIN league_memberships target_membership
+         ON target_membership.league_id = viewer_membership.league_id
+      WHERE viewer_membership.user_id = $1
+        AND target_membership.user_id = $2
+        AND viewer_membership.status = 'active'
+        AND target_membership.status = 'active'
+      LIMIT 1`,
+    [viewerId, targetUserId]
+  );
+
+  return result.rows.length > 0;
+}
+
 function toUserPayload(user, courses) {
   return {
     id: user.id,
@@ -438,6 +455,36 @@ router.delete('/me/avatar', verifyToken, async (req, res) => {
 
     const payload = await buildProfileResponse(req.user.id);
     return res.json(payload);
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/v1/users/:userId
+// GET /api/v1/profiles/:userId
+router.get('/:userId', verifyToken, async (req, res) => {
+  try {
+    const targetUserId = req.params.userId;
+    const user = await getUserById(targetUserId);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+
+    const canView =
+      String(req.user.id) === String(targetUserId) ||
+      !user.profile_private ||
+      await sharesActiveLeague(req.user.id, targetUserId);
+
+    if (!canView) {
+      return res.status(403).json({ error: 'Forbidden' });
+    }
+
+    const courses = await getUserCourses(targetUserId);
+
+    return res.json({
+      user: toUserPayload(user, courses),
+    });
   } catch (error) {
     console.error(error);
     return res.status(500).json({ error: 'Server error' });

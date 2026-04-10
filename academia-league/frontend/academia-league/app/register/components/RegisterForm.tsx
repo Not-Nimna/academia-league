@@ -9,7 +9,15 @@ import {
   AUTH_MIN_PASSWORD_LENGTH,
   AUTH_ROUTES,
 } from "@/lib/features/auth/constants";
+import { MAJOR_OPTIONS } from "@/lib/features/auth/major-options";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/app/leagues/components/ui/select";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -102,13 +110,18 @@ export function RegisterForm() {
           className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
         />
 
-        <input
-          type="text"
-          placeholder="Major"
-          value={major}
-          onChange={(event) => setMajor(event.target.value)}
-          className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15"
-        />
+        <Select value={major} onValueChange={setMajor} required>
+          <SelectTrigger className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-base text-slate-900 shadow-sm outline-none transition-colors placeholder:text-slate-400 focus:border-[#458bd1] focus:ring-2 focus:ring-[#458bd1]/15">
+            <SelectValue placeholder="Major" />
+          </SelectTrigger>
+          <SelectContent>
+            {MAJOR_OPTIONS.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <input

@@ -3,12 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { fetchActivityById } from "@/lib/features/activity/api";
 import { ACTIVITY_ROUTES } from "@/lib/features/activity/constants";
 import { mapSubmissionActivityToNotification } from "@/lib/features/activity/map-to-notification";
 import { formatNotificationDate } from "@/lib/features/notifications/hooks";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import { openSubmissionEvidence } from "@/lib/features/submissions/api";
 
 const cardShell = "rounded-xl border bg-card p-4 shadow-sm";
 
@@ -88,6 +90,17 @@ export function ActivitySubmissionDetail() {
       : null;
   const studentName =
     row.student_name != null ? String(row.student_name) : null;
+  const handleOpenEvidence = async () => {
+    if (!evidenceUrl) {
+      return;
+    }
+
+    try {
+      await openSubmissionEvidence(evidenceUrl);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not open evidence.");
+    }
+  };
 
   return (
     <div className="mx-auto max-w-4xl p-6">
@@ -109,14 +122,13 @@ export function ActivitySubmissionDetail() {
         {evidenceUrl ? (
           <p className="mb-2 text-sm">
             <span className="font-medium text-foreground">Evidence:</span>{" "}
-            <a
-              href={evidenceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={() => void handleOpenEvidence()}
               className="text-primary underline-offset-2 hover:underline"
             >
               Open link
-            </a>
+            </button>
           </p>
         ) : null}
         <time

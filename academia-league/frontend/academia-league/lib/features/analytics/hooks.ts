@@ -45,9 +45,15 @@ export function useDashboardState(): DashboardState {
         const data = await ANALYTICS_API.getMyLeagues();
         if (cancelled) return;
 
+        const requestedLeagueId =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("leagueId") ?? ""
+            : "";
+
         setLeagues(data);
         if (data.length > 0) {
-          setSelectedLeagueId(data[0].id);
+          const preferredLeague = data.find((league) => league.id === requestedLeagueId);
+          setSelectedLeagueId(preferredLeague?.id ?? data[0].id);
         } else {
           setIsLoading(false);
         }

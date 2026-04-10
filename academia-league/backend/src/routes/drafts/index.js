@@ -89,6 +89,14 @@ async function getLeagueName(leagueId, client = pool) {
   return result.rows[0]?.name || 'League';
 }
 
+async function logDraftActivity(client, leagueId, actorId, action, sessionId, metadata = {}) {
+  await client.query(
+    `INSERT INTO activity_feed (league_id, actor_id, action, entity_type, entity_id, metadata)
+     VALUES ($1, $2, $3, 'draft_session', $4, $5::jsonb)`,
+    [leagueId, actorId || null, action, sessionId || null, JSON.stringify(metadata)]
+  );
+}
+
 async function notifyLeagueMembers(leagueId, type, title, body, metadata = {}, client = pool) {
   const membersResult = await client.query(
     `SELECT user_id
@@ -252,6 +260,9 @@ router.post('/start', verifyToken, async (req, res) => {
       { status: 'active', draft_id: session.id },
       client
     );
+    await logDraftActivity(client, req.params.leagueId, req.user.id, 'draft_started', session.id, {
+      status: 'active',
+    });
     await client.query('COMMIT');
 
     res.json({ draft: result.rows[0] });
@@ -292,6 +303,9 @@ router.post('/pause', verifyToken, async (req, res) => {
       { status: 'paused', draft_id: session.id },
       client
     );
+    await logDraftActivity(client, req.params.leagueId, req.user.id, 'draft_paused', session.id, {
+      status: 'paused',
+    });
     await client.query('COMMIT');
 
     res.json({ draft: result.rows[0] });
@@ -333,6 +347,9 @@ router.post('/lock', verifyToken, async (req, res) => {
       { status: 'completed', draft_id: session.id },
       client
     );
+    await logDraftActivity(client, req.params.leagueId, req.user.id, 'draft_locked', session.id, {
+      status: 'completed',
+    });
     await client.query('COMMIT');
 
     res.json({ draft: result.rows[0] });
@@ -377,6 +394,17 @@ router.post('/reset', verifyToken, async (req, res) => {
         WHERE team_id IN (SELECT id FROM teams WHERE league_id = $1)`,
       [req.params.leagueId]
     );
+    await notifyLeagueMembers(
+      req.params.leagueId,
+      'draft_status',
+      'Draft Reset',
+      'The draft has been reset by the league admin.',
+      { status: 'pending', draft_id: session.id },
+      client
+    );
+    await logDraftActivity(client, req.params.leagueId, req.user.id, 'draft_reset', session.id, {
+      status: 'pending',
+    });
 
     await client.query('COMMIT');
     res.json(await buildDraftPayload(req.params.leagueId));
@@ -405,6 +433,17 @@ router.post('/randomize-order', verifyToken, async (req, res) => {
 
     await client.query('BEGIN');
     await rebuildDraftOrder(client, req.params.leagueId, session.id, orderedTeamIds);
+    await notifyLeagueMembers(
+      req.params.leagueId,
+      'draft_status',
+      'Draft Order Updated',
+      'The league admin updated the draft order.',
+      { status: 'pending', draft_id: session.id },
+      client
+    );
+    await logDraftActivity(client, req.params.leagueId, req.user.id, 'draft_order_randomized', session.id, {
+      team_count: orderedTeamIds.length,
+    });
     await client.query('COMMIT');
 
     res.json(await buildDraftPayload(req.params.leagueId));

@@ -44,13 +44,13 @@ export function ReviewDialog({
         <DialogHeader>
           <DialogTitle className="text-2xl font-bold tracking-[-0.03em] text-slate-900">
             {reviewState?.action === 'approve'
-              ? 'Approve evidence submission'
-              : 'Decline evidence submission'}
+              ? 'Approve grading submission'
+              : 'Decline grading submission'}
           </DialogTitle>
           <DialogDescription className="text-lg text-slate-500">
             {reviewState
-              ? `${reviewState.submission.studentName} submitted evidence for ${reviewState.submission.course}.`
-              : 'Review the selected submission.'}
+              ? `${reviewState.submission.studentName} submitted work for ${reviewState.submission.course}.`
+              : 'Review the selected grading item.'}
           </DialogDescription>
         </DialogHeader>
 
@@ -68,7 +68,7 @@ export function ReviewDialog({
 
           <div className="space-y-2">
             <label htmlFor="review-note" className="text-lg font-medium text-slate-500">
-              Review Note
+              Grading Note
             </label>
             <Textarea
               id="review-note"
@@ -95,7 +95,7 @@ export function ReviewDialog({
             className="min-w-[200px]"
           >
             {isSubmitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-            {reviewState?.action === 'approve' ? 'Approve Submission' : 'Decline Submission'}
+            {reviewState?.action === 'approve' ? 'Approve Grading' : 'Decline Grading'}
           </Button>
         </DialogFooter>
       </DialogContent>

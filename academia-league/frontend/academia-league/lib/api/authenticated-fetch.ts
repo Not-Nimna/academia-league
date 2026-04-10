@@ -1,27 +1,80 @@
 import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
-import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import { normalizeBackendUser, persistLeaguesSession, readLeaguesAuthSession } from "@/lib/features/leagues/api";
+
+async function refreshLeaguesSessionIfPossible(): Promise<boolean> {
+  const session = readLeaguesAuthSession();
+  if (!session?.refreshToken) {
+    return false;
+  }
+
+  const base = getPublicApiBaseUrl();
+  const response = await fetch(`${base}/api/v1/auth/refresh`, {
+    method: "POST",
+    cache: "no-store",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ refreshToken: session.refreshToken }),
+  });
+
+  const text = await response.text();
+  let payload: { token?: string; refreshToken?: string; user?: Record<string, unknown> };
+  try {
+    payload = text ? (JSON.parse(text) as typeof payload) : {};
+  } catch {
+    return false;
+  }
+
+  if (!response.ok || !payload.token || !payload.user) {
+    return false;
+  }
+
+  const user = normalizeBackendUser(payload.user);
+  persistLeaguesSession({
+    token: payload.token,
+    refreshToken: payload.refreshToken,
+    mode: user.selectedMode,
+    user,
+  });
+
+  return true;
+}
 
 export async function authenticatedJsonFetch<T>(
   path: string,
   init?: RequestInit,
 ): Promise<T> {
   const session = readLeaguesAuthSession();
-  if (!session?.token) {
+  if (!session?.token && !(await refreshLeaguesSessionIfPossible())) {
+    throw new Error("No authenticated session");
+  }
+
+  const activeSession = readLeaguesAuthSession();
+  if (!activeSession?.token) {
     throw new Error("No authenticated session");
   }
 
   const base = getPublicApiBaseUrl();
   const url = `${base}${path.startsWith("/") ? path : `/${path}`}`;
 
-  const response = await fetch(url, {
-    ...init,
-    cache: init?.cache ?? "no-store",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.token}`,
-      ...(init?.headers ?? {}),
-    },
-  });
+  const makeRequest = (token: string) =>
+    fetch(url, {
+      ...init,
+      cache: init?.cache ?? "no-store",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+        ...(init?.headers ?? {}),
+      },
+    });
+
+  let response = await makeRequest(activeSession.token);
+  if (response.status === 401 && (await refreshLeaguesSessionIfPossible())) {
+    const refreshedSession = readLeaguesAuthSession();
+    if (refreshedSession?.token) {
+      response = await makeRequest(refreshedSession.token);
+    }
+  }
 
   const text = await response.text();
   let payload: T & { error?: string };

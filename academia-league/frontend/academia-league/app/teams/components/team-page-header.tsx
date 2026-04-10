@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { ExternalLink } from 'lucide-react'
 import { Badge } from "@/app/leagues/components/ui/badge";
 import { Button } from "@/app/leagues/components/ui/button";
@@ -11,9 +12,11 @@ import {
   SelectValue,
 } from "@/app/leagues/components/ui/select";
 import type { League } from '@/lib/features/leagues/types'
+import type { BackendTeamRecord } from '@/lib/features/teams/api'
 
 type TeamPageHeaderProps = {
   currentLeague: League
+  currentTeam: BackendTeamRecord | null
   leagues: League[]
   selectedLeagueId: string
   onLeagueChange: (leagueId: string) => void
@@ -21,6 +24,7 @@ type TeamPageHeaderProps = {
 
 export function TeamPageHeader({
   currentLeague,
+  currentTeam,
   leagues,
   selectedLeagueId,
   onLeagueChange,
@@ -39,7 +43,7 @@ export function TeamPageHeader({
               Team Workspace
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-[-0.05em] text-slate-950">
-              Manage Your Team
+              {currentTeam ? currentTeam.name : 'Set Up Your Team'}
             </h1>
           </div>
           <Select value={selectedLeagueId} onValueChange={onLeagueChange}>
@@ -59,9 +63,14 @@ export function TeamPageHeader({
           </Badge>
         </div>
 
-        <Button className="rounded-full bg-[#458bd1] px-5 text-white hover:bg-[#3b7fbe]">
-          <ExternalLink className="mr-2 h-4 w-4" />
-          View League Dashboard
+        <Button
+          asChild
+          className="rounded-full bg-[#458bd1] px-5 text-white hover:bg-[#3b7fbe]"
+        >
+          <Link href={`/dashboard?leagueId=${currentLeague.id}`}>
+            <ExternalLink className="mr-2 h-4 w-4" />
+            View League Dashboard
+          </Link>
         </Button>
       </div>
     </div>

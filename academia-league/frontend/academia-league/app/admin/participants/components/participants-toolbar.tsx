@@ -51,6 +51,7 @@ export function ParticipantsToolbar({
           <SelectContent>
             <SelectItem value="all">All Roles</SelectItem>
             <SelectItem value="admin">Admin</SelectItem>
+            <SelectItem value="captain">Captain</SelectItem>
             <SelectItem value="member">Member</SelectItem>
           </SelectContent>
         </Select>
