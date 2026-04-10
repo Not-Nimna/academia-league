@@ -12,9 +12,20 @@ password123
 
 From the `academia-league/` folder:
 
+### Mode 1: blank app, schema only
+
 ```powershell
 docker compose down -v
-docker compose up --build
+docker compose up -d --build
+```
+
+### Mode 2: schema + seed data
+
+```powershell
+docker compose down -v
+docker compose up -d db
+docker compose --profile seeded up -d seed
+docker compose up -d --build backend frontend metabase adminer
 ```
 
 Then open:
@@ -23,7 +34,9 @@ Then open:
 - backend: `http://localhost:5001`
 - metabase: `http://localhost:3001`
 
-The `down -v` step matters because the demo flows rely on the latest schema and seed data.
+Use mode 1 when you want a clean, empty database with only the schema loaded.
+Use mode 2 when you want the schema plus the demo seed data from `02_seed.sql`.
+The `down -v` step matters because Postgres only runs the init script on a fresh volume.
 
 ## Demo Accounts
 

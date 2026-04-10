@@ -1,58 +1,47 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { CalendarDays, Check, Plus, Settings2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { useState } from "react";
+import { CalendarDays, Check, Plus, Settings2 } from "lucide-react";
+import { toast } from "sonner";
 
-import { Badge } from '@/app/leagues/components/ui/badge'
-import { Button } from '@/app/leagues/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/app/leagues/components/ui/dialog'
-import { Input } from '@/app/leagues/components/ui/input'
-import { Label } from '@/app/leagues/components/ui/label'
-import { Textarea } from '@/app/leagues/components/ui/textarea'
-import { CourseSearchField } from '@/app/leagues/components/ui/course-search-field'
+import { Badge } from "@/app/leagues/components/ui/badge";
+import { Button } from "@/app/leagues/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/app/leagues/components/ui/dialog";
+import { Input } from "@/app/leagues/components/ui/input";
+import { Label } from "@/app/leagues/components/ui/label";
+import { Textarea } from "@/app/leagues/components/ui/textarea";
+import { CourseSearchField } from "@/app/leagues/components/ui/course-search-field";
 
-import type { League } from '@/lib/features/leagues/types'
+import type { League } from "@/lib/features/leagues/types";
 
 interface CreateLeagueDialogProps {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  onSuccess?: (league: Partial<League>) => Promise<League | null> | League | null | void
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSuccess?: (league: Partial<League>) => Promise<League | null> | League | null | void;
 }
 
 const INITIAL_FORM = {
-  name: '',
-  description: '',
-  maxTeams: '20',
-  seasonStart: '',
-  seasonEnd: '',
-  teamBudgetCap: '1000',
-  courses: [''],
-}
+  name: "",
+  description: "",
+  maxTeams: "20",
+  seasonStart: "",
+  seasonEnd: "",
+  teamBudgetCap: "1000",
+  courses: [""],
+};
 
-export function CreateLeagueDialog({
-  open,
-  onOpenChange,
-  onSuccess,
-}: CreateLeagueDialogProps) {
-  const [showSuccess, setShowSuccess] = useState(false)
-  const [formData, setFormData] = useState(INITIAL_FORM)
-  const [isSubmitting, setIsSubmitting] = useState(false)
+export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeagueDialogProps) {
+  const [showSuccess, setShowSuccess] = useState(false);
+  const [formData, setFormData] = useState(INITIAL_FORM);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const resetForm = () => {
-    setFormData(INITIAL_FORM)
-    setShowSuccess(false)
-  }
+    setFormData(INITIAL_FORM);
+    setShowSuccess(false);
+  };
 
   const handleCreate = async () => {
-    setIsSubmitting(true)
+    setIsSubmitting(true);
 
     try {
       const result = await onSuccess?.({
@@ -63,45 +52,42 @@ export function CreateLeagueDialog({
         seasonEnd: formData.seasonEnd,
         teamBudgetCap: Number(formData.teamBudgetCap),
         courseTags: formData.courses.map((course) => course.trim()).filter(Boolean),
-      })
+      });
 
       if (result === null) {
-        return
+        return;
       }
 
-      setShowSuccess(true)
-      toast.success(`Created ${formData.name}`)
+      setShowSuccess(true);
+      toast.success(`Created ${formData.name}`);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not create league')
+      toast.error(error instanceof Error ? error.message : "Could not create league");
     } finally {
-      setIsSubmitting(false)
+      setIsSubmitting(false);
     }
-  }
+  };
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
-      resetForm()
+      resetForm();
     }
-    onOpenChange(nextOpen)
-  }
+    onOpenChange(nextOpen);
+  };
 
-  const selectedCourseCount = formData.courses.filter((course) => course.trim()).length
+  const selectedCourseCount = formData.courses.filter((course) => course.trim()).length;
 
   if (showSuccess) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="max-w-sm rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur">
+        <DialogContent className="w-[min(900px,95vw)] max-w-[95vw] rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur">
           <div className="flex flex-col items-center py-3">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
               <Check className="h-7 w-7 text-emerald-600" />
             </div>
-            <Badge className="mb-3 bg-sky-100 px-3 py-1 text-xs text-sky-700 hover:bg-sky-100">
-              League Ready
-            </Badge>
+            <Badge className="mb-3 bg-sky-100 px-3 py-1 text-xs text-sky-700 hover:bg-sky-100">League Ready</Badge>
             <DialogTitle className="mb-2 text-xl tracking-tight">League created</DialogTitle>
             <DialogDescription className="text-sm leading-6">
-              <span className="font-semibold text-slate-800">{formData.name}</span> is ready
-              for invites, participants, and scoring setup.
+              <span className="font-semibold text-slate-800">{formData.name}</span> is ready for invites, participants, and scoring setup.
             </DialogDescription>
           </div>
           <DialogFooter className="sm:justify-center">
@@ -111,17 +97,15 @@ export function CreateLeagueDialog({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    )
+    );
   }
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[88vh] max-w-[1120px] overflow-hidden rounded-[30px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur">
+      <DialogContent className="max-h-[90vh] w-[min(1400px,95vw)] max-w-[95vw] overflow-hidden rounded-[30px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur">
         <DialogHeader className="border-b border-[#efe8db] px-8 py-6">
           <DialogTitle className="text-[1.4rem] tracking-tight">Create league</DialogTitle>
-          <DialogDescription className="text-sm leading-6">
-            Start with the essentials here. You can fine-tune rules and configuration after creation.
-          </DialogDescription>
+          <DialogDescription className="text-sm leading-6">Start with the essentials here. You can fine-tune rules and configuration after creation.</DialogDescription>
         </DialogHeader>
 
         <div className="overflow-y-auto px-8 py-6">
@@ -156,13 +140,7 @@ export function CreateLeagueDialog({
                     <Label htmlFor="league-teams" className="text-sm font-medium text-slate-500">
                       Number of Teams
                     </Label>
-                    <Input
-                      id="league-teams"
-                      type="number"
-                      className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
-                      value={formData.maxTeams}
-                      onChange={(event) => setFormData({ ...formData, maxTeams: event.target.value })}
-                    />
+                    <Input id="league-teams" type="number" className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none" value={formData.maxTeams} onChange={(event) => setFormData({ ...formData, maxTeams: event.target.value })} />
                   </div>
 
                   <div className="space-y-2">
@@ -184,13 +162,9 @@ export function CreateLeagueDialog({
                   <div className="mb-3 flex items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-slate-900">League Courses</p>
-                      <p className="text-xs text-slate-500">
-                        Members must share at least one of these courses to join.
-                      </p>
+                      <p className="text-xs text-slate-500">Members must share at least one of these courses to join.</p>
                     </div>
-                    <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">
-                      {selectedCourseCount} selected
-                    </Badge>
+                    <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">{selectedCourseCount} selected</Badge>
                   </div>
 
                   <div className="space-y-3">
@@ -201,9 +175,7 @@ export function CreateLeagueDialog({
                           onChange={(value) =>
                             setFormData((current) => ({
                               ...current,
-                              courses: current.courses.map((entry, courseIndex) =>
-                                courseIndex === index ? value : entry,
-                              ),
+                              courses: current.courses.map((entry, courseIndex) => (courseIndex === index ? value : entry)),
                             }))
                           }
                           placeholder="Search and add a course"
@@ -216,13 +188,9 @@ export function CreateLeagueDialog({
                           onClick={() =>
                             setFormData((current) => ({
                               ...current,
-                              courses:
-                                current.courses.length === 1
-                                  ? ['']
-                                  : current.courses.filter((_, courseIndex) => courseIndex !== index),
+                              courses: current.courses.length === 1 ? [""] : current.courses.filter((_, courseIndex) => courseIndex !== index),
                             }))
-                          }
-                        >
+                          }>
                           Remove
                         </Button>
                       </div>
@@ -237,10 +205,9 @@ export function CreateLeagueDialog({
                       onClick={() =>
                         setFormData((current) => ({
                           ...current,
-                          courses: [...current.courses, ''],
+                          courses: [...current.courses, ""],
                         }))
-                      }
-                    >
+                      }>
                       <Plus className="mr-2 h-4 w-4" />
                       Add another course
                     </Button>
@@ -279,13 +246,7 @@ export function CreateLeagueDialog({
                     <Label htmlFor="league-end" className="text-sm font-medium text-slate-500">
                       Season End
                     </Label>
-                    <Input
-                      id="league-end"
-                      type="date"
-                      className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
-                      value={formData.seasonEnd}
-                      onChange={(event) => setFormData({ ...formData, seasonEnd: event.target.value })}
-                    />
+                    <Input id="league-end" type="date" className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none" value={formData.seasonEnd} onChange={(event) => setFormData({ ...formData, seasonEnd: event.target.value })} />
                   </div>
                 </div>
 
@@ -308,9 +269,15 @@ export function CreateLeagueDialog({
                 <div className="rounded-[18px] border border-[#e9e2d5] bg-[#f9f5ed] px-4 py-4 text-sm text-slate-700">
                   <p className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Quick Summary</p>
                   <div className="mt-3 space-y-2">
-                    <p><span className="font-medium text-slate-900">Teams:</span> {formData.maxTeams || '20'}</p>
-                    <p><span className="font-medium text-slate-900">Budget:</span> ${formData.teamBudgetCap || '1000'}</p>
-                    <p><span className="font-medium text-slate-900">Courses:</span> {selectedCourseCount}</p>
+                    <p>
+                      <span className="font-medium text-slate-900">Teams:</span> {formData.maxTeams || "20"}
+                    </p>
+                    <p>
+                      <span className="font-medium text-slate-900">Budget:</span> ${formData.teamBudgetCap || "1000"}
+                    </p>
+                    <p>
+                      <span className="font-medium text-slate-900">Courses:</span> {selectedCourseCount}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -319,24 +286,18 @@ export function CreateLeagueDialog({
         </div>
 
         <DialogFooter className="border-t border-[#efe8db] px-8 py-4">
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-11 rounded-[16px] px-5"
-            onClick={() => handleClose(false)}
-          >
+          <Button size="sm" variant="outline" className="h-11 rounded-[16px] px-5" onClick={() => handleClose(false)}>
             Cancel
           </Button>
           <Button
             size="sm"
             className="h-11 rounded-[16px] bg-[#458bd1] px-6 text-sm font-medium text-white hover:bg-[#3b7fbe]"
             onClick={() => void handleCreate()}
-            disabled={!formData.name.trim() || formData.courses.every((course) => !course.trim()) || isSubmitting}
-          >
-            {isSubmitting ? 'Creating...' : 'Create league'}
+            disabled={!formData.name.trim() || formData.courses.every((course) => !course.trim()) || isSubmitting}>
+            {isSubmitting ? "Creating..." : "Create league"}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
-  )
+  );
 }
