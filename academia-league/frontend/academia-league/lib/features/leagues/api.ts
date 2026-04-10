@@ -692,16 +692,19 @@ export const LEAGUES_API = {
   },
 
   async getLeagues() {
+    const session = readLeaguesAuthSession()
     try {
       const payload = await apiFetch<{ leagues: Partial<JsonRecord>[] }>('/api/v1/leagues')
-      const session = readLeaguesAuthSession()
       const isAdmin = session?.mode === 'admin'
 
       return payload.leagues
         .filter((league) => !isAdmin || league.my_role === 'admin')
         .map((league) => mapLeague(league))
-    } catch {
-      const session = readLeaguesAuthSession()
+    } catch (error) {
+      if (session?.token) {
+        throw error
+      }
+
       if (session?.mode === 'admin') {
         return mockLeagues.filter((league) => league.adminId === session.user.id)
       }
