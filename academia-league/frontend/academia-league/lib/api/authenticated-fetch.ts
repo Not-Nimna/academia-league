@@ -1,5 +1,7 @@
-import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+
+const API_BASE_URL =
+  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
 
 export async function authenticatedJsonFetch<T>(
   path: string,
@@ -10,12 +12,8 @@ export async function authenticatedJsonFetch<T>(
     throw new Error("No authenticated session");
   }
 
-  const base = getPublicApiBaseUrl();
-  const url = `${base}${path.startsWith("/") ? path : `/${path}`}`;
-
-  const response = await fetch(url, {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
     ...init,
-    cache: init?.cache ?? "no-store",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${session.token}`,
@@ -23,22 +21,9 @@ export async function authenticatedJsonFetch<T>(
     },
   });
 
-  const text = await response.text();
-  let payload: T & { error?: string };
-  try {
-    payload = text
-      ? (JSON.parse(text) as T & { error?: string })
-      : ({} as T & { error?: string });
-  } catch {
-    throw new Error(
-      response.ok
-        ? "Invalid server response"
-        : `Request failed (${response.status})`,
-    );
-  }
-
+  const payload = (await response.json()) as T & { error?: string };
   if (!response.ok) {
-    throw new Error(payload.error || `Request failed (${response.status})`);
+    throw new Error(payload.error || "Request failed");
   }
 
   return payload;

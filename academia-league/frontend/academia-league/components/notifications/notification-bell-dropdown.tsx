@@ -100,7 +100,7 @@ function sortByCreatedAtDesc<T extends { createdAt: string }>(items: T[]): T[] {
 
 export function NotificationBellDropdown() {
   const panelId = useId();
-  const { notifications, markAsRead, error, refetch } = useNotificationInbox();
+  const { notifications, markAsRead } = useNotificationInbox();
   const [open, setOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -180,18 +180,7 @@ export function NotificationBellDropdown() {
           </div>
 
           <ul className="max-h-[min(24rem,70vh)] overflow-y-auto py-1">
-            {error ? (
-              <li className="px-4 py-4 text-center">
-                <p className="text-sm text-destructive">{error}</p>
-                <button
-                  type="button"
-                  onClick={() => void refetch()}
-                  className="mt-2 text-sm font-medium text-primary underline-offset-2 hover:underline"
-                >
-                  Retry
-                </button>
-              </li>
-            ) : visible.length === 0 ? (
+            {visible.length === 0 ? (
               <li className="px-4 py-6 text-center text-sm text-muted-foreground">
                 No notifications yet.
               </li>
