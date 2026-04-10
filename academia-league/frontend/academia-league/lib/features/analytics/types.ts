@@ -1,42 +1,76 @@
+import type { League } from "@/lib/features/leagues/types";
+
+export type DashboardStatFormat = "number" | "currency" | "percent" | "rank";
+export type DashboardEventImpact = "High" | "Medium" | "Low";
+
 export interface DashboardStat {
   id: string;
   label: string;
   value: number;
-  format: "number" | "currency" | "percent" | "rank";
+  format: DashboardStatFormat;
 }
 
-export interface LeaderboardEntry {
+export interface DashboardLeaderboardEntry {
+  userId: string;
   rank: number;
   name: string;
-  secondaryText?: string;
-  initials: string;
-  teamId: string;
-  ownerId: string;
-  totalPoints: number;
+  avatarInitials: string;
+  points: number;
   delta: number;
-  isMe: boolean;
+  isCurrentUser?: boolean;
 }
 
-export interface TrendPoint {
+export interface DashboardTrendPoint {
   label: string;
   value: number;
 }
 
-export interface ComparisonMetric {
+export interface DashboardComparisonMetric {
   label: string;
-  myTeam: number;
+  yourTeam: number;
   leagueAverage: number;
   topTeam: number;
-  format: "number" | "currency" | "percent";
+  format: Exclude<DashboardStatFormat, "rank">;
+}
+
+export interface DashboardUpcomingEvent {
+  id: number;
+  course: string;
+  name: string;
+  daysUntil: number;
+  impact: DashboardEventImpact;
+}
+
+export interface DashboardProjectedRank {
+  current: number;
+  projected: number;
+  confidence: number;
+}
+
+export interface DashboardCalendarDay {
+  day: number;
+  highlighted?: boolean;
+  muted?: boolean;
 }
 
 export interface DashboardSnapshot {
   leagueId: string;
-  leagueName: string;
   stats: DashboardStat[];
-  leaderboard: LeaderboardEntry[];
-  profileLeaderboard: LeaderboardEntry[];
-  pointsTrend: TrendPoint[];
-  teamValueTrend: TrendPoint[];
-  comparison: ComparisonMetric[];
+  leaderboard: DashboardLeaderboardEntry[];
+  pointsTrend: DashboardTrendPoint[];
+  teamValueTrend: DashboardTrendPoint[];
+  comparison: DashboardComparisonMetric[];
+  projectedRank: DashboardProjectedRank;
+  upcomingEvents: DashboardUpcomingEvent[];
+  calendarMonth: string;
+  calendarDays: DashboardCalendarDay[];
+}
+
+export interface DashboardState {
+  isLoading: boolean;
+  leagues: League[];
+  selectedLeagueId: string;
+  selectedLeague: League | null;
+  snapshot: DashboardSnapshot | null;
+  setSelectedLeagueId: (leagueId: string) => void;
 }
