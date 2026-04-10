@@ -9,9 +9,6 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-ARG BACKEND_PROXY_URL=http://backend:5000
-ENV BACKEND_PROXY_URL=$BACKEND_PROXY_URL
-
 COPY --from=deps /app/node_modules ./node_modules
 COPY academia-league/ ./
 RUN npm run build -- --webpack

@@ -14,7 +14,6 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./backend/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
       - ./backend/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql
-      - ./backend/03_manual_test_data.sql:/docker-entrypoint-initdb.d/03_manual_test_data.sql
     ports:
       - "5432:5432"
 
@@ -25,22 +24,13 @@ services:
     env_file:
       - path: .env
         required: false
-    environment:
-      DB_HOST: db
-      POSTGRES_DB: ${POSTGRES_DB:-academialeague}
-      POSTGRES_USER: ${POSTGRES_USER:-academia_user}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placeholder_password}
-      JWT_SECRET: ${JWT_SECRET:-dev_jwt_secret_change_me}
     depends_on:
       - db
     ports:
       - "5001:5000"
 
   frontend:
-    build:
-      context: ./frontend
-      args:
-        BACKEND_PROXY_URL: http://backend:5000
+    build: ./frontend
     container_name: academia-frontend
     restart: unless-stopped
     depends_on:
