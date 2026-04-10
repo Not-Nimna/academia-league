@@ -1,5 +1,6 @@
 -- Fixed primary keys: running this on an already-seeded DB causes duplicate-key errors.
 -- Fresh data: `docker compose down -v` then `docker compose up -d` (init runs 01_schema + 02_seed once).
+-- Runs after 01_schema.sql when the Postgres data directory is first initialized.
 
 INSERT INTO users (id, username, email, password_hash, role, display_name, major, university, year) VALUES
 (1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science',     'University of Calgary', 'graduate'),
