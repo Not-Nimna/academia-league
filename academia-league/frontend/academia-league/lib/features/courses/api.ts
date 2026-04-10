@@ -13,17 +13,7 @@ type CourseCatalogPayload = {
 
 function courseApiUrl(path: string): string {
   const base = getPublicApiBaseUrl();
-  const normalizedPath = path.startsWith("/") ? path : `/${path}`;
-
-  if (base) {
-    return `${base}${normalizedPath}`;
-  }
-
-  if (typeof window !== "undefined") {
-    return new URL(normalizedPath, window.location.origin).toString();
-  }
-
-  return normalizedPath;
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
 async function parseCourseCatalogResponse(
