@@ -30,10 +30,24 @@ const INITIAL_FORM = {
   courses: [""],
 };
 
+function normalizeCourseCode(course: string) {
+  return course.trim().toUpperCase();
+}
+
+function hasUnsavedChanges(formData: typeof INITIAL_FORM) {
+  return JSON.stringify(formData) !== JSON.stringify(INITIAL_FORM);
+}
+
+function getLocalDateString(date = new Date()) {
+  return new Intl.DateTimeFormat("en-CA").format(date);
+}
+
 export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeagueDialogProps) {
   const [showSuccess, setShowSuccess] = useState(false);
   const [formData, setFormData] = useState(INITIAL_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const today = getLocalDateString();
+  const isSeasonStartInPast = Boolean(formData.seasonStart && formData.seasonStart < today);
 
   const resetForm = () => {
     setFormData(INITIAL_FORM);
@@ -41,6 +55,11 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
   };
 
   const handleCreate = async () => {
+    if (isSeasonStartInPast) {
+      toast.error("Season start cannot be in the past.");
+      return;
+    }
+
     setIsSubmitting(true);
 
     try {
@@ -69,8 +88,14 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
 
   const handleClose = (nextOpen: boolean) => {
     if (!nextOpen) {
+      if (!showSuccess && hasUnsavedChanges(formData)) {
+        toast.error("You have unsaved changes.");
+        return;
+      }
+
       resetForm();
     }
+
     onOpenChange(nextOpen);
   };
 
@@ -79,7 +104,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
   if (showSuccess) {
     return (
       <Dialog open={open} onOpenChange={handleClose}>
-        <DialogContent className="w-[min(900px,95vw)] max-w-[95vw] rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur">
+        <DialogContent className="rounded-[28px] border-[#ddd5c6] bg-white/96 p-7 text-center shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)] backdrop-blur" style={{ maxWidth: "none", width: "min(88vw, 700px)" }}>
           <div className="flex flex-col items-center py-3">
             <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100">
               <Check className="h-7 w-7 text-emerald-600" />
@@ -102,15 +127,18 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="max-h-[90vh] w-[min(1400px,95vw)] max-w-[95vw] overflow-hidden rounded-[30px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur">
+      <DialogContent
+        className="flex max-h-[90vh] flex-col overflow-hidden rounded-[30px] border-[#ddd5c6] bg-[#faf8f4] p-0 shadow-[0_36px_100px_-48px_rgba(15,23,42,0.4)] backdrop-blur"
+        style={{ display: "flex", flexDirection: "column", maxWidth: "none", width: "min(88vw, 1040px)" }}
+      >
         <DialogHeader className="border-b border-[#efe8db] px-8 py-6">
           <DialogTitle className="text-[1.4rem] tracking-tight">Create league</DialogTitle>
           <DialogDescription className="text-sm leading-6">Start with the essentials here. You can fine-tune rules and configuration after creation.</DialogDescription>
         </DialogHeader>
 
-        <div className="overflow-y-auto px-8 py-6">
-          <div className="grid gap-6 lg:grid-cols-[1.45fr_1fr]">
-            <section className="rounded-[24px] border border-[#e4ddd2] bg-white px-6 py-6 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
+          <div className="grid gap-6 xl:grid-cols-[1.45fr_1fr]">
+            <section className="min-w-0 rounded-[24px] border border-[#e4ddd2] bg-white px-6 py-6 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
               <div className="mb-5 flex items-center gap-3 border-b border-[#efe8db] pb-4">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eaf2ff] text-[#458bd1]">
                   <Settings2 className="h-4 w-4" />
@@ -169,30 +197,62 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
 
                   <div className="space-y-3">
                     {formData.courses.map((course, index) => (
-                      <div key={`course-${index}`} className="grid gap-3 md:grid-cols-[1fr_110px]">
+                      <div
+                        key={`course-${index}`}
+                        className={`grid min-w-0 gap-3 ${course.trim() ? "md:grid-cols-[minmax(0,1fr)_110px]" : "md:grid-cols-1"}`}
+                      >
                         <CourseSearchField
                           value={course}
                           onChange={(value) =>
-                            setFormData((current) => ({
-                              ...current,
-                              courses: current.courses.map((entry, courseIndex) => (courseIndex === index ? value : entry)),
-                            }))
+                            setFormData((current) => {
+                              const nextCourse = value.trim();
+
+                              if (!nextCourse) {
+                                return {
+                                  ...current,
+                                  courses: current.courses.map((entry, courseIndex) =>
+                                    courseIndex === index ? value : entry,
+                                  ),
+                                };
+                              }
+
+                              const normalizedNextCourse = normalizeCourseCode(nextCourse);
+                              const isDuplicate = current.courses.some(
+                                (entry, courseIndex) =>
+                                  courseIndex !== index &&
+                                  normalizeCourseCode(entry) === normalizedNextCourse,
+                              );
+
+                              if (isDuplicate) {
+                                toast.error("That course is already added.");
+                                return current;
+                              }
+
+                              return {
+                                ...current,
+                                courses: current.courses.map((entry, courseIndex) =>
+                                  courseIndex === index ? nextCourse : entry,
+                                ),
+                              };
+                            })
                           }
                           placeholder="Search and add a course"
                           inputClassName="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
                         />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className="h-12 rounded-[16px] px-4"
-                          onClick={() =>
-                            setFormData((current) => ({
-                              ...current,
-                              courses: current.courses.length === 1 ? [""] : current.courses.filter((_, courseIndex) => courseIndex !== index),
-                            }))
-                          }>
-                          Remove
-                        </Button>
+                        {course.trim() ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className="h-12 rounded-[16px] px-4"
+                            onClick={() =>
+                              setFormData((current) => ({
+                                ...current,
+                                courses: current.courses.length === 1 ? [""] : current.courses.filter((_, courseIndex) => courseIndex !== index),
+                              }))
+                            }>
+                            Remove
+                          </Button>
+                        ) : null}
                       </div>
                     ))}
                   </div>
@@ -216,7 +276,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
               </div>
             </section>
 
-            <section className="rounded-[24px] border border-[#e4ddd2] bg-white px-6 py-6 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
+            <section className="min-w-0 rounded-[24px] border border-[#e4ddd2] bg-white px-6 py-6 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
               <div className="mb-5 flex items-center gap-3 border-b border-[#efe8db] pb-4">
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#eaf2ff] text-[#458bd1]">
                   <CalendarDays className="h-4 w-4" />
@@ -237,6 +297,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
                       id="league-start"
                       type="date"
                       className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+                      min={today}
                       value={formData.seasonStart}
                       onChange={(event) => setFormData({ ...formData, seasonStart: event.target.value })}
                     />
@@ -252,7 +313,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
 
                 <div className="space-y-2">
                   <Label htmlFor="league-budget" className="text-sm font-medium text-slate-500">
-                    Team Budget Cap
+                    Team Budget Cap initialization
                   </Label>
                   <div className="relative">
                     <span className="absolute left-3 top-1/2 -translate-y-1/2 text-base text-slate-500">$</span>
@@ -289,13 +350,18 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
           <Button size="sm" variant="outline" className="h-11 rounded-[16px] px-5" onClick={() => handleClose(false)}>
             Cancel
           </Button>
-          <Button
-            size="sm"
-            className="h-11 rounded-[16px] bg-[#458bd1] px-6 text-sm font-medium text-white hover:bg-[#3b7fbe]"
-            onClick={() => void handleCreate()}
-            disabled={!formData.name.trim() || formData.courses.every((course) => !course.trim()) || isSubmitting}>
-            {isSubmitting ? "Creating..." : "Create league"}
-          </Button>
+            <Button
+              size="sm"
+              className="h-11 rounded-[16px] bg-[#458bd1] px-6 text-sm font-medium text-white hover:bg-[#3b7fbe]"
+              onClick={() => void handleCreate()}
+              disabled={
+                !formData.name.trim() ||
+                formData.courses.every((course) => !course.trim()) ||
+                isSeasonStartInPast ||
+                isSubmitting
+              }>
+              {isSubmitting ? "Creating..." : "Create league"}
+            </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

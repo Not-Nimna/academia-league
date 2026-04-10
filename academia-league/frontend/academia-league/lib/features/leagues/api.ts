@@ -541,11 +541,48 @@ function getApiHeaders(initHeaders?: HeadersInit) {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(leaguesApiUrl(path), {
-    ...init,
-    cache: init?.cache ?? 'no-store',
-    headers: getApiHeaders(init?.headers),
-  })
+  const request = () =>
+    fetch(leaguesApiUrl(path), {
+      ...init,
+      cache: init?.cache ?? 'no-store',
+      headers: getApiHeaders(init?.headers),
+    })
+
+  const session = readLeaguesAuthSession()
+  let response = await request()
+
+  if (response.status === 401 && session?.refreshToken) {
+    const refreshResponse = await fetch(leaguesApiUrl('/api/v1/auth/refresh'), {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    })
+
+    const refreshText = await refreshResponse.text()
+    let refreshPayload: { token?: string; refreshToken?: string; user?: Partial<JsonRecord> } = {}
+    try {
+      refreshPayload = refreshText ? (JSON.parse(refreshText) as typeof refreshPayload) : {}
+    } catch {
+      throw new Error('Request failed (401): unable to refresh session')
+    }
+
+    if (!refreshResponse.ok || !refreshPayload.token || !refreshPayload.user) {
+      throw new Error('Request failed (401): session expired. Please sign in again.')
+    }
+
+    const refreshedUser = normalizeBackendUser(refreshPayload.user)
+    persistLeaguesSession({
+      token: refreshPayload.token,
+      refreshToken: refreshPayload.refreshToken,
+      mode: refreshedUser.selectedMode,
+      user: refreshedUser,
+    })
+
+    response = await request()
+  }
 
   const text = await response.text()
   let payload: T & { error?: string }

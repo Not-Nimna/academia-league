@@ -39,15 +39,15 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
   if (status === 'in_progress') {
     tone.icon = 'bg-emerald-100 text-emerald-600'
     tone.badge = 'bg-emerald-100 text-emerald-700'
-    tone.title = 'Draft Status: In Progress'
+    tone.title = 'Draft Status: Open'
   } else if (status === 'paused') {
     tone.icon = 'bg-sky-100 text-sky-600'
     tone.badge = 'bg-sky-100 text-sky-700'
-    tone.title = 'Draft Status: Paused'
+    tone.title = 'Draft Status: Closed'
   } else if (status === 'completed') {
     tone.icon = 'bg-slate-100 text-slate-600'
     tone.badge = 'bg-slate-100 text-slate-700'
-    tone.title = 'Draft Status: Locked'
+    tone.title = 'Draft Status: Closed'
   }
 
   const Icon =
@@ -80,11 +80,11 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
 
         <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${tone.badge}`}>
           {status === 'completed'
-            ? 'Completed'
+            ? 'Closed'
             : status === 'in_progress'
-              ? 'Live'
+              ? 'Open'
               : status === 'paused'
-                ? 'Paused'
+                ? 'Closed'
                 : 'Upcoming'}
         </span>
       </CardContent>
