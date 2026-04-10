@@ -120,7 +120,7 @@ export function TeamProfilePage({
             label: tab.label,
             content:
               tab.id === "roster" ? (
-                <RosterTab />
+                <RosterTab key={leagueId} leagueId={leagueId} />
               ) : tab.id === "submissions" ? (
                 <GradeSubmissionsTab />
               ) : (

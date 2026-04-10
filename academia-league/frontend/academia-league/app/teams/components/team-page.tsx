@@ -67,7 +67,7 @@ export function TeamPage() {
             label: tab.label,
             content:
               tab.id === 'roster' ? (
-                <RosterTab />
+                <RosterTab key={currentLeague.id} leagueId={currentLeague.id} />
               ) : tab.id === 'submissions' ? (
                 <GradeSubmissionsTab />
               ) : tab.id === 'analytics' ? (

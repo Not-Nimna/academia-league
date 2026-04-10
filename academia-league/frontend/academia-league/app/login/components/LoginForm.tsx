@@ -51,7 +51,7 @@ export function LoginForm() {
       <form className="mt-12 space-y-6" onSubmit={handleSubmit}>
         <input
           type="text"
-          placeholder="enter username / email"
+          placeholder="enter email"
           value={identifier}
           onChange={(event) => setIdentifier(event.target.value)}
           className="h-14 w-full rounded-xl border border-input bg-input px-5 text-base text-foreground shadow-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/20"
