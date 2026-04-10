@@ -8,6 +8,8 @@ import {
   mockUpcomingDeadlines,
 } from "@/lib/features/leagues/data/mock/teams";
 import { mockUsers } from "@/lib/features/leagues/data/mock/users";
+import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
+import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type { RosterMember } from "@/lib/features/leagues/types";
 import type {
   FindPlayerCandidate,
@@ -18,6 +20,141 @@ import type {
   RosterSortOption,
   RosterStatusFilter,
 } from "@/lib/features/roster/types";
+
+type TeamRecord = {
+  id: string | number;
+  owner_id?: string | number;
+};
+
+type BackendRosterUser = {
+  id?: string | number;
+  username?: string;
+  email?: string;
+  displayName?: string;
+  display_name?: string;
+  major?: string;
+  university?: string;
+  year?: string;
+  role?: string;
+};
+
+type BackendRosterMember = {
+  id: string | number;
+  userId?: string | number;
+  user_id?: string | number;
+  teamId?: string | number;
+  team_id?: string | number;
+  leagueId?: string | number;
+  league_id?: string | number;
+  status?: string;
+  courseLoad?: number;
+  course_load?: number;
+  worth?: number;
+  points?: number;
+  lastUpdate?: string | null;
+  last_update?: string | null;
+  gradeStatus?: string;
+  grade_status?: string;
+  user?: BackendRosterUser;
+};
+
+function normalizeRosterStatus(
+  status: unknown,
+): RosterMember["status"] {
+  if (
+    status === "active" ||
+    status === "bench" ||
+    status === "injured" ||
+    status === "inactive"
+  ) {
+    return status;
+  }
+
+  return "inactive";
+}
+
+function normalizeGradeStatus(
+  status: unknown,
+): RosterMember["gradeStatus"] {
+  if (status === "approved" || status === "pending" || status === "rejected") {
+    return status;
+  }
+
+  return "pending";
+}
+
+function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
+  const user = member.user ?? {};
+
+  return {
+    id: String(member.id),
+    userId: String(member.userId ?? member.user_id ?? user.id ?? ""),
+    teamId: String(member.teamId ?? member.team_id ?? ""),
+    leagueId: String(member.leagueId ?? member.league_id ?? ""),
+    status: normalizeRosterStatus(member.status),
+    courseLoad: Number(member.courseLoad ?? member.course_load ?? 0),
+    worth: Number(member.worth ?? 0),
+    points: Number(member.points ?? 0),
+    lastUpdate: String(member.lastUpdate ?? member.last_update ?? ""),
+    gradeStatus: normalizeGradeStatus(member.gradeStatus ?? member.grade_status),
+    user: {
+      id: String(user.id ?? member.userId ?? member.user_id ?? ""),
+      username: String(user.username ?? ""),
+      email: String(user.email ?? ""),
+      displayName: String(user.displayName ?? user.display_name ?? "League User"),
+      major: String(user.major ?? "Undeclared"),
+      university: String(user.university ?? "University"),
+      year: String(user.year ?? "student"),
+      role: user.role === "admin" || user.role === "league_admin" ? "admin" : "participant",
+      avatarUrl: undefined,
+      bio: "",
+      enrolledCourses: [],
+      selectedMode: "participant",
+      settings: {
+        showProfilePublicly: true,
+        showGpaOnProfile: true,
+        allowLeagueInvitations: true,
+        notifications: {
+          scoreUpdates: true,
+          leaderboardChanges: true,
+          draftReminders: true,
+          leagueInvitations: true,
+          weeklySummary: true,
+          tradeAlerts: true,
+          gradeStatusUpdates: true,
+        },
+      },
+      createdAt: "",
+      gpa: undefined,
+    },
+  };
+}
+
+export async function getRosterForLeague(leagueId: string): Promise<RosterMember[]> {
+  const session = readLeaguesAuthSession();
+  const currentUserId = session?.user.id;
+
+  if (!currentUserId) {
+    throw new Error("No authenticated session");
+  }
+
+  const teamsPayload = await authenticatedJsonFetch<{ teams: TeamRecord[] }>(
+    `/api/v1/leagues/${leagueId}/teams`,
+  );
+  const currentTeam = teamsPayload.teams.find(
+    (team) => String(team.owner_id ?? "") === currentUserId,
+  );
+
+  if (!currentTeam) {
+    return [];
+  }
+
+  const rosterPayload = await authenticatedJsonFetch<{ roster: BackendRosterMember[] }>(
+    `/api/v1/teams/${currentTeam.id}/roster`,
+  );
+
+  return rosterPayload.roster.map(mapBackendRosterMember);
+}
 
 export function getRosterFeatureData(): RosterFeatureData {
   return {
