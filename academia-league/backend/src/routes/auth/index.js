@@ -14,20 +14,24 @@ const GENERIC_PASSWORD_RESET_MESSAGE =
   'If an account exists for that email, a reset link has been generated.';
 const USER_PROFILE_SELECT = `
   SELECT
-    id,
-    username,
-    email,
-    role,
-    display_name,
-    avatar_url,
-    major,
-    university,
-    year,
-    bio,
-    notifications_enabled,
-    profile_private,
-    created_at
-  FROM users
+    u.id,
+    u.username,
+    u.email,
+    u.role,
+    u.display_name,
+    u.avatar_url,
+    u.major,
+    u.university,
+    u.year,
+    u.bio,
+    (COALESCE(up.email_notifications, TRUE) OR COALESCE(up.push_notifications, TRUE)) AS notifications_enabled,
+    u.profile_private,
+    u.show_gpa_on_profile,
+    u.allow_league_invitations,
+    u.selected_mode,
+    u.created_at
+  FROM users u
+  LEFT JOIN user_preferences up ON up.user_id = u.id
 `;
 
 function normalizeEmail(email) {
