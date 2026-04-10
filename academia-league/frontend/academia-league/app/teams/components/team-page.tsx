@@ -9,13 +9,17 @@ import { TeamAnalyticsTab } from './team-analytics-tab'
 import { TeamPageHeader } from './team-page-header'
 import { TeamPageTabs } from './team-page-tabs'
 import { TeamSettingsTab } from './team-settings-tab'
+import { TeamSetupCard } from './team-setup-card'
 
 export function TeamPage() {
   const {
     activeTab,
     currentLeague,
+    currentTeam,
     isLoading,
+    isTeamLoading,
     leagues,
+    refreshCurrentTeam,
     selectedLeagueId,
     setActiveTab,
     setSelectedLeagueId,
@@ -54,29 +58,34 @@ export function TeamPage() {
       <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
         <TeamPageHeader
           currentLeague={currentLeague}
+          currentTeam={currentTeam}
           leagues={leagues}
           selectedLeagueId={selectedLeagueId}
           onLeagueChange={setSelectedLeagueId}
         />
 
-        <TeamPageTabs
-          activeTab={activeTab}
-          onTabChange={(value) => setActiveTab(value as TeamTabId)}
-          tabs={TEAM_PAGE_TABS.map((tab) => ({
-            value: tab.id,
-            label: tab.label,
-            content:
-              tab.id === 'roster' ? (
-                <RosterTab key={currentLeague.id} leagueId={currentLeague.id} />
-              ) : tab.id === 'submissions' ? (
-                <GradeSubmissionsTab />
-              ) : tab.id === 'analytics' ? (
-                <TeamAnalyticsTab />
-              ) : (
-                <TeamSettingsTab />
-              ),
-          }))}
-        />
+        {!isTeamLoading && !currentTeam ? (
+          <TeamSetupCard league={currentLeague} onCreated={refreshCurrentTeam} />
+        ) : (
+          <TeamPageTabs
+            activeTab={activeTab}
+            onTabChange={(value) => setActiveTab(value as TeamTabId)}
+            tabs={TEAM_PAGE_TABS.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+              content:
+                tab.id === 'roster' ? (
+                  <RosterTab key={currentLeague.id} leagueId={currentLeague.id} />
+                ) : tab.id === 'submissions' ? (
+                  <GradeSubmissionsTab />
+                ) : tab.id === 'analytics' ? (
+                  <TeamAnalyticsTab />
+                ) : (
+                  <TeamSettingsTab leagueId={currentLeague.id} />
+                ),
+            }))}
+          />
+        )}
       </div>
     </div>
   )

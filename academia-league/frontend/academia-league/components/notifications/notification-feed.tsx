@@ -17,9 +17,7 @@ import {
 import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
 import type { Notification, NotificationType } from "@/lib/features/notifications/types";
 
-const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS.filter(
-  (f) => f.value === "all" || f.value === "grades",
-);
+const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS;
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
   const className = "h-5 w-5 shrink-0";

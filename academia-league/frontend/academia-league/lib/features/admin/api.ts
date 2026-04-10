@@ -45,8 +45,8 @@ export const ADMIN_API = {
   updateParticipantRole: (
     leagueId: string,
     participantId: string,
-    role: NonNullable<Participant['teamRole']>,
-  ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
+    role: Participant['role'],
+  ) => LEAGUES_API.updateParticipantLeagueRole(leagueId, participantId, role),
   updateParticipantTeamRole: (
     leagueId: string,
     participantId: string,

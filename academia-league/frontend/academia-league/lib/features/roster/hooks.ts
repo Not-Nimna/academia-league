@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import {
   filterFindPlayers,
   filterRoster,
-  getRosterPlayerDetail,
+  getRosterPlayerDetailForLeague,
   getRosterFeatureData,
   sortRoster,
 } from "@/lib/features/roster/api";
@@ -147,9 +147,35 @@ export function useRosterTabState() {
   };
 }
 
-export function useRosterPlayerDetail(userId: string): PlayerDetailState {
+export function useRosterPlayerDetail(
+  userId: string,
+  leagueId?: string | null,
+): PlayerDetailState {
+  const [snapshot, setSnapshot] = useState<PlayerDetailState["snapshot"]>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    void getRosterPlayerDetailForLeague(userId, leagueId)
+      .then((nextSnapshot) => {
+        if (!cancelled) {
+          setSnapshot(nextSnapshot);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [leagueId, userId]);
+
   return {
-    isLoading: false,
-    snapshot: getRosterPlayerDetail(userId),
+    isLoading,
+    snapshot,
   };
 }

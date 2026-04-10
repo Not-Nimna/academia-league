@@ -74,6 +74,9 @@ export function ParticipantsTable({
                 PARTICIPANT
               </TableHead>
               <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
+                LEAGUE ROLE
+              </TableHead>
+              <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
                 TEAM ROLE
               </TableHead>
               <TableHead className="py-3 text-xs font-semibold tracking-[0.12em] text-slate-500">
@@ -93,13 +96,13 @@ export function ParticipantsTable({
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
+                <TableCell colSpan={7} className="px-5 py-7 text-center text-sm text-slate-500">
                   Loading participants...
                 </TableCell>
               </TableRow>
             ) : participants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
+                <TableCell colSpan={7} className="px-5 py-7 text-center text-sm text-slate-500">
                   No participants match the current filters.
                 </TableCell>
               </TableRow>
@@ -126,9 +129,21 @@ export function ParticipantsTable({
                   </TableCell>
 
                   <TableCell className="py-3.5">
+                    <span
+                      className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${
+                        participant.role === 'admin'
+                          ? 'bg-sky-100 text-sky-700'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {participant.role === 'admin' ? 'League admin' : 'Member'}
+                    </span>
+                  </TableCell>
+
+                  <TableCell className="py-3.5">
                     {participant.role === 'admin' ? (
-                      <span className="inline-flex rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold text-sky-700">
-                        League admin
+                      <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        Owner
                       </span>
                     ) : (
                       <Select

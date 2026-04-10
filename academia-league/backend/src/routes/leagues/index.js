@@ -4,6 +4,27 @@ const crypto = require('crypto');
 const { normalizeAndValidateCourseList } = require('../../lib/course-catalog');
 const { verifyToken, requireSelectedMode } = require('../../middleware/auth');
 
+let membershipTeamColumnsAvailablePromise = null;
+
+async function membershipTeamColumnsAvailable() {
+  if (!membershipTeamColumnsAvailablePromise) {
+    membershipTeamColumnsAvailablePromise = pool
+      .query(
+        `SELECT column_name
+           FROM information_schema.columns
+          WHERE table_name = 'league_memberships'
+            AND column_name IN ('team_id', 'team_role')`
+      )
+      .then((result) => {
+        const columns = new Set(result.rows.map((row) => row.column_name));
+        return columns.has('team_id') && columns.has('team_role');
+      })
+      .catch(() => false);
+  }
+
+  return membershipTeamColumnsAvailablePromise;
+}
+
 function formatInvalidCourseMessage(invalidCourses) {
   if (invalidCourses.length === 0) {
     return 'Courses must be selected from the University of Calgary catalog';
@@ -45,32 +66,58 @@ async function getMembership(leagueId, userId) {
 
 async function createMembershipForUser(client, leagueId, userId) {
   const existing = await client.query(
-    'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
+    'SELECT id, role, status, player_id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
     [leagueId, userId]
   );
-  if (existing.rows.length > 0) {
-    return;
-  }
 
   const league = await client.query('SELECT * FROM leagues WHERE id = $1', [leagueId]);
   const l = league.rows[0];
   const course = l.courses && l.courses.length > 0 ? l.courses[0] : null;
-
-  const userRow = await client.query('SELECT display_name FROM users WHERE id = $1', [userId]);
-  const displayName = userRow.rows[0]?.display_name || null;
-
-  const playerResult = await client.query(
-    `INSERT INTO players (league_id, user_id, display_name, course)
-     VALUES ($1, $2, $3, $4) RETURNING id`,
-    [leagueId, userId, displayName, course]
+  const userResult = await client.query(
+    `SELECT COALESCE(display_name, username, email) AS display_name
+       FROM users
+      WHERE id = $1`,
+    [userId]
   );
-  const playerId = playerResult.rows[0].id;
+  const displayName = userResult.rows[0]?.display_name || null;
 
-  await client.query(
-    `INSERT INTO league_memberships (league_id, user_id, role, status, player_id)
-     VALUES ($1, $2, 'member', 'active', $3)`,
-    [leagueId, userId, playerId]
-  );
+  let playerId = null;
+
+  if (existing.rows.length === 0) {
+    const playerResult = await client.query(
+      `INSERT INTO players (league_id, user_id, display_name, course)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [leagueId, userId, displayName, course]
+    );
+    playerId = playerResult.rows[0].id;
+
+    await client.query(
+      `INSERT INTO league_memberships (league_id, user_id, role, status, player_id)
+       VALUES ($1, $2, 'member', 'active', $3)`,
+      [leagueId, userId, playerId]
+    );
+  } else {
+    if (existing.rows[0].player_id) {
+      playerId = existing.rows[0].player_id;
+    } else {
+      const playerResult = await client.query(
+        `INSERT INTO players (league_id, user_id, display_name, course)
+         VALUES ($1, $2, $3, $4) RETURNING id`,
+        [leagueId, userId, displayName, course]
+      );
+      playerId = playerResult.rows[0].id;
+    }
+
+    await client.query(
+      `UPDATE league_memberships
+          SET status = 'active',
+              player_id = COALESCE(player_id, $3)
+        WHERE league_id = $1 AND user_id = $2`,
+      [leagueId, userId, playerId]
+    );
+  }
+
+  return playerId;
 }
 
 async function logLeagueActivity(client, leagueId, actorId, action, entityType, entityId, metadata = {}) {

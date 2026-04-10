@@ -65,6 +65,14 @@ async function getInvitationById(leagueId, invitationId) {
   return result.rows[0] || null;
 }
 
+async function createNotification(client, userId, type, title, body, metadata = {}) {
+  await client.query(
+    `INSERT INTO notifications (user_id, type, title, body, metadata, is_read)
+     VALUES ($1, $2, $3, $4, $5::jsonb, FALSE)`,
+    [userId, type, title, body, JSON.stringify(metadata)]
+  );
+}
+
 async function logLeagueActivity(client, leagueId, actorId, action, entityType, entityId, metadata = {}) {
   await client.query(
     `INSERT INTO activity_feed (league_id, actor_id, action, entity_type, entity_id, metadata)
@@ -208,6 +216,8 @@ router.post('/invite', verifyToken, async (req, res) => {
     return res.status(400).json({ error: 'email or invited_user_id is required' });
   }
 
+  const client = await pool.connect();
+  let transactionStarted = false;
   try {
     const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
     if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
@@ -216,24 +226,57 @@ router.post('/invite', verifyToken, async (req, res) => {
     let inviteEmail = email || null;
 
     if (targetUserId) {
-      const userResult = await pool.query('SELECT id, email FROM users WHERE id = $1', [targetUserId]);
+      const userResult = await client.query('SELECT id, email FROM users WHERE id = $1', [targetUserId]);
       if (userResult.rows.length === 0) return res.status(404).json({ error: 'User not found' });
       inviteEmail = inviteEmail || userResult.rows[0].email;
     }
 
     if (!inviteEmail) return res.status(400).json({ error: 'Invite email is required' });
 
+    if (!targetUserId) {
+      const userResult = await client.query(
+        `SELECT id, email, COALESCE(display_name, username, email) AS display_name
+           FROM users
+          WHERE LOWER(email) = LOWER($1)
+          LIMIT 1`,
+        [inviteEmail]
+      );
+
+      if (userResult.rows.length === 0) {
+        return res.status(404).json({ error: 'No account exists with that email address' });
+      }
+
+      targetUserId = userResult.rows[0].id;
+      inviteEmail = userResult.rows[0].email;
+    }
+
     if (targetUserId) {
-      const existingMembership = await pool.query(
+      const existingMembership = await client.query(
         'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
         [req.params.leagueId, targetUserId]
       );
       if (existingMembership.rows.length > 0) {
         return res.status(409).json({ error: 'User is already a participant in this league' });
       }
+
+      const existingInvite = await client.query(
+        `SELECT id
+           FROM invitations
+          WHERE league_id = $1
+            AND invited_user_id = $2
+            AND status = 'pending'
+          LIMIT 1`,
+        [req.params.leagueId, targetUserId]
+      );
+      if (existingInvite.rows.length > 0) {
+        return res.status(409).json({ error: 'A pending invitation already exists for this participant' });
+      }
     }
 
-    const result = await pool.query(
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const result = await client.query(
       `INSERT INTO invitations (league_id, invited_by, invited_user_id, email, invite_code, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, 'pending', $6)
        RETURNING *`,
@@ -247,13 +290,45 @@ router.post('/invite', verifyToken, async (req, res) => {
       ]
     );
 
+    const leagueResult = await client.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueName = leagueResult.rows[0]?.name || 'League';
+
+    if (targetUserId) {
+      await createNotification(
+        client,
+        targetUserId,
+        'league_invite',
+        `Invitation to ${leagueName}`,
+        `You have been invited to join ${leagueName}.`,
+        { leagueId: Number(req.params.leagueId), invitationId: result.rows[0].id }
+      );
+    }
+
+    await logLeagueActivity(
+      client,
+      req.params.leagueId,
+      req.user.id,
+      'participant_invited',
+      'invitation',
+      result.rows[0].id,
+      { invited_user_id: targetUserId, email: inviteEmail }
+    );
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
     res.status(201).json({ invitation: result.rows[0] });
   } catch (err) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK');
+    }
     if (err.code === '23505') {
       return res.status(409).json({ error: 'An invitation with the same code already exists. Please retry.' });
     }
     console.error(err);
     res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
   }
 });
 

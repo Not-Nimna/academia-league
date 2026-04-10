@@ -827,31 +827,19 @@ export const LEAGUES_API = {
   },
 
   async inviteParticipant(leagueId: string, input: { fullName: string; email: string }) {
-    try {
-      const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
-        `/api/v1/leagues/${leagueId}/participants/invite`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            email: input.email,
-          }),
-        },
-      )
-      return mapParticipantInvite({
-        ...payload.invitation,
-        invited_name: input.fullName,
-      })
-    } catch {
-      const invite = mockParticipantInvites[0]
-      return {
-        ...invite,
-        id: `participant-invite-${Date.now()}`,
-        leagueId,
-        fullName: input.fullName.trim(),
-        email: input.email.trim().toLowerCase(),
-        sentAt: new Date().toISOString(),
-      }
-    }
+    const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/invite`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          email: input.email,
+        }),
+      },
+    )
+    return mapParticipantInvite({
+      ...payload.invitation,
+      invited_name: input.fullName,
+    })
   },
 
   async removeParticipant(leagueId: string, participantId: string) {
@@ -871,6 +859,21 @@ export const LEAGUES_API = {
   ) {
     const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
       `/api/v1/leagues/${leagueId}/participants/${participantId}/role`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantLeagueRole(
+    leagueId: string,
+    participantId: string,
+    role: Participant['role'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}`,
       {
         method: 'PATCH',
         body: JSON.stringify({ role }),

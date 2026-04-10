@@ -3,12 +3,11 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
-import { fetchNotifications } from "@/lib/features/notifications/api";
+import { markNotificationRead } from "@/lib/features/notifications/api";
 import type { UseNotificationsResult } from "@/lib/features/notifications/hooks";
 import type { Notification } from "@/lib/features/notifications/types";
 
 import { fetchUserActivities } from "./api";
-import { mapSubmissionActivityToNotification } from "./map-to-notification";
 
 export {
   filterNotifications as filterActivityNotifications,
@@ -29,21 +28,8 @@ export function useActivitySubmissionFeed(): UseNotificationsResult {
       if (!session?.user?.id) {
         throw new Error("No authenticated session");
       }
-      const [rows, notificationRows] = await Promise.all([
-        fetchUserActivities(),
-        fetchNotifications(),
-      ]);
-
-      const submissionNotifications = rows.map((row) =>
-        mapSubmissionActivityToNotification(row, session.user.id),
-      );
-
-      const merged = [...notificationRows, ...submissionNotifications].sort(
-        (left, right) =>
-          new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
-      );
-
-      setNotifications(merged);
+      const rows = await fetchUserActivities();
+      setNotifications(rows.map((row) => ({ ...row, userId: session.user.id })));
     } catch {
       setError("Could not load activity.");
     } finally {
@@ -55,9 +41,28 @@ export function useActivitySubmissionFeed(): UseNotificationsResult {
     void load();
   }, [load]);
 
-  const markAsRead = useCallback(async (): Promise<void> => {
-    /* submissions have no read endpoint */
-  }, []);
+  const markAsRead = useCallback(
+    async (id: string): Promise<void> => {
+      const target = notifications.find((item) => item.id === id);
+      const notificationId = target?.metadata?.notificationId;
+
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, isRead: true } : item)),
+      );
+
+      if (!notificationId) {
+        return;
+      }
+
+      try {
+        await markNotificationRead(String(notificationId));
+      } catch {
+        setError("Could not mark activity as read.");
+        await load();
+      }
+    },
+    [load, notifications],
+  );
 
   return {
     notifications,

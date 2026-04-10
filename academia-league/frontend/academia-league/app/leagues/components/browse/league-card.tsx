@@ -137,7 +137,7 @@ export function LeagueCard({
             {isJoined ? (
               <Link
                 className="text-lg font-medium text-sky-500 transition hover:text-sky-600"
-                href={`/dashboard?leagueId=${league.id}`}
+                href={`/teams?leagueId=${league.id}`}
               >
                 {actionLabel}
               </Link>

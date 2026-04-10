@@ -30,12 +30,8 @@ export async function fetchNotifications(): Promise<Notification[]> {
 }
 
 export async function markNotificationRead(id: string): Promise<void> {
-  try {
-    await notificationsFetch(`/api/v1/notifications/${id}/read`, {
-      method: "PATCH",
-      body: JSON.stringify({}),
-    });
-  } catch {
-    return;
-  }
+  await notificationsFetch(`/api/v1/notifications/${id}/read`, {
+    method: "PATCH",
+    body: JSON.stringify({}),
+  });
 }

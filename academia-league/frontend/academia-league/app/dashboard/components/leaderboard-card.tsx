@@ -7,6 +7,7 @@ import { Badge } from "@/app/leagues/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/app/leagues/components/ui/card";
 import { cn } from "@/app/leagues/components/ui/cn";
 import type { LeaderboardEntry } from "@/lib/features/analytics";
+import { PROFILE_ROUTES } from "@/lib/features/profile/constants";
 
 function RankIcon({ rank }: { rank: number }) {
   if (rank === 1) return <Crown className="h-4 w-4 text-amber-500" />;
@@ -47,7 +48,7 @@ export function LeaderboardCard({
               href={
                 destination === "profile"
                   ? {
-                      pathname: `/teams/players/${entry.ownerId}`,
+                      pathname: PROFILE_ROUTES.detail(entry.ownerId),
                     }
                   : {
                       pathname: `/teams/${entry.ownerId}`,
