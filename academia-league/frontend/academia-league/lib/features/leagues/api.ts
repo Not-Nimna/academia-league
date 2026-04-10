@@ -1,3 +1,4 @@
+import { getPublicApiBaseUrl } from '@/lib/api/public-api-base'
 import {
   currentUser,
   mockActivityLog,
@@ -27,8 +28,10 @@ import type {
 export const LEAGUES_SESSION_STORAGE_KEY = 'academia_league_standalone_session'
 export const LEAGUES_SESSION_UPDATED_EVENT = 'academia-league-session-updated'
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, '') || 'http://localhost:5001'
+function leaguesApiUrl(path: string): string {
+  const base = getPublicApiBaseUrl()
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`
+}
 
 const defaultNotificationSettings = {
   scoreUpdates: true,
@@ -520,13 +523,23 @@ function getApiHeaders(initHeaders?: HeadersInit) {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(leaguesApiUrl(path), {
     ...init,
+    cache: init?.cache ?? 'no-store',
     headers: getApiHeaders(init?.headers),
   })
 
   const text = await response.text()
-  const payload = text ? (JSON.parse(text) as T & { error?: string }) : ({} as T & { error?: string })
+  let payload: T & { error?: string }
+  try {
+    payload = text
+      ? (JSON.parse(text) as T & { error?: string })
+      : ({} as T & { error?: string })
+  } catch {
+    throw new Error(
+      `Request failed (${response.status}): server returned non-JSON. Is the API running?`,
+    )
+  }
 
   if (!response.ok) {
     throw new Error(payload.error || `Request failed with status ${response.status}`)
@@ -654,13 +667,23 @@ export function getDemoLeagueUser(
 
 export const LEAGUES_API = {
   async getCurrentBackendUser(token: string) {
-    const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+    const response = await fetch(leaguesApiUrl('/api/v1/auth/me'), {
+      cache: 'no-store',
       headers: {
         Authorization: `Bearer ${token}`,
       },
     })
 
-    const payload = (await response.json()) as { user?: Partial<JsonRecord>; error?: string }
+    const text = await response.text()
+    let payload: { user?: Partial<JsonRecord>; error?: string }
+    try {
+      payload = (text ? JSON.parse(text) : {}) as {
+        user?: Partial<JsonRecord>
+        error?: string
+      }
+    } catch {
+      throw new Error('Could not load current user: server returned non-JSON')
+    }
     if (!response.ok || !payload.user) {
       throw new Error(payload.error || 'Could not load current user')
     }

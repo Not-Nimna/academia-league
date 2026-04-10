@@ -6,14 +6,17 @@ import type {
   ForgotPasswordResponse,
   RegisterUserInput,
 } from "@/lib/features/auth/types";
+import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
 import {
   clearLeaguesSession,
   normalizeBackendUser,
   readLeaguesAuthSession,
 } from "@/lib/features/leagues/api";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL?.replace(/\/$/, "") || "http://localhost:5001";
+function apiUrl(path: string): string {
+  const base = getPublicApiBaseUrl();
+  return `${base}${path.startsWith("/") ? path : `/${path}`}`;
+}
 
 type ApiErrorPayload = {
   error?: string;
@@ -22,7 +25,18 @@ type ApiErrorPayload = {
 
 async function parseJsonResponse<T>(response: Response): Promise<T & ApiErrorPayload> {
   const text = await response.text();
-  return text ? (JSON.parse(text) as T & ApiErrorPayload) : ({} as T & ApiErrorPayload);
+  if (!text) {
+    return {} as T & ApiErrorPayload;
+  }
+  try {
+    return JSON.parse(text) as T & ApiErrorPayload;
+  } catch {
+    throw new Error(
+      !response.ok
+        ? `Server error (${response.status}). The API did not return JSON — often the backend is down or the wrong port. Run the Express server (Compose maps it to host port 5001) and restart Next.js.`
+        : "Invalid response from server.",
+    );
+  }
 }
 
 function getAuthHeaders(headers?: HeadersInit) {
@@ -67,9 +81,10 @@ async function postAuthRequest<T>(
   body?: Record<string, unknown>,
   init?: RequestInit,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     method: "POST",
     ...init,
+    cache: init?.cache ?? "no-store",
     headers: getAuthHeaders(init?.headers),
     body: body ? JSON.stringify(body) : init?.body,
   });
@@ -86,8 +101,9 @@ async function patchAuthRequest<T>(
   path: string,
   body: Record<string, unknown>,
 ): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(apiUrl(path), {
     method: "PATCH",
+    cache: "no-store",
     headers: getAuthHeaders(),
     body: JSON.stringify(body),
   });
@@ -155,7 +171,8 @@ export async function refreshAuthSession(refreshToken?: string) {
 }
 
 export async function getCurrentUser() {
-  const response = await fetch(`${API_BASE_URL}/api/v1/auth/me`, {
+  const response = await fetch(apiUrl("/api/v1/auth/me"), {
+    cache: "no-store",
     headers: getAuthHeaders(),
   });
 
