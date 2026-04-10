@@ -37,7 +37,7 @@ export function ComparisonCard({ metrics }: Readonly<{ metrics: ComparisonMetric
       {/* Header */}
       <div className="border-b border-slate-100 px-5 py-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <p className="text-[0.95rem] font-semibold text-slate-800">League Comparison</p>
+          <p className="text-[0.95rem] font-semibold text-slate-800">League Scoring Comparison</p>
           <div className="flex flex-wrap gap-x-3 gap-y-1">
             {LEGEND.map((l) => (
               <span key={l.label} className="flex items-center gap-1 text-[11px] text-slate-500">

@@ -1,7 +1,7 @@
 const router = require('express').Router({ mergeParams: true });
 
 const pool = require('../../db');
-const { mapSubmissionRow, SUBMISSION_LIST_SELECT } = require('../../lib/submission-view');
+const { deriveGrade, mapSubmissionRow, SUBMISSION_LIST_SELECT } = require('../../lib/submission-view');
 const { verifyToken } = require('../../middleware/auth');
 
 async function getLeagueMembership(leagueId, userId) {
@@ -23,6 +23,7 @@ async function fetchSubmission(submissionId, leagueId) {
             a.league_id,
             a.name AS assignment_name,
             a.component AS assignment_component,
+            a.weight AS assignment_weight,
             p.user_id AS player_user_id,
             p.course AS course_code,
             p.display_name AS player_display_name,
@@ -80,6 +81,93 @@ async function insertSubmissionActivity(client, leagueId, actorId, submissionId,
       submissionId,
       JSON.stringify({ assignment_name: assignmentName }),
     ]
+  );
+}
+
+async function getScoringContext(client, leagueId, assignmentComponent, assignmentWeight) {
+  const [rulesResult, categoriesResult] = await Promise.all([
+    client.query(
+      `SELECT points_per_grade
+         FROM scoring_rules
+        WHERE league_id = $1`,
+      [leagueId]
+    ),
+    client.query(
+      `SELECT component, weight
+         FROM scoring_categories
+        WHERE league_id = $1`,
+      [leagueId]
+    ),
+  ]);
+
+  const pointsPerGrade = rulesResult.rows[0]?.points_per_grade || {};
+  const matchingCategory = categoriesResult.rows.find(
+    (row) => String(row.component || '').toLowerCase() === String(assignmentComponent || '').toLowerCase()
+  );
+
+  return {
+    pointsPerGrade,
+    weight: Number(matchingCategory?.weight ?? assignmentWeight ?? 1),
+  };
+}
+
+function roundToNearestFive(value) {
+  return Math.round(Number(value || 0) / 5) * 5;
+}
+
+async function recalculatePlayerTotals(client, playerId) {
+  const totalResult = await client.query(
+    `SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+       FROM points
+      WHERE player_id = $1`,
+    [playerId]
+  );
+
+  const totalPoints = Number(totalResult.rows[0]?.total_points || 0);
+  const valuation = 100 + totalPoints;
+
+  await client.query(
+    `UPDATE players
+        SET total_points = $1,
+            valuation = $2
+      WHERE id = $3`,
+    [totalPoints, valuation, playerId]
+  );
+
+  return { totalPoints, valuation };
+}
+
+async function applyApprovedSubmissionScore(client, submission) {
+  const grade = deriveGrade(submission.raw_score);
+  const { pointsPerGrade, weight } = await getScoringContext(
+    client,
+    submission.league_id,
+    submission.assignment_component,
+    submission.assignment_weight
+  );
+
+  const baseScore = Number(pointsPerGrade?.[grade] ?? 0);
+  const weightedPoints = roundToNearestFive(baseScore * weight);
+
+  await client.query(
+    `INSERT INTO points (player_id, assignment_id, raw_score, net_worth, points_earned)
+     VALUES ($1, $2, $3, 0, $4)
+     ON CONFLICT (player_id, assignment_id)
+     DO UPDATE SET
+       raw_score = EXCLUDED.raw_score,
+       points_earned = EXCLUDED.points_earned,
+       scored_at = NOW()`,
+    [submission.player_id, submission.assignment_id, submission.raw_score, weightedPoints]
+  );
+
+  const { valuation } = await recalculatePlayerTotals(client, submission.player_id);
+
+  await client.query(
+    `UPDATE points
+        SET net_worth = $1
+      WHERE player_id = $2
+        AND assignment_id = $3`,
+    [valuation, submission.player_id, submission.assignment_id]
   );
 }
 
@@ -161,6 +249,8 @@ router.post('/:submissionId/approve', verifyToken, async (req, res) => {
       reviewer_name: req.user.display_name,
     };
 
+    await applyApprovedSubmissionScore(client, updatedSubmission);
+
     await insertSubmissionNotification(client, updatedSubmission, 'approved');
     await insertSubmissionActivity(
       client,
@@ -214,6 +304,14 @@ router.post('/:submissionId/reject', verifyToken, async (req, res) => {
       ...result.rows[0],
       reviewer_name: req.user.display_name,
     };
+
+    await client.query(
+      `DELETE FROM points
+        WHERE player_id = $1
+          AND assignment_id = $2`,
+      [updatedSubmission.player_id, updatedSubmission.assignment_id]
+    );
+    await recalculatePlayerTotals(client, updatedSubmission.player_id);
 
     await insertSubmissionNotification(client, updatedSubmission, 'rejected');
     await insertSubmissionActivity(

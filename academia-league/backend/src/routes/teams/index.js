@@ -34,6 +34,14 @@ async function assertTeamAccess(teamId, userId) {
   return { team, membership };
 }
 
+function canManageTeam(team, membership, userId) {
+  return Boolean(
+    team
+    && membership
+    && (String(team.owner_id) === String(userId) || membership.role === 'admin')
+  );
+}
+
 function buildWorthTrend(totalPoints, budgetRemaining) {
   const currentWorth = Number(totalPoints || 0) + Number(budgetRemaining || 0);
   return [
@@ -119,6 +127,10 @@ router.get('/', verifyToken, async (req, res) => {
               t.budget_remaining,
               t.created_at,
               u.display_name AS owner_name,
+              CASE
+                WHEN $2::integer IS NOT NULL AND t.id = $2::integer THEN TRUE
+                ELSE FALSE
+              END AS is_current_user_team,
               COALESCE(SUM(p.points_earned), 0)::numeric AS total_points,
               RANK() OVER (ORDER BY COALESCE(SUM(p.points_earned), 0) DESC) AS rank
          FROM teams t
@@ -128,7 +140,7 @@ router.get('/', verifyToken, async (req, res) => {
         WHERE t.league_id = $1
         GROUP BY t.id, u.display_name
         ORDER BY rank ASC, t.created_at ASC`,
-      [req.params.leagueId]
+      [req.params.leagueId, membership.team_id || null]
     );
 
     res.json({ teams: result.rows });
@@ -138,8 +150,56 @@ router.get('/', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.post('/', verifyToken, async (req, res) => {
+  try {
+    if (!req.params.leagueId) {
+      return res.status(400).json({ error: 'leagueId route parameter is required' });
+    }
+
+    const membership = await assertLeagueMember(req.params.leagueId, req.user.id);
+    if (!membership) return res.status(403).json({ error: 'Forbidden' });
+    if (membership.role === 'admin') {
+      return res.status(403).json({ error: 'League owners manage the league and do not create participant teams' });
+    }
+    if (membership.team_id) {
+      const existingTeam = await getTeam(membership.team_id);
+      return res.status(200).json({ team: existingTeam });
+    }
+
+    const requestedName = String(req.body?.name || '').trim();
+    if (!requestedName) {
+      return res.status(400).json({ error: 'Team name is required' });
+    }
+
+    const leagueResult = await pool.query(
+      'SELECT budget_limit FROM leagues WHERE id = $1',
+      [req.params.leagueId]
+    );
+    if (leagueResult.rows.length === 0) {
+      return res.status(404).json({ error: 'League not found' });
+    }
+
+    const teamResult = await pool.query(
+      `INSERT INTO teams (league_id, owner_id, name, budget_remaining)
+       VALUES ($1, $2, $3, $4)
+       RETURNING *`,
+      [req.params.leagueId, req.user.id, requestedName, Number(leagueResult.rows[0].budget_limit || 1000)]
+    );
+
+    await pool.query(
+      `UPDATE league_memberships
+          SET team_id = $1,
+              team_role = 'captain'
+        WHERE league_id = $2
+          AND user_id = $3`,
+      [teamResult.rows[0].id, req.params.leagueId, req.user.id]
+    );
+
+    res.status(201).json({ team: teamResult.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/teams/:teamId
@@ -171,8 +231,33 @@ router.get('/:teamId', verifyToken, async (req, res) => {
   }
 });
 
-router.patch('/:teamId', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.patch('/:teamId', verifyToken, async (req, res) => {
+  try {
+    const { team, membership } = await assertTeamAccess(req.params.teamId, req.user.id);
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+    if (!membership) return res.status(403).json({ error: 'Forbidden' });
+    if (!canManageTeam(team, membership, req.user.id)) {
+      return res.status(403).json({ error: 'Only the team owner or league admin can update this team' });
+    }
+
+    const name = req.body?.name !== undefined ? String(req.body.name || '').trim() : undefined;
+    if (name !== undefined && !name) {
+      return res.status(400).json({ error: 'Team name cannot be empty' });
+    }
+
+    const result = await pool.query(
+      `UPDATE teams
+          SET name = COALESCE($1, name)
+        WHERE id = $2
+        RETURNING *`,
+      [name || null, req.params.teamId]
+    );
+
+    res.json({ team: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.delete('/:teamId', verifyToken, (req, res) => {
@@ -309,8 +394,37 @@ router.get('/:teamId/settings', verifyToken, async (req, res) => {
   }
 });
 
-router.patch('/:teamId/settings', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.patch('/:teamId/settings', verifyToken, async (req, res) => {
+  try {
+    const { team, membership } = await assertTeamAccess(req.params.teamId, req.user.id);
+    if (!team) return res.status(404).json({ error: 'Team not found' });
+    if (!membership) return res.status(403).json({ error: 'Forbidden' });
+    if (!canManageTeam(team, membership, req.user.id)) {
+      return res.status(403).json({ error: 'Only the team owner or league admin can update this team' });
+    }
+
+    const settings =
+      req.body && typeof req.body.settings === 'object' && req.body.settings !== null
+        ? req.body.settings
+        : null;
+
+    if (!settings) {
+      return res.status(400).json({ error: 'settings object is required' });
+    }
+
+    const result = await pool.query(
+      `UPDATE teams
+          SET settings = COALESCE(settings, '{}'::jsonb) || $1::jsonb
+        WHERE id = $2
+        RETURNING settings`,
+      [JSON.stringify(settings), req.params.teamId]
+    );
+
+    res.json({ settings: result.rows[0]?.settings || {} });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 router.post('/:teamId/leave', verifyToken, (req, res) => {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useRosterPlayerDetail } from "@/lib/features/roster/hooks";
 
 import { PlayerAssessmentsCard } from "./player-assessments-card";
@@ -12,7 +13,9 @@ export function PlayerDetailPageView({
 }: Readonly<{
   userId: string;
 }>) {
-  const { isLoading, snapshot } = useRosterPlayerDetail(userId);
+  const searchParams = useSearchParams();
+  const leagueId = searchParams.get("leagueId");
+  const { isLoading, snapshot } = useRosterPlayerDetail(userId, leagueId);
 
   if (isLoading) {
     return (

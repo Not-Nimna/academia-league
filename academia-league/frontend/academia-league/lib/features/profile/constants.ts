@@ -3,6 +3,7 @@ export const PROFILE_UNSAVED_CHANGES_EVENT =
   "academia-league-profile-unsaved-changes" as const;
 export const PROFILE_ROUTES = {
   settings: "/profile",
+  detail: (userId: string) => `/profile/${userId}`,
 } as const;
 
 import type { NotificationSettings, PrivacySettings, ProfileFormData, ProfileTabDefinition } from "@/lib/features/profile/types";

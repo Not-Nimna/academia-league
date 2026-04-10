@@ -7,6 +7,7 @@ import { Badge } from "@/app/leagues/components/ui/badge";
 import { Card, CardContent, CardHeader } from "@/app/leagues/components/ui/card";
 import { cn } from "@/app/leagues/components/ui/cn";
 import type { LeaderboardEntry } from "@/lib/features/analytics";
+import { PROFILE_ROUTES } from "@/lib/features/profile/constants";
 
 function RankIcon({ rank }: { rank: number }) {
   if (rank === 1) return <Crown className="h-4 w-4 text-amber-500" />;
@@ -36,8 +37,8 @@ export function LeaderboardCard({
       <CardContent className="px-4 pb-4">
         <div className="mb-3 hidden items-center px-3 text-[0.7rem] font-semibold uppercase tracking-[0.16em] text-slate-400 sm:grid sm:grid-cols-[48px_minmax(0,1fr)_110px]">
           <span>Rank</span>
-          <span>Team</span>
-          <span className="text-right">Points</span>
+          <span>{destination === "profile" ? "Profile" : "Team"}</span>
+          <span className="text-right">Score</span>
         </div>
 
         <div className="space-y-2">
@@ -47,7 +48,7 @@ export function LeaderboardCard({
               href={
                 destination === "profile"
                   ? {
-                      pathname: `/teams/players/${entry.ownerId}`,
+                      pathname: PROFILE_ROUTES.detail(entry.ownerId),
                     }
                   : {
                       pathname: `/teams/${entry.ownerId}`,

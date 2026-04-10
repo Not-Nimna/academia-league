@@ -81,7 +81,7 @@ export function mapSubmissionActivityToNotification(
     new Date().toISOString();
 
   return {
-    id: String(row.id),
+    id: `submission-${row.id}`,
     userId,
     type: "grade_approved",
     title: `Grade approved: ${assignmentName}`,

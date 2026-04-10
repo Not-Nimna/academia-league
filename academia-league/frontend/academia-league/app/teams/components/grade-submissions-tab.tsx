@@ -24,7 +24,7 @@ import {
   mockGradeSubmissions,
   mockRoster,
 } from '@/lib/features/leagues/data/mock'
-import { TEAMS_ROUTES } from '@/lib/features/teams/constants'
+import { PROFILE_ROUTES } from '@/lib/features/profile/constants'
 
 /**
  * GradeSubmissionsTab - Student grade submission management
@@ -185,7 +185,7 @@ export function GradeSubmissionsTab() {
                                         <TableRow key={`${submission.id}-${idx}`}>
                                             <TableCell className="px-6">
                                                 <Link
-                                                    href={TEAMS_ROUTES.playerDetail(submission.playerId)}
+                                                    href={PROFILE_ROUTES.detail(submission.playerId)}
                                                     className="font-medium text-slate-900 transition-colors hover:text-sky-600"
                                                 >
                                                     {submission.playerName}
