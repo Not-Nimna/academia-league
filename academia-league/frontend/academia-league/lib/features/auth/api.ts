@@ -359,8 +359,27 @@ export async function updateSelectedMode(selectedMode: AuthMode) {
   const payload = await patchAuthRequest<UserModeResponse>("/api/v1/users/me/mode", {
     selectedMode,
   });
+  const updatedState = syncStoredSessionFromUserModePayload(payload);
+  const nextSession = readLeaguesAuthSession();
 
-  return syncStoredSessionFromUserModePayload(payload);
+  if (!nextSession?.refreshToken) {
+    return updatedState;
+  }
+
+  const refreshedSession = await refreshAuthSession(nextSession.refreshToken);
+  persistLeaguesSession({
+    mode: refreshedSession.mode,
+    user: refreshedSession.user,
+    token: refreshedSession.token,
+    refreshToken: refreshedSession.refreshToken,
+  });
+
+  return {
+    ...updatedState,
+    user: refreshedSession.user,
+    selectedMode: refreshedSession.mode,
+    needsParticipantOnboarding: refreshedSession.needsParticipantOnboarding,
+  };
 }
 
 export async function updateCurrentUserProfile(updates: Record<string, unknown>) {
