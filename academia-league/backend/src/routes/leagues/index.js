@@ -1,64 +1,646 @@
 const router = require('express').Router();
-const { verifyToken } = require('../middleware/auth');
+const pool = require('../../db');
+const crypto = require('crypto');
+const { normalizeAndValidateCourseList } = require('../../lib/course-catalog');
+const { verifyToken, requireRole } = require('../../middleware/auth');
 
-// GET /api/v1/leagues/invitations  -- must be before /:leagueId
-router.get('/invitations', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+function formatInvalidCourseMessage(invalidCourses) {
+  if (invalidCourses.length === 0) {
+    return 'Courses must be selected from the University of Calgary catalog';
+  }
+
+  const preview = invalidCourses.slice(0, 3).join(', ');
+  return `Courses must be selected from the University of Calgary catalog. Invalid: ${preview}`;
+}
+
+function parseLeagueCourses(rawCourses) {
+  if (rawCourses === undefined) {
+    return {
+      courses: undefined,
+      invalidCourses: [],
+    };
+  }
+
+  if (rawCourses === null) {
+    return {
+      courses: null,
+      invalidCourses: [],
+    };
+  }
+
+  const { courses, invalidCourses } = normalizeAndValidateCourseList(rawCourses);
+  return {
+    courses,
+    invalidCourses,
+  };
+}
+
+async function getMembership(leagueId, userId) {
+  const r = await pool.query(
+    'SELECT * FROM league_memberships WHERE league_id = $1 AND user_id = $2',
+    [leagueId, userId]
+  );
+  return r.rows[0] || null;
+}
+
+async function ensureTeamForUser(client, leagueId, userId) {
+  const existingTeam = await client.query(
+    'SELECT id FROM teams WHERE league_id = $1 AND owner_id = $2',
+    [leagueId, userId]
+  );
+  if (existingTeam.rows.length > 0) return existingTeam.rows[0];
+
+  const [leagueResult, userResult] = await Promise.all([
+    client.query('SELECT budget_limit FROM leagues WHERE id = $1', [leagueId]),
+    client.query('SELECT display_name, username FROM users WHERE id = $1', [userId]),
+  ]);
+
+  const budgetLimit = leagueResult.rows[0]?.budget_limit ?? 1000.0;
+  const baseName =
+    userResult.rows[0]?.display_name ||
+    userResult.rows[0]?.username ||
+    'Participant';
+
+  const insertedTeam = await client.query(
+    `INSERT INTO teams (league_id, owner_id, name, budget_remaining, settings)
+     VALUES ($1, $2, $3, $4, '{}'::jsonb)
+     RETURNING id, name`,
+    [leagueId, userId, `${baseName}'s Team`, budgetLimit]
+  );
+
+  return insertedTeam.rows[0];
+}
+
+async function createMembershipForUser(client, leagueId, userId) {
+  const existing = await client.query(
+    'SELECT id FROM league_memberships WHERE league_id = $1 AND user_id = $2',
+    [leagueId, userId]
+  );
+  if (existing.rows.length > 0) {
+    await ensureTeamForUser(client, leagueId, userId);
+    return;
+  }
+
+  const league = await client.query('SELECT * FROM leagues WHERE id = $1', [leagueId]);
+  const l = league.rows[0];
+  const course = l.courses && l.courses.length > 0 ? l.courses[0] : null;
+
+  const userRow = await client.query('SELECT display_name FROM users WHERE id = $1', [userId]);
+  const displayName = userRow.rows[0]?.display_name || null;
+
+  const playerResult = await client.query(
+    `INSERT INTO players (league_id, user_id, display_name, course)
+     VALUES ($1, $2, $3, $4) RETURNING id`,
+    [leagueId, userId, displayName, course]
+  );
+  const playerId = playerResult.rows[0].id;
+
+  await client.query(
+    `INSERT INTO league_memberships (league_id, user_id, role, status, player_id)
+     VALUES ($1, $2, 'member', 'active', $3)`,
+    [leagueId, userId, playerId]
+  );
+
+  await ensureTeamForUser(client, leagueId, userId);
+}
+
+async function acceptInvite(client, invite, userId) {
+  await createMembershipForUser(client, invite.league_id, userId);
+
+  await client.query(
+    `UPDATE invitations SET status = 'accepted' WHERE id = $1`,
+    [invite.id]
+  );
+}
+
+// GET /api/v1/leagues/invitations
+router.get('/invitations', verifyToken, async (req, res) => {
+  try {
+    const userRow = await pool.query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    const email = userRow.rows[0]?.email;
+
+    const result = await pool.query(
+      `SELECT i.*, l.name as league_name, l.description as league_description,
+              u.display_name as invited_by_name,
+              (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count
+       FROM invitations i
+       JOIN leagues l ON l.id = i.league_id
+       JOIN users u ON u.id = i.invited_by
+       WHERE (i.invited_user_id = $1 OR i.email = $2)
+         AND i.status = 'pending'
+         AND (i.expires_at IS NULL OR i.expires_at > NOW())
+       ORDER BY i.created_at DESC`,
+      [req.user.id, email]
+    );
+    res.json({ invitations: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/v1/leagues/invitations/accept-all  -- before /:inviteId
+router.post('/invitations/accept-all', verifyToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const userRow = await pool.query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    const email = userRow.rows[0]?.email;
+
+    const pending = await client.query(
+      `SELECT * FROM invitations
+       WHERE (invited_user_id = $1 OR email = $2)
+         AND status = 'pending'
+         AND (expires_at IS NULL OR expires_at > NOW())`,
+      [req.user.id, email]
+    );
+
+    await client.query('BEGIN');
+    for (const invite of pending.rows) {
+      await acceptInvite(client, invite, req.user.id);
+    }
+    await client.query('COMMIT');
+
+    res.json({ accepted: pending.rows.length });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/v1/leagues/invitations/decline-all  -- before /:inviteId
+router.post('/invitations/decline-all', verifyToken, async (req, res) => {
+  try {
+    const userRow = await pool.query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    const email = userRow.rows[0]?.email;
+
+    const result = await pool.query(
+      `UPDATE invitations SET status = 'rejected'
+       WHERE (invited_user_id = $1 OR email = $2) AND status = 'pending'`,
+      [req.user.id, email]
+    );
+    res.json({ declined: result.rowCount });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // POST /api/v1/leagues/invitations/:inviteId/accept
-router.post('/invitations/:inviteId/accept', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.post('/invitations/:inviteId/accept', verifyToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const userRow = await pool.query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    const email = userRow.rows[0]?.email;
+
+    const inviteResult = await client.query(
+      `SELECT * FROM invitations WHERE id = $1`,
+      [req.params.inviteId]
+    );
+    if (inviteResult.rows.length === 0) return res.status(404).json({ error: 'Invitation not found' });
+
+    const invite = inviteResult.rows[0];
+    const isRecipient = invite.invited_user_id === req.user.id || invite.email === email;
+    if (!isRecipient) return res.status(403).json({ error: 'Forbidden' });
+    if (invite.status !== 'pending') return res.status(409).json({ error: 'Invitation already resolved' });
+    if (invite.expires_at && new Date(invite.expires_at) < new Date()) {
+      return res.status(410).json({ error: 'Invitation expired' });
+    }
+
+    await client.query('BEGIN');
+    await acceptInvite(client, invite, req.user.id);
+    await client.query('COMMIT');
+
+    res.json({ message: 'Invitation accepted' });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
 });
 
 // POST /api/v1/leagues/invitations/:inviteId/decline
-router.post('/invitations/:inviteId/decline', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.post('/invitations/:inviteId/decline', verifyToken, async (req, res) => {
+  try {
+    const userRow = await pool.query('SELECT email FROM users WHERE id = $1', [req.user.id]);
+    const email = userRow.rows[0]?.email;
+
+    const inviteResult = await pool.query('SELECT * FROM invitations WHERE id = $1', [req.params.inviteId]);
+    if (inviteResult.rows.length === 0) return res.status(404).json({ error: 'Invitation not found' });
+
+    const invite = inviteResult.rows[0];
+    const isRecipient = invite.invited_user_id === req.user.id || invite.email === email;
+    if (!isRecipient) return res.status(403).json({ error: 'Forbidden' });
+    if (invite.status !== 'pending') return res.status(409).json({ error: 'Invitation already resolved' });
+
+    await pool.query(`UPDATE invitations SET status = 'rejected' WHERE id = $1`, [invite.id]);
+    res.json({ message: 'Invitation declined' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
-// POST /api/v1/leagues/invitations/accept-all
-router.post('/invitations/accept-all', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+// POST /api/v1/leagues/:leagueId/join-requests
+router.post('/:leagueId/join-requests', verifyToken, async (req, res) => {
+  const { note } = req.body;
+
+  try {
+    const leagueResult = await pool.query('SELECT * FROM leagues WHERE id = $1', [req.params.leagueId]);
+    if (leagueResult.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (membership) return res.status(409).json({ error: 'You are already part of this league' });
+
+    const result = await pool.query(
+      `INSERT INTO league_join_requests (league_id, requester_id, status, note)
+       VALUES ($1, $2, 'pending', $3)
+       ON CONFLICT (league_id, requester_id)
+       DO UPDATE SET status = 'pending', note = EXCLUDED.note, reviewed_by = NULL, reviewed_at = NULL, created_at = NOW()
+       RETURNING *`,
+      [req.params.leagueId, req.user.id, note || null]
+    );
+
+    const league = leagueResult.rows[0];
+    const userResult = await pool.query('SELECT display_name FROM users WHERE id = $1', [req.user.id]);
+    const requesterName = userResult.rows[0]?.display_name || 'A participant';
+
+    if (league.admin_id) {
+      await pool.query(
+        `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+         VALUES ($1, $2, 'league_join_request', 'admin', $3, $4, $5, $6::jsonb)`,
+        [
+          league.admin_id,
+          req.params.leagueId,
+          'Join Request Pending',
+          `${requesterName} requested to join ${league.name}.`,
+          '/admin',
+          JSON.stringify({ request_id: result.rows[0].id, requester_id: req.user.id }),
+        ]
+      );
+    }
+
+    res.status(201).json({ join_request: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
-// POST /api/v1/leagues/invitations/decline-all
-router.post('/invitations/decline-all', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+// GET /api/v1/leagues/:leagueId/join-requests
+router.get('/:leagueId/join-requests', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const result = await pool.query(
+      `SELECT jr.*,
+              u.display_name AS requester_name,
+              u.email AS requester_email
+         FROM league_join_requests jr
+         JOIN users u ON u.id = jr.requester_id
+        WHERE jr.league_id = $1
+        ORDER BY jr.created_at DESC`,
+      [req.params.leagueId]
+    );
+
+    res.json({ join_requests: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// POST /api/v1/leagues/:leagueId/join-requests/:requestId/approve
+router.post('/:leagueId/join-requests/:requestId/approve', verifyToken, async (req, res) => {
+  const client = await pool.connect();
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    await client.query('BEGIN');
+
+    const requestResult = await client.query(
+      `SELECT * FROM league_join_requests
+        WHERE id = $1 AND league_id = $2
+        FOR UPDATE`,
+      [req.params.requestId, req.params.leagueId]
+    );
+    if (requestResult.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ error: 'Join request not found' });
+    }
+
+    const request = requestResult.rows[0];
+    if (request.status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'Join request already resolved' });
+    }
+
+    await createMembershipForUser(client, req.params.leagueId, request.requester_id);
+
+    const updatedRequest = await client.query(
+      `UPDATE league_join_requests
+          SET status = 'approved',
+              reviewed_by = $1,
+              reviewed_at = NOW()
+        WHERE id = $2
+        RETURNING *`,
+      [req.user.id, request.id]
+    );
+
+    const leagueResult = await client.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueName = leagueResult.rows[0]?.name || 'the league';
+
+    await client.query(
+      `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+       VALUES ($1, $2, 'league_invite', 'participant', $3, $4, $5, $6::jsonb)`,
+      [
+        request.requester_id,
+        req.params.leagueId,
+        'Join Request Approved',
+        `Your request to join ${leagueName} was approved.`,
+        '/leagues',
+        JSON.stringify({ request_id: request.id }),
+      ]
+    );
+
+    await client.query('COMMIT');
+    res.json({ join_request: updatedRequest.rows[0] });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
+});
+
+// POST /api/v1/leagues/:leagueId/join-requests/:requestId/reject
+router.post('/:leagueId/join-requests/:requestId/reject', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const requestResult = await pool.query(
+      `UPDATE league_join_requests
+          SET status = 'rejected',
+              reviewed_by = $1,
+              reviewed_at = NOW()
+        WHERE id = $2 AND league_id = $3 AND status = 'pending'
+        RETURNING *`,
+      [req.user.id, req.params.requestId, req.params.leagueId]
+    );
+    if (requestResult.rows.length === 0) {
+      return res.status(404).json({ error: 'Pending join request not found' });
+    }
+
+    const request = requestResult.rows[0];
+    const leagueResult = await pool.query('SELECT name FROM leagues WHERE id = $1', [req.params.leagueId]);
+    const leagueName = leagueResult.rows[0]?.name || 'the league';
+
+    await pool.query(
+      `INSERT INTO notifications (user_id, league_id, type, recipient_role, title, body, action_url, metadata)
+       VALUES ($1, $2, 'league_invite', 'participant', $3, $4, $5, $6::jsonb)`,
+      [
+        request.requester_id,
+        req.params.leagueId,
+        'Join Request Declined',
+        `Your request to join ${leagueName} was declined.`,
+        '/leagues',
+        JSON.stringify({ request_id: request.id }),
+      ]
+    );
+
+    res.json({ join_request: request });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // GET /api/v1/leagues
-router.get('/', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.get('/', verifyToken, async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT l.*, lm.role as my_role,
+              COALESCE(lm.status, jr.status) as my_status,
+              (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count,
+              (SELECT COUNT(*) FROM teams WHERE league_id = l.id) as team_count
+       FROM leagues l
+       LEFT JOIN league_memberships lm ON lm.league_id = l.id AND lm.user_id = $1
+       LEFT JOIN LATERAL (
+         SELECT status
+           FROM league_join_requests
+          WHERE league_id = l.id
+            AND requester_id = $1
+          ORDER BY created_at DESC
+          LIMIT 1
+       ) jr ON TRUE
+       ORDER BY l.created_at DESC`,
+      [req.user.id]
+    );
+    res.json({ leagues: result.rows });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // POST /api/v1/leagues
-router.post('/', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.post('/', verifyToken, requireRole('league_admin'), async (req, res) => {
+  const {
+    name,
+    description,
+    max_teams,
+    budget_limit,
+    start_date,
+    end_date,
+    courses: rawCourses,
+    visibility,
+    scoring_model,
+  } = req.body;
+  const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
+  if (!name) return res.status(400).json({ error: 'Name is required' });
+  if (invalidCourses.length > 0) {
+    return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const invite_code = crypto.randomBytes(6).toString('hex').toUpperCase();
+
+    const leagueResult = await client.query(
+      `INSERT INTO leagues (name, admin_id, description, max_teams, budget_limit, start_date, end_date, courses, visibility, invite_code, scoring_model)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       RETURNING *`,
+      [
+        name, req.user.id, description || null,
+        max_teams || 20, budget_limit || 1000.00,
+        start_date || null, end_date || null,
+        courses || null, visibility || 'private',
+        invite_code, scoring_model || 'weighted_average'
+      ]
+    );
+    const league = leagueResult.rows[0];
+
+    await client.query(
+      `INSERT INTO league_memberships (league_id, user_id, role, status) VALUES ($1, $2, 'admin', 'active')`,
+      [league.id, req.user.id]
+    );
+
+    await client.query(
+      `INSERT INTO scoring_rules (league_id, points_per_grade) VALUES ($1, $2)`,
+      [league.id, JSON.stringify({ 'A+': 100, A: 90, 'B+': 80, B: 70, 'C+': 60, C: 50, D: 40, F: 0 })]
+    );
+
+    await client.query('COMMIT');
+    res.status(201).json({ league });
+  } catch (err) {
+    await client.query('ROLLBACK');
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  } finally {
+    client.release();
+  }
 });
 
-// GET /api/v1/leagues/:leagueId
-router.get('/:leagueId', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
-});
+// GET /api/v1/leagues/:leagueId/config  -- before /:leagueId plain GET
+router.get('/:leagueId/config', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership) return res.status(403).json({ error: 'Not a member of this league' });
 
-// PATCH /api/v1/leagues/:leagueId
-router.patch('/:leagueId', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
-});
+    const result = await pool.query(
+      `SELECT max_teams, budget_limit, scoring_model, courses, invite_code, start_date, end_date, visibility
+       FROM leagues WHERE id = $1`,
+      [req.params.leagueId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'League not found' });
 
-// DELETE /api/v1/leagues/:leagueId
-router.delete('/:leagueId', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
-});
-
-// GET /api/v1/leagues/:leagueId/config
-router.get('/:leagueId/config', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+    res.json({ config: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 // PATCH /api/v1/leagues/:leagueId/config
-router.patch('/:leagueId/config', verifyToken, (req, res) => {
-  res.status(501).json({ error: 'not implemented' });
+router.patch('/:leagueId/config', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const { max_teams, budget_limit, scoring_model, courses: rawCourses, visibility, start_date, end_date } = req.body;
+    const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
+    if (invalidCourses.length > 0) {
+      return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+    }
+
+    const result = await pool.query(
+      `UPDATE leagues SET
+         max_teams    = COALESCE($1, max_teams),
+         budget_limit = COALESCE($2, budget_limit),
+         scoring_model = COALESCE($3, scoring_model),
+         courses      = COALESCE($4, courses),
+         visibility   = COALESCE($5, visibility),
+         start_date   = COALESCE($6, start_date),
+         end_date     = COALESCE($7, end_date)
+       WHERE id = $8 RETURNING *`,
+      [max_teams, budget_limit, scoring_model, courses, visibility, start_date, end_date, req.params.leagueId]
+    );
+    res.json({ league: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// GET /api/v1/leagues/:leagueId
+router.get('/:leagueId', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership) return res.status(403).json({ error: 'Not a member of this league' });
+
+    const result = await pool.query(
+      `SELECT l.*,
+              (SELECT COUNT(*) FROM league_memberships WHERE league_id = l.id) as member_count,
+              (SELECT COUNT(*) FROM teams WHERE league_id = l.id) as team_count
+       FROM leagues l WHERE l.id = $1`,
+      [req.params.leagueId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    res.json({ league: result.rows[0], my_role: membership.role, my_status: membership.status });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// PATCH /api/v1/leagues/:leagueId
+router.patch('/:leagueId', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    const {
+      name,
+      description,
+      max_teams,
+      budget_limit,
+      start_date,
+      end_date,
+      courses: rawCourses,
+      visibility,
+      scoring_model,
+    } = req.body;
+    const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
+    if (invalidCourses.length > 0) {
+      return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
+    }
+
+    const result = await pool.query(
+      `UPDATE leagues SET
+         name          = COALESCE($1, name),
+         description   = COALESCE($2, description),
+         max_teams     = COALESCE($3, max_teams),
+         budget_limit  = COALESCE($4, budget_limit),
+         start_date    = COALESCE($5, start_date),
+         end_date      = COALESCE($6, end_date),
+         courses       = COALESCE($7, courses),
+         visibility    = COALESCE($8, visibility),
+         scoring_model = COALESCE($9, scoring_model)
+       WHERE id = $10 RETURNING *`,
+      [name, description, max_teams, budget_limit, start_date, end_date, courses, visibility, scoring_model, req.params.leagueId]
+    );
+    if (result.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    res.json({ league: result.rows[0] });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// DELETE /api/v1/leagues/:leagueId
+router.delete('/:leagueId', verifyToken, async (req, res) => {
+  try {
+    const membership = await getMembership(req.params.leagueId, req.user.id);
+    if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
+
+    await pool.query('DELETE FROM leagues WHERE id = $1', [req.params.leagueId]);
+    res.json({ message: 'League deleted' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
 });
 
 module.exports = router;
