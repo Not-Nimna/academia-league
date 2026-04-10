@@ -176,7 +176,7 @@ async function getAuthRequest<T>(path: string): Promise<T & ApiErrorPayload> {
 
 export async function authenticateUser(identifier: string, password: string, selectedMode?: AuthMode): Promise<AuthenticatedSession> {
   const payload = await postAuthRequest<AuthTokenResponse>("/api/v1/auth/login", {
-    email: identifier.trim().toLowerCase(),
+    identifier: identifier.trim(),
     password: password.trim(),
     selectedMode,
   });
