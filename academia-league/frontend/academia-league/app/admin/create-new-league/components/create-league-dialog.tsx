@@ -71,6 +71,8 @@ export function CreateLeagueDialog({
 
       setShowSuccess(true)
       toast.success(`Created ${formData.name}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not create league')
     } finally {
       setIsSubmitting(false)
     }

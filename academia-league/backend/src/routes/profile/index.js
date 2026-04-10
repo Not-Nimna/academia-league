@@ -148,10 +148,15 @@ router.patch('/me/mode', verifyToken, async (req, res) => {
   try {
     const result = await pool.query(
       `UPDATE users
-          SET selected_mode = $1
-        WHERE id = $2
+          SET selected_mode = $1,
+              role = $2
+        WHERE id = $3
         RETURNING id`,
-      [normalizeSelectedMode(selectedMode), req.user.id],
+      [
+        normalizeSelectedMode(selectedMode),
+        selectedMode === 'admin' ? 'league_admin' : 'student',
+        req.user.id,
+      ],
     );
 
     if (result.rows.length === 0) {

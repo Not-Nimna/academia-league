@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
@@ -12,7 +13,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/app/leagues/components/ui/table";
-import { mockRoster } from '@/lib/features/leagues/data/mock'
+import type { RosterMember } from "@/lib/features/leagues/types";
+import { getRosterForLeague } from "@/lib/features/roster/api";
 import { TEAMS_ROUTES } from "@/lib/features/teams/constants";
 
 function statusBadgeClassName(status: string) {
@@ -39,13 +41,58 @@ function gradeBadgeClassName(status: string) {
   }
 }
 
-export function RosterTab() {
+type RosterTabProps = {
+  leagueId: string
+}
+
+export function RosterTab({ leagueId }: RosterTabProps) {
+  const [roster, setRoster] = useState<RosterMember[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+
+    void getRosterForLeague(leagueId)
+      .then((items) => {
+        if (cancelled) {
+          return
+        }
+
+        setRoster(items)
+        setError(null)
+        setIsLoading(false)
+      })
+      .catch((err: unknown) => {
+        if (cancelled) {
+          return
+        }
+
+        setError(err instanceof Error ? err.message : 'Could not load team roster')
+        setRoster([])
+        setIsLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [leagueId])
+
   return (
     <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
       <CardHeader className="border-b border-slate-200/80 px-6 py-5">
         <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">Team Roster</CardTitle>
       </CardHeader>
       <CardContent className="p-0">
+        {isLoading ? (
+          <div className="px-6 py-10 text-sm text-slate-500">Loading roster...</div>
+        ) : error ? (
+          <div className="px-6 py-10 text-sm text-rose-600">{error}</div>
+        ) : roster.length === 0 ? (
+          <div className="px-6 py-10 text-sm text-slate-500">
+            No roster entries were found for your team in this league.
+          </div>
+        ) : (
         <Table>
           <TableHeader>
             <TableRow>
@@ -59,7 +106,7 @@ export function RosterTab() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {mockRoster.map((player) => (
+            {roster.map((player) => (
               <TableRow key={player.id}>
                 <TableCell className="px-6">
                   <div>
@@ -90,6 +137,7 @@ export function RosterTab() {
             ))}
           </TableBody>
         </Table>
+        )}
       </CardContent>
     </Card>
   )

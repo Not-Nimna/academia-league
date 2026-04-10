@@ -176,7 +176,7 @@ async function getAuthRequest<T>(path: string): Promise<T & ApiErrorPayload> {
 
 export async function authenticateUser(identifier: string, password: string, selectedMode?: AuthMode): Promise<AuthenticatedSession> {
   const payload = await postAuthRequest<AuthTokenResponse>("/api/v1/auth/login", {
-    identifier: identifier.trim(),
+    email: identifier.trim().toLowerCase(),
     password: password.trim(),
     selectedMode,
   });
@@ -359,8 +359,27 @@ export async function updateSelectedMode(selectedMode: AuthMode) {
   const payload = await patchAuthRequest<UserModeResponse>("/api/v1/users/me/mode", {
     selectedMode,
   });
+  const updatedState = syncStoredSessionFromUserModePayload(payload);
+  const nextSession = readLeaguesAuthSession();
 
-  return syncStoredSessionFromUserModePayload(payload);
+  if (!nextSession?.refreshToken) {
+    return updatedState;
+  }
+
+  const refreshedSession = await refreshAuthSession(nextSession.refreshToken);
+  persistLeaguesSession({
+    mode: refreshedSession.mode,
+    user: refreshedSession.user,
+    token: refreshedSession.token,
+    refreshToken: refreshedSession.refreshToken,
+  });
+
+  return {
+    ...updatedState,
+    user: refreshedSession.user,
+    selectedMode: refreshedSession.mode,
+    needsParticipantOnboarding: refreshedSession.needsParticipantOnboarding,
+  };
 }
 
 export async function updateCurrentUserProfile(updates: Record<string, unknown>) {

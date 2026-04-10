@@ -1,33 +1,20 @@
-INSERT INTO users (id, username, email, password_hash, role, display_name, major, university, year, selected_mode) VALUES
-(1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science',     'University of Calgary', 'graduate', 'admin'),
-(2, 'bob_ta',    'bob@example.com',    '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Bob (TA)',      'Software Engineering', 'University of Calgary', 'graduate', 'admin'),
-(3, 'carol',     'carol@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Carol Chen',   'Software Engineering', 'University of Calgary', 'junior', 'participant'),
-(4, 'david',     'david@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'David Diaz',   'Computer Science',     'University of Calgary', 'junior', 'participant'),
-(5, 'emma',      'emma@example.com',   '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Emma Evans',   'Computer Science',     'University of Calgary', 'sophomore', 'participant'),
-(6, 'frank',     'frank@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Frank Foster', 'Software Engineering', 'University of Calgary', 'senior', 'participant'),
-(7, 'grace',     'grace@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Grace Green',  'Computer Science',     'University of Calgary', 'junior', 'participant'),
-(8, 'henry',     'henry@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Henry Hall',   'Software Engineering', 'University of Calgary', 'sophomore', 'participant'),
-(9, 'admin_demo', 'admin@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Dr. Sarah Thompson', 'Computer Science', 'State University', 'faculty', 'admin'),
-(10, 'admin_existing_demo', 'admin.existing@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Prof. Maya Patel', 'Software Engineering', 'State University', 'faculty', 'admin'),
-(11, 'student_demo', 'student@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student', 'Alex Chen', 'Computer Science', 'State University', 'junior', 'participant');
+-- Fixed primary keys: running this on an already-seeded DB causes duplicate-key errors.
+-- Fresh data: `docker compose down -v` then `docker compose up -d` (init runs 01_schema + 02_seed once).
+
+INSERT INTO users (id, username, email, password_hash, role, display_name, major, university, year) VALUES
+(1, 'alice_ta',  'alice@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Alice (TA)',    'Computer Science',     'University of Calgary', 'graduate'),
+(2, 'bob_ta',    'bob@example.com',    '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Bob (TA)',      'Software Engineering', 'University of Calgary', 'graduate'),
+(3, 'carol',     'carol@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Carol Chen',   'Software Engineering', 'University of Calgary', 'junior'),
+(4, 'david',     'david@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'David Diaz',   'Computer Science',     'University of Calgary', 'junior'),
+(5, 'emma',      'emma@example.com',   '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Emma Evans',   'Computer Science',     'University of Calgary', 'sophomore'),
+(6, 'frank',     'frank@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Frank Foster', 'Software Engineering', 'University of Calgary', 'senior'),
+(7, 'grace',     'grace@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Grace Green',  'Computer Science',     'University of Calgary', 'junior'),
+(8, 'henry',     'henry@example.com',  '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student',      'Henry Hall',   'Software Engineering', 'University of Calgary', 'sophomore'),
+(9, 'admin_demo', 'admin@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Dr. Sarah Thompson', 'Computer Science', 'State University', 'faculty'),
+(10, 'admin_existing_demo', 'admin.existing@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'league_admin', 'Prof. Maya Patel', 'Software Engineering', 'State University', 'faculty'),
+(11, 'student_demo', 'student@university.edu', '$2b$10$BV5l5alXdfowcnnoxXWJXeSgINj/jco.fC.YfM085UEjmgkC/87Tq', 'student', 'Alex Chen', 'Computer Science', 'State University', 'junior');
 
 SELECT setval('users_id_seq', (SELECT MAX(id) FROM users));
-
-INSERT INTO user_courses (id, user_id, course_name) VALUES
-(1, 3, 'SENG 513'),
-(2, 3, 'CPSC 441'),
-(3, 4, 'SENG 513'),
-(4, 5, 'SENG 513'),
-(5, 5, 'CPSC 441'),
-(6, 6, 'SENG 513'),
-(7, 6, 'CPSC 441'),
-(8, 7, 'SENG 513'),
-(9, 7, 'CPSC 441'),
-(10, 8, 'SENG 513'),
-(11, 8, 'CPSC 441'),
-(12, 11, 'SENG 513');
-
-SELECT setval('user_courses_id_seq', (SELECT MAX(id) FROM user_courses));
 
 INSERT INTO leagues (id, name, admin_id, description, budget_limit, start_date, end_date, courses, visibility, invite_code, status) VALUES
 (1, 'SENG 513 Fantasy League', 1, 'Fantasy league for SENG 513 Winter 2025', 1000.00, '2025-01-15', '2025-04-30', '{"SENG 513"}', 'private', 'SENG513-2025', 'active'),

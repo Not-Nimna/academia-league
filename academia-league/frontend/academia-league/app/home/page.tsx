@@ -38,10 +38,9 @@ export default function HomePage() {
   const router = useRouter();
   const [pendingMode, setPendingMode] = useState<"participant" | "admin" | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
+  const session = readLeaguesAuthSession();
 
   const handleContinue = async (mode: "participant" | "admin", href: string) => {
-    const session = readLeaguesAuthSession();
-
     if (!session) {
       router.push(`/login?mode=${mode}`);
       return;
