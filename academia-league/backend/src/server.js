@@ -23,6 +23,13 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// Avoid browser/proxy caching of user-specific JSON (stale empty lists after 304 + empty body).
+app.use('/api', (_req, res, next) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  res.set('Pragma', 'no-cache');
+  next();
+});
+
 app.get('/', (req, res) => res.json({ status: 'ok' }));
 
 app.use('/api/v1/auth',          authRouter);
