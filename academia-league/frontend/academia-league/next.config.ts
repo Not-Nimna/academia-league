@@ -7,6 +7,7 @@ const backendRewriteTarget =
   "http://127.0.0.1:5001";
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   turbopack: {
     root: path.join(__dirname),
   },

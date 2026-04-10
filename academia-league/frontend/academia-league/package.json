@@ -4,8 +4,13 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:web": "next dev",
     "build": "next build",
     "start": "next start",
+    "start:web": "next start",
+    "electron:dev": "node scripts/electron-dev.mjs",
+    "electron:start": "node scripts/electron-start.mjs",
+    "electron:build": "npm run build",
     "lint": "eslint"
   },
   "dependencies": {
@@ -34,6 +39,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^36.2.1",
     "eslint": "^9",
     "eslint-config-next": "16.2.2",
     "tailwindcss": "^4",
