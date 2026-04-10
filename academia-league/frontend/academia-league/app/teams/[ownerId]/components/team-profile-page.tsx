@@ -64,7 +64,7 @@ export function TeamProfilePage({
         setLiveLeague(nextLeague);
         setLiveTeam(
           nextTeams.find((team) => String(team.id) === teamId)
-            ?? nextTeams.find((team) => String(team.owner_id ?? "") === ownerId)
+            ?? nextTeamDetails
             ?? null,
         );
         setLiveTeamDetails(nextTeamDetails);

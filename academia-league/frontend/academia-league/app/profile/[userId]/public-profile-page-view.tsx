@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/app/leagues/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
 import { Badge } from "@/app/leagues/components/ui/badge";
@@ -11,8 +12,10 @@ import type { ProfileUser } from "@/lib/features/profile/types";
 
 export function PublicProfilePageView({
   userId,
+  returnTo,
 }: Readonly<{
   userId: string;
+  returnTo?: string;
 }>) {
   const [profile, setProfile] = useState<ProfileUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -63,10 +66,10 @@ export function PublicProfilePageView({
           <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 px-6 py-12 text-center shadow-sm">
             <p className="text-sm text-slate-500">{error ?? "Profile not found."}</p>
             <Link
-              href={PROFILE_ROUTES.settings}
+              href={returnTo || PROFILE_ROUTES.settings}
               className="mt-4 inline-flex rounded-full border border-[#ddd5c6] bg-white px-5 py-2 text-sm font-medium text-slate-700"
             >
-              Back to your profile
+              Back
             </Link>
           </div>
         </div>
@@ -77,6 +80,15 @@ export function PublicProfilePageView({
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
       <div className="mx-auto max-w-[1100px] space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+        <div>
+          <Link
+            href={returnTo || PROFILE_ROUTES.settings}
+            className="inline-flex items-center gap-2 rounded-full border border-[#ddd5c6] bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            Back
+          </Link>
+        </div>
         <Card className="rounded-[28px] border border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-38px_rgba(15,23,42,0.25)]">
           <CardHeader className="border-b border-slate-200/80 px-7 py-7 sm:px-8">
             <CardTitle className="text-2xl tracking-[-0.03em] text-slate-950">

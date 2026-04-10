@@ -4,12 +4,17 @@ interface PublicProfilePageProps {
   params: Promise<{
     userId: string;
   }>;
+  searchParams?: Promise<{
+    returnTo?: string;
+  }>;
 }
 
 export default async function PublicProfilePage({
   params,
+  searchParams,
 }: PublicProfilePageProps) {
   const { userId } = await params;
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
 
-  return <PublicProfilePageView userId={userId} />;
+  return <PublicProfilePageView userId={userId} returnTo={resolvedSearchParams?.returnTo ?? ""} />;
 }

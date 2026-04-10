@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Crown, Medal } from "lucide-react";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
@@ -26,6 +27,12 @@ export function LeaderboardCard({
   title: string;
   destination?: "team" | "profile";
 }>) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const returnTo =
+    pathname +
+    (searchParams.toString() ? `?${searchParams.toString()}` : "");
+
   return (
     <Card className="rounded-[20px] border-[#e2ddd6] bg-white py-0 shadow-[0_2px_12px_rgba(15,23,42,0.07)]">
       <CardHeader className="px-5 py-4">
@@ -49,6 +56,7 @@ export function LeaderboardCard({
                 destination === "profile"
                   ? {
                       pathname: PROFILE_ROUTES.detail(entry.ownerId),
+                      query: { returnTo },
                     }
                   : {
                       pathname: `/teams/${entry.ownerId}`,
