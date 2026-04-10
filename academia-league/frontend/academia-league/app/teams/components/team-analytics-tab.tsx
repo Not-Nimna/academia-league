@@ -1,29 +1,11 @@
 'use client'
 
 import type { CSSProperties } from 'react'
-import { TrendingUp, TrendingDown, AlertCircle } from 'lucide-react'
-import { Badge } from '@/app/leagues/components/ui/badge'
+import { TrendingUp, TrendingDown } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/leagues/components/ui/card'
 import { Progress } from '@/app/leagues/components/ui/progress'
 import { useTeamAnalytics } from '@/lib/features/teams/hooks'
 import type { TeamAnalyticsPerformer } from '@/lib/features/teams/types'
-
-function formatDate(value: string) {
-  if (!value) {
-    return 'No due date'
-  }
-
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return date.toLocaleDateString(undefined, {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
-}
 
 function EmptyState({ message }: Readonly<{ message: string }>) {
   return <p className="text-sm text-slate-500">{message}</p>
@@ -165,40 +147,6 @@ export function TeamAnalyticsTab({ teamId }: Readonly<{ teamId?: string | number
                         ))
                     ) : (
                         <EmptyState message="No course scoring data available yet." />
-                    )}
-                </CardContent>
-            </Card>
-
-            {/* Upcoming Grade-Impact Events */}
-            <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
-                <CardHeader className="border-b border-slate-200/80 px-6 py-5">
-                    <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">Upcoming Grade-Impact Events</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3 px-6 py-6">
-                    {isLoading ? (
-                        <EmptyState message="Loading analytics..." />
-                    ) : error ? (
-                        <EmptyState message={error} />
-                    ) : snapshot?.upcomingDeadlines.length ? (
-                        snapshot.upcomingDeadlines.map((deadline) => (
-                            <div key={deadline.id} className="flex items-center justify-between rounded-[18px] border border-slate-200 p-3">
-                                <div className="flex items-center gap-3">
-                                    <AlertCircle className="h-4 w-4 text-amber-500" />
-                                    <div>
-                                        <p className="text-sm font-medium">{deadline.name}</p>
-                                        <p className="text-xs text-slate-500">{deadline.code}</p>
-                                    </div>
-                                </div>
-                                <div className="text-right">
-                                    <p className="text-sm text-slate-700">{formatDate(deadline.dueDate)}</p>
-                                    <Badge variant="outline" className="border-[#ddd5c6] text-xs">
-                                        {deadline.status}
-                                    </Badge>
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <EmptyState message="No upcoming grade-impact events." />
                     )}
                 </CardContent>
             </Card>

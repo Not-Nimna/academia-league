@@ -28,6 +28,10 @@ type BackendSubmissionRecord = {
   review_note?: string;
   rejectionReason?: string;
   assignment_name?: string;
+  assignment_component?: string;
+  assignmentComponent?: string;
+  assignment_weight?: number | string | null;
+  assignmentWeight?: number | string | null;
   course_name?: string;
   courseName?: string;
   course_code?: string;
@@ -44,10 +48,14 @@ type BackendSubmissionRecord = {
   evidenceName?: string;
   points_earned?: number | string | null;
   pointsEarned?: number | string | null;
+  previous_points_earned?: number | string | null;
+  previousPointsEarned?: number | string | null;
   net_worth?: number | string | null;
   netWorth?: number | string | null;
   net_worth_before?: number | string | null;
   netWorthBefore?: number | string | null;
+  previous_net_worth?: number | string | null;
+  previousNetWorth?: number | string | null;
 };
 
 type BackendSubmissionRequest = {
@@ -134,6 +142,16 @@ function mapSubmission(rawSubmission: BackendSubmissionRecord): SubmissionRecord
           : "Participant",
     courseCode,
     courseName,
+    assignmentComponent:
+      typeof rawSubmission.assignment_component === "string"
+        ? rawSubmission.assignment_component
+        : typeof rawSubmission.assignmentComponent === "string"
+          ? rawSubmission.assignmentComponent
+          : null,
+    assignmentWeight:
+      rawSubmission.assignment_weight != null || rawSubmission.assignmentWeight != null
+        ? toNumber(rawSubmission.assignment_weight ?? rawSubmission.assignmentWeight, 0)
+        : null,
     course: `${courseCode} - ${courseName}`,
     grade:
       typeof rawSubmission.derived_grade === "string"
@@ -194,6 +212,10 @@ function mapSubmission(rawSubmission: BackendSubmissionRecord): SubmissionRecord
       rawSubmission.points_earned != null || rawSubmission.pointsEarned != null
         ? toNumber(rawSubmission.points_earned ?? rawSubmission.pointsEarned, 0)
         : null,
+    previousPointsEarned:
+      rawSubmission.previous_points_earned != null || rawSubmission.previousPointsEarned != null
+        ? toNumber(rawSubmission.previous_points_earned ?? rawSubmission.previousPointsEarned, 0)
+        : null,
     netWorthAfter:
       rawSubmission.net_worth != null || rawSubmission.netWorth != null
         ? toNumber(rawSubmission.net_worth ?? rawSubmission.netWorth, 0)
@@ -201,6 +223,10 @@ function mapSubmission(rawSubmission: BackendSubmissionRecord): SubmissionRecord
     netWorthBefore:
       rawSubmission.net_worth_before != null || rawSubmission.netWorthBefore != null
         ? toNumber(rawSubmission.net_worth_before ?? rawSubmission.netWorthBefore, 0)
+        : null,
+    previousNetWorth:
+      rawSubmission.previous_net_worth != null || rawSubmission.previousNetWorth != null
+        ? toNumber(rawSubmission.previous_net_worth ?? rawSubmission.previousNetWorth, 0)
         : null,
   };
 }

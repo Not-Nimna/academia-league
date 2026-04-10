@@ -54,14 +54,24 @@ function mapSubmissionRow(row) {
     row.points_earned === null || row.points_earned === undefined
       ? null
       : Number(row.points_earned);
+  const previousPointsEarned =
+    row.previous_points_earned === null || row.previous_points_earned === undefined
+      ? null
+      : Number(row.previous_points_earned);
   const netWorthAfter =
     row.net_worth === null || row.net_worth === undefined
       ? null
       : Number(row.net_worth);
-  const netWorthBefore =
-    netWorthAfter === null || pointsEarned === null
+  const previousNetWorth =
+    row.previous_net_worth === null || row.previous_net_worth === undefined
       ? null
-      : Number(netWorthAfter - pointsEarned);
+      : Number(row.previous_net_worth);
+  const netWorthBefore =
+    previousNetWorth === null
+      ? (row.player_valuation === null || row.player_valuation === undefined
+        ? null
+        : Number(row.player_valuation))
+      : previousNetWorth;
 
   return {
     id: row.id,
@@ -78,6 +88,8 @@ function mapSubmissionRow(row) {
     reviewed_by: row.reviewed_by,
     review_note: row.review_note,
     assignment_name: row.assignment_name,
+    assignment_component: row.assignment_component,
+    assignment_weight: row.assignment_weight,
     course_code: row.course_code,
     course_name: row.assignment_name,
     student_name: row.player_display_name || row.submitter_name || 'Participant',
@@ -86,8 +98,10 @@ function mapSubmissionRow(row) {
     league_id: row.league_id,
     league_name: row.league_name ?? null,
     points_earned: pointsEarned,
+    previous_points_earned: previousPointsEarned,
     net_worth: netWorthAfter,
     net_worth_before: netWorthBefore,
+    previous_net_worth: previousNetWorth,
   };
 }
 
@@ -96,14 +110,24 @@ const SUBMISSION_LIST_SELECT = `SELECT s.*,
             a.league_id,
             a.name AS assignment_name,
             a.component AS assignment_component,
+            a.weight AS assignment_weight,
             p.user_id AS player_user_id,
             p.course AS course_code,
             p.display_name AS player_display_name,
+            p.valuation AS player_valuation,
             submitter.display_name AS submitter_name,
             reviewer.display_name AS reviewer_name,
             lg.name AS league_name,
             pts.points_earned,
-            pts.net_worth
+            pts.net_worth,
+            LAG(pts.points_earned) OVER (
+              PARTITION BY s.player_id
+              ORDER BY s.submitted_at, s.id
+            ) AS previous_points_earned,
+            LAG(pts.net_worth) OVER (
+              PARTITION BY s.player_id
+              ORDER BY s.submitted_at, s.id
+            ) AS previous_net_worth
        FROM submissions s
        JOIN assignments a ON a.id = s.assignment_id
        JOIN players p ON p.id = s.player_id

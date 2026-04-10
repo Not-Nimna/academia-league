@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { Eye, FileUp, Paperclip, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -136,12 +137,22 @@ function renderPointsImpact(submission: SubmissionRecord) {
     return <span className="text-sm text-slate-400">Pending</span>;
   }
 
+  const gradeReason = [
+    submission.grade ? `Grade ${submission.grade}` : null,
+    submission.assignmentWeight != null ? `Weight ${submission.assignmentWeight}x` : null,
+    submission.assignmentComponent ? submission.assignmentComponent : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
     <div className="space-y-1">
       <p className="font-semibold text-slate-900">
         {formatSignedNumber(submission.pointsEarned)} pts
       </p>
-      <p className="text-xs text-slate-500">Awarded on approval</p>
+      <p className="text-xs text-slate-500">
+        {gradeReason || "Awarded on approval"}
+      </p>
     </div>
   );
 }
@@ -152,6 +163,10 @@ function renderWorthImpact(submission: SubmissionRecord) {
   }
 
   const delta = submission.netWorthAfter - submission.netWorthBefore;
+  const previousWorthLabel =
+    submission.previousNetWorth == null
+      ? "First submission"
+      : `Previous ${formatCurrency(submission.previousNetWorth)}`;
 
   return (
     <div className="space-y-1">
@@ -159,7 +174,7 @@ function renderWorthImpact(submission: SubmissionRecord) {
         {formatCurrency(submission.netWorthBefore)} → {formatCurrency(submission.netWorthAfter)}
       </p>
       <p className="text-xs text-slate-500">
-        {formatSignedNumber(delta)} worth
+        {formatSignedNumber(delta)} worth · {previousWorthLabel}
       </p>
     </div>
   );
@@ -217,6 +232,11 @@ export function GradeSubmissionsTab({
   teamId,
   showMySubmissions = true,
 }: GradeSubmissionsTabProps) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const returnTo =
+    pathname +
+    (searchParams.toString() ? `?${searchParams.toString()}` : "");
   const [activeTab, setActiveTab] = useState(showMySubmissions ? "my" : "team");
   const [mySubmissions, setMySubmissions] = useState<SubmissionRecord[]>([]);
   const [teamSubmissions, setTeamSubmissions] = useState<SubmissionRecord[]>([]);
@@ -611,11 +631,11 @@ export function GradeSubmissionsTab({
 
   const renderTeamSubmissionTable = () => (
     <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
-      <CardHeader className="border-b border-slate-200/80 px-6 py-5">
-        <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">
-          Team Grade Submissions
-        </CardTitle>
-      </CardHeader>
+        <CardHeader className="border-b border-slate-200/80 px-6 py-5">
+          <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">
+          Team Updates
+          </CardTitle>
+        </CardHeader>
       <CardContent className="p-0">
         <Table>
           <TableHeader>
@@ -662,7 +682,13 @@ export function GradeSubmissionsTab({
                   <TableCell className="px-6">
                     {submission.playerUserId ? (
                       <Link
-                        href={PROFILE_ROUTES.detail(submission.playerUserId)}
+                        href={{
+                          pathname: PROFILE_ROUTES.detail(submission.playerUserId),
+                          query: {
+                            leagueId,
+                            returnTo,
+                          },
+                        }}
                         className="font-medium text-slate-900 transition-colors hover:text-sky-600"
                       >
                         {submission.studentName}
@@ -724,7 +750,7 @@ export function GradeSubmissionsTab({
             value="team"
             className="rounded-full data-[state=active]:bg-[#458bd1] data-[state=active]:text-white"
           >
-            Team Submissions
+            Team Updates
           </TabsTrigger>
         </TabsList>
 

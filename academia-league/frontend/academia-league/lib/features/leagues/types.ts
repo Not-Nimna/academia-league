@@ -104,6 +104,8 @@ export interface GradeSubmission {
   playerId: string
   courseCode: string
   courseName: string
+  assignmentComponent?: string | null
+  assignmentWeight?: number | null
   grade: string
   score: number
   evidenceUrl: string
@@ -114,8 +116,10 @@ export interface GradeSubmission {
   reviewedBy?: string
   rejectionReason?: string
   pointsEarned?: number | null
+  previousPointsEarned?: number | null
   netWorthAfter?: number | null
   netWorthBefore?: number | null
+  previousNetWorth?: number | null
 }
 
 export interface DraftOrderEntry {

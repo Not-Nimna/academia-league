@@ -1,6 +1,7 @@
 'use client'
 
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
@@ -80,6 +81,11 @@ type RosterTabProps = {
 };
 
 export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps) {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const returnTo =
+    pathname +
+    (searchParams.toString() ? `?${searchParams.toString()}` : "");
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [dashboard, setDashboard] = useState<TeamRosterDashboard | null>(null);
   const [draftSettings, setDraftSettings] = useState<DraftSettings | null>(null);
@@ -415,7 +421,13 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                       <TableCell className="px-6">
                         <div>
                           <Link
-                            href={`${PROFILE_ROUTES.detail(player.userId)}?leagueId=${leagueId}`}
+                            href={{
+                              pathname: PROFILE_ROUTES.detail(player.userId),
+                              query: {
+                                leagueId,
+                                returnTo,
+                              },
+                            }}
                             className="font-medium text-slate-900 transition-colors hover:text-sky-600"
                           >
                             {player.user.displayName}

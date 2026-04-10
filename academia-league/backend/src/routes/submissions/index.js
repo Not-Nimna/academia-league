@@ -170,10 +170,19 @@ async function fetchSubmission(submissionId, leagueId, db = pool) {
             p.user_id AS player_user_id,
             p.course AS course_code,
             p.display_name AS player_display_name,
+            p.valuation AS player_valuation,
             submitter.display_name AS submitter_name,
             reviewer.display_name AS reviewer_name,
             pts.points_earned,
-            pts.net_worth
+            pts.net_worth,
+            LAG(pts.points_earned) OVER (
+              PARTITION BY s.player_id
+              ORDER BY s.submitted_at, s.id
+            ) AS previous_points_earned,
+            LAG(pts.net_worth) OVER (
+              PARTITION BY s.player_id
+              ORDER BY s.submitted_at, s.id
+            ) AS previous_net_worth
        FROM submissions s
        JOIN assignments a ON a.id = s.assignment_id
        JOIN players p ON p.id = s.player_id
