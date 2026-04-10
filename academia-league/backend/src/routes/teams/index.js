@@ -2,13 +2,21 @@ const router = require('express').Router({ mergeParams: true });
 const pool = require('../../db');
 const { verifyToken } = require('../../middleware/auth');
 
+function normalizeTeamId(teamId) {
+  const parsed = Number(teamId);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 async function getTeam(teamId) {
+  const normalizedTeamId = normalizeTeamId(teamId);
+  if (!normalizedTeamId) return null;
+
   const result = await pool.query(
     `SELECT t.*, l.name AS league_name, l.budget_limit, l.status AS league_status
        FROM teams t
        JOIN leagues l ON l.id = t.league_id
       WHERE t.id = $1`,
-    [teamId]
+    [normalizedTeamId]
   );
 
   return result.rows[0] || null;
@@ -42,15 +50,42 @@ function canManageTeam(team, membership, userId) {
   );
 }
 
-function buildWorthTrend(totalPoints, budgetRemaining) {
-  const currentWorth = Number(totalPoints || 0) + Number(budgetRemaining || 0);
-  return [
-    { week: 'Week 1', value: Math.round(currentWorth * 0.72) },
-    { week: 'Week 2', value: Math.round(currentWorth * 0.81) },
-    { week: 'Week 3', value: Math.round(currentWorth * 0.9) },
-    { week: 'Week 4', value: Math.round(currentWorth * 0.96) },
-    { week: 'Week 5', value: Math.round(currentWorth) },
-  ];
+async function fetchWorthTrend(teamId, budgetRemaining) {
+  const result = await pool.query(
+    `SELECT DATE_TRUNC('week', p.scored_at)::date AS week_start,
+            COALESCE(SUM(p.points_earned), 0)::numeric AS points_earned
+       FROM team_picks tp
+       JOIN points p ON p.player_id = tp.player_id
+      WHERE tp.team_id = $1
+        AND p.scored_at IS NOT NULL
+      GROUP BY DATE_TRUNC('week', p.scored_at)::date
+      ORDER BY week_start ASC`,
+    [teamId]
+  );
+
+  const currentBudgetRemaining = Number(budgetRemaining || 0);
+  const series = [];
+  let runningPoints = 0;
+
+  for (const row of result.rows) {
+    runningPoints += Number(row.points_earned || 0);
+    series.push({
+      week: new Date(row.week_start).toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+      }),
+      value: Math.round(runningPoints + currentBudgetRemaining),
+    });
+  }
+
+  if (series.length === 0) {
+    series.push({
+      week: 'Current',
+      value: Math.round(currentBudgetRemaining),
+    });
+  }
+
+  return series.slice(-6);
 }
 
 async function fetchTopPerformers(teamId) {
@@ -271,10 +306,28 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
     if (!team) return res.status(404).json({ error: 'Team not found' });
     if (!membership) return res.status(403).json({ error: 'Forbidden' });
 
-    const [summaryResult, topTeamsResult, deadlinesResult] = await Promise.all([
+    const [summaryResult, topTeamsResult, deadlinesResult, topPerformers] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points,
-                COUNT(DISTINCT tp.player_id) AS roster_count
+                COUNT(DISTINCT tp.player_id) AS roster_count,
+                COALESCE(
+                  SUM(
+                    CASE
+                      WHEN p.scored_at >= NOW() - INTERVAL '7 days' THEN p.points_earned
+                      ELSE 0
+                    END
+                  ),
+                  0
+                )::numeric AS points_this_week,
+                COALESCE(
+                  SUM(
+                    CASE
+                      WHEN p.scored_at >= DATE_TRUNC('month', NOW()) THEN p.points_earned
+                      ELSE 0
+                    END
+                  ),
+                  0
+                )::numeric AS points_this_month
            FROM team_picks tp
            LEFT JOIN points p ON p.player_id = tp.player_id
           WHERE tp.team_id = $1`,
@@ -294,10 +347,13 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
         [team.league_id]
       ),
       fetchUpcomingDeadlines(team.league_id, team.id),
+      fetchTopPerformers(team.id),
     ]);
 
     const totalPoints = Number(summaryResult.rows[0]?.total_points || 0);
     const rosterCount = Number(summaryResult.rows[0]?.roster_count || 0);
+    const pointsThisWeek = Number(summaryResult.rows[0]?.points_this_week || 0);
+    const pointsThisMonth = Number(summaryResult.rows[0]?.points_this_month || 0);
 
     res.json({
       team: {
@@ -306,9 +362,9 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
         roster_count: rosterCount,
       },
       team_performance: {
-        points_this_week: Math.round(totalPoints * 0.18),
-        points_this_month: Math.round(totalPoints * 0.42),
-        best_performer: topTeamsResult.rows[0]?.name || team.name,
+        points_this_week: pointsThisWeek,
+        points_this_month: pointsThisMonth,
+        best_performer: topPerformers[0]?.display_name || null,
       },
       top_teams: topTeamsResult.rows,
       upcoming_deadlines: deadlinesResult.map((entry) => ({
@@ -329,7 +385,7 @@ router.get('/:teamId/analytics', verifyToken, async (req, res) => {
     if (!team) return res.status(404).json({ error: 'Team not found' });
     if (!membership) return res.status(403).json({ error: 'Forbidden' });
 
-    const [summaryResult, performers, pointsByCourse, deadlines] = await Promise.all([
+    const [summaryResult, performers, pointsByCourse, deadlines, worthTrend] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points
            FROM team_picks tp
@@ -340,6 +396,7 @@ router.get('/:teamId/analytics', verifyToken, async (req, res) => {
       fetchTopPerformers(team.id),
       fetchPointsByCourse(team.id),
       fetchUpcomingDeadlines(team.league_id, team.id),
+      fetchWorthTrend(team.id, team.budget_remaining),
     ]);
 
     const totalPoints = Number(summaryResult.rows[0]?.total_points || 0);
@@ -347,7 +404,7 @@ router.get('/:teamId/analytics', verifyToken, async (req, res) => {
     const bottomPerformer = performers[performers.length - 1] || null;
 
     res.json({
-      worth_trend: buildWorthTrend(totalPoints, team.budget_remaining),
+      worth_trend: worthTrend,
       top_performers: {
         top: topPerformer
           ? { name: topPerformer.display_name, points: Number(topPerformer.total_points || 0) }

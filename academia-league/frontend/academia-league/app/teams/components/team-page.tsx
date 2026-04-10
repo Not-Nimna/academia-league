@@ -36,6 +36,17 @@ export function TeamPage() {
     )
   }
 
+  if (isTeamLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#faf8f4]">
+        <div className="flex items-center gap-3 rounded-full border border-[#ddd5c6] bg-white px-5 py-3 shadow-sm">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
+          <span className="text-sm text-slate-600">Loading team roster...</span>
+        </div>
+      </div>
+    )
+  }
+
   if (!currentLeague) {
     return (
       <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
@@ -53,6 +64,23 @@ export function TeamPage() {
     )
   }
 
+  if (!currentTeam) {
+    return (
+      <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
+        <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+          <TeamPageHeader
+            currentLeague={currentLeague}
+            currentTeam={currentTeam}
+            leagues={leagues}
+            selectedLeagueId={selectedLeagueId}
+            onLeagueChange={setSelectedLeagueId}
+          />
+          <TeamSetupCard league={currentLeague} onCreated={refreshCurrentTeam} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
       <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
@@ -64,28 +92,32 @@ export function TeamPage() {
           onLeagueChange={setSelectedLeagueId}
         />
 
-        {!isTeamLoading && !currentTeam ? (
-          <TeamSetupCard league={currentLeague} onCreated={refreshCurrentTeam} />
-        ) : (
-          <TeamPageTabs
-            activeTab={activeTab}
-            onTabChange={(value) => setActiveTab(value as TeamTabId)}
-            tabs={TEAM_PAGE_TABS.map((tab) => ({
-              value: tab.id,
-              label: tab.label,
-              content:
-                tab.id === 'roster' ? (
-                  <RosterTab key={currentLeague.id} leagueId={currentLeague.id} />
-                ) : tab.id === 'submissions' ? (
-                  <GradeSubmissionsTab />
-                ) : tab.id === 'analytics' ? (
-                  <TeamAnalyticsTab />
-                ) : (
-                  <TeamSettingsTab leagueId={currentLeague.id} />
-                ),
-            }))}
-          />
-        )}
+        <TeamPageTabs
+          activeTab={activeTab}
+          onTabChange={(value) => setActiveTab(value as TeamTabId)}
+          tabs={TEAM_PAGE_TABS.map((tab) => ({
+            value: tab.id,
+            label: tab.label,
+            content:
+              tab.id === 'roster' ? (
+                <RosterTab
+                  key={`${currentLeague.id}:${currentTeam.id}`}
+                  leagueId={currentLeague.id}
+                  teamId={String(currentTeam.id)}
+                  canManage
+                />
+              ) : tab.id === 'submissions' ? (
+                <GradeSubmissionsTab
+                  leagueId={currentLeague.id}
+                  teamId={String(currentTeam.id)}
+                />
+              ) : tab.id === 'analytics' ? (
+                <TeamAnalyticsTab teamId={currentTeam.id} />
+              ) : (
+                <TeamSettingsTab leagueId={currentLeague.id} />
+              ),
+          }))}
+        />
       </div>
     </div>
   )

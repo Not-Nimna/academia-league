@@ -2,13 +2,53 @@ import { LEAGUES_API } from '@/lib/features/leagues/api'
 import { authenticatedJsonFetch } from '@/lib/api/authenticated-fetch'
 import { readLeaguesAuthSession } from '@/lib/features/leagues/api'
 import type { League } from '@/lib/features/leagues/types'
+import type { TeamAnalyticsSnapshot } from '@/lib/features/teams/types'
 
 export type BackendTeamRecord = {
   id: string | number
   name: string
   owner_id?: string | number
+  owner_name?: string
+  rank?: number | string
+  total_points?: number | string
   budget_remaining?: number
+  player_count?: number | string
   is_current_user_team?: boolean
+}
+
+type BackendTeamAnalyticsResponse = {
+  worth_trend?: Array<{
+    week?: string
+    value?: number | string
+  }>
+  top_performers?: {
+    top?: {
+      name?: string
+      points?: number | string
+    } | null
+    bottom?: {
+      name?: string
+      points?: number | string
+    } | null
+  }
+  points_by_course?: Array<{
+    course?: string
+    points?: number | string
+    color?: string
+  }>
+  upcoming_deadlines?: Array<{
+    id?: string | number
+    name?: string
+    code?: string
+    status?: string
+    due_date?: string
+    dueDate?: string
+  }>
+}
+
+function toNumber(value: unknown, fallback = 0) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
 }
 
 export async function getTeamLeagues(): Promise<League[]> {
@@ -22,6 +62,14 @@ export async function getLeagueTeams(leagueId: string): Promise<BackendTeamRecor
   )
 
   return payload.teams ?? []
+}
+
+export async function getTeamById(teamId: string): Promise<BackendTeamRecord | null> {
+  const payload = await authenticatedJsonFetch<{ team: BackendTeamRecord }>(
+    `/api/v1/teams/${teamId}`,
+  )
+
+  return payload.team ?? null
 }
 
 export async function getCurrentUserTeamForLeague(leagueId: string): Promise<BackendTeamRecord | null> {
@@ -70,4 +118,43 @@ export async function createCurrentUserTeamForLeague(
   )
 
   return payload.team
+}
+
+export async function getTeamAnalytics(teamId: string): Promise<TeamAnalyticsSnapshot> {
+  const payload = await authenticatedJsonFetch<BackendTeamAnalyticsResponse>(
+    `/api/v1/teams/${teamId}/analytics`,
+  )
+
+  return {
+    worthTrend: (payload.worth_trend ?? []).map((entry, index) => ({
+      week: String(entry.week ?? `Week ${index + 1}`),
+      value: toNumber(entry.value),
+    })),
+    topPerformers: {
+      top: payload.top_performers?.top
+        ? {
+            name: String(payload.top_performers.top.name ?? 'Unknown player'),
+            points: toNumber(payload.top_performers.top.points),
+          }
+        : null,
+      bottom: payload.top_performers?.bottom
+        ? {
+            name: String(payload.top_performers.bottom.name ?? 'Unknown player'),
+            points: toNumber(payload.top_performers.bottom.points),
+          }
+        : null,
+    },
+    pointsByCourse: (payload.points_by_course ?? []).map((entry, index) => ({
+      course: String(entry.course ?? 'Course'),
+      points: toNumber(entry.points),
+      color: String(entry.color ?? ['#2563eb', '#dc2626', '#059669', '#7c3aed', '#ea580c', '#0891b2'][index % 6]),
+    })),
+    upcomingDeadlines: (payload.upcoming_deadlines ?? []).map((entry, index) => ({
+      id: String(entry.id ?? `deadline-${index}`),
+      name: String(entry.name ?? 'Upcoming assignment'),
+      code: String(entry.code ?? 'Course'),
+      dueDate: String(entry.dueDate ?? entry.due_date ?? ''),
+      status: String(entry.status ?? 'Reminder'),
+    })),
+  }
 }

@@ -19,6 +19,7 @@ import type {
   RosterFeatureData,
   RosterSortOption,
   RosterStatusFilter,
+  TeamRosterDashboard,
 } from "@/lib/features/roster/types";
 
 type BackendRosterUser = {
@@ -53,6 +54,22 @@ type BackendRosterMember = {
   user?: BackendRosterUser;
 };
 
+type BackendTeamDashboardPayload = {
+  team?: {
+    roster_count?: number;
+    budget_remaining?: number;
+  };
+  team_performance?: {
+    best_performer?: string | null;
+    points_this_week?: number;
+  };
+  top_teams?: Array<{
+    rank?: number;
+    name?: string;
+    points?: number;
+  }>;
+};
+
 function normalizeRosterStatus(
   status: unknown,
 ): RosterMember["status"] {
@@ -80,6 +97,15 @@ function normalizeGradeStatus(
 
 function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
   const user = member.user ?? {};
+  const username = String(user.username ?? "");
+  const email = String(user.email ?? "");
+  const displayName = String(
+    user.displayName ??
+      user.display_name ??
+      user.username ??
+      user.email ??
+      "",
+  );
 
   return {
     id: String(member.id),
@@ -94,12 +120,12 @@ function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
     gradeStatus: normalizeGradeStatus(member.gradeStatus ?? member.grade_status),
     user: {
       id: String(user.id ?? member.userId ?? member.user_id ?? ""),
-      username: String(user.username ?? ""),
-      email: String(user.email ?? ""),
-      displayName: String(user.displayName ?? user.display_name ?? "League User"),
-      major: String(user.major ?? "Undeclared"),
-      university: String(user.university ?? "University"),
-      year: String(user.year ?? "student"),
+      username,
+      email,
+      displayName,
+      major: String(user.major ?? ""),
+      university: String(user.university ?? ""),
+      year: String(user.year ?? ""),
       role: user.role === "admin" || user.role === "league_admin" ? "admin" : "participant",
       avatarUrl: undefined,
       bio: "",
@@ -125,57 +151,105 @@ function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
   };
 }
 
-export async function getRosterForLeague(leagueId: string): Promise<RosterMember[]> {
+async function resolveCurrentTeamId(leagueId: string): Promise<string | null> {
   const currentTeam = await getCurrentUserTeamForLeague(leagueId);
 
   if (!currentTeam) {
-    return [];
+    return null;
   }
 
+  return String(currentTeam.id);
+}
+
+function requireTeamId(teamId: string): string {
+  const normalizedTeamId = String(teamId ?? "").trim();
+
+  if (!normalizedTeamId) {
+    throw new Error("teamId is required");
+  }
+
+  return normalizedTeamId;
+}
+
+export async function getRosterForTeam(teamId: string): Promise<RosterMember[]> {
+  const normalizedTeamId = requireTeamId(teamId);
   const rosterPayload = await authenticatedJsonFetch<{ roster: BackendRosterMember[] }>(
-    `/api/v1/teams/${currentTeam.id}/roster`,
+    `/api/v1/teams/${normalizedTeamId}/roster`,
   );
 
   return rosterPayload.roster.map(mapBackendRosterMember);
 }
 
-export async function getRosterCandidatesForLeague(
-  leagueId: string,
-): Promise<FindPlayerCandidate[]> {
-  const currentTeam = await getCurrentUserTeamForLeague(leagueId);
+export async function getRosterForLeague(leagueId: string): Promise<RosterMember[]> {
+  const teamId = await resolveCurrentTeamId(leagueId);
 
-  if (!currentTeam) {
+  if (!teamId) {
     return [];
   }
 
+  return getRosterForTeam(teamId);
+}
+
+export async function getRosterCandidatesForTeam(teamId: string): Promise<FindPlayerCandidate[]> {
+  const normalizedTeamId = requireTeamId(teamId);
   const payload = await authenticatedJsonFetch<{
     candidates: Array<{
       id: string | number;
       name: string;
       major?: string;
-      gpa?: number;
+      gpa?: number | null;
       worth?: number;
     }>;
-  }>(`/api/v1/teams/${currentTeam.id}/roster/search`);
+  }>(`/api/v1/teams/${normalizedTeamId}/roster/search`);
 
   return (payload.candidates ?? []).map((candidate) => ({
     id: String(candidate.id),
     name: String(candidate.name),
-    major: String(candidate.major ?? "Undeclared"),
-    gpa: Number(candidate.gpa ?? 3.5),
-    worth: Number(candidate.worth ?? 100),
+    major: String(candidate.major ?? ""),
+    gpa: typeof candidate.gpa === "number" ? candidate.gpa : null,
+    worth: Number(candidate.worth ?? 0),
   }));
 }
 
-export async function addRosterPlayer(leagueId: string, userId: string): Promise<void> {
-  const currentTeam = await getCurrentUserTeamForLeague(leagueId);
+export async function getRosterCandidatesForLeague(
+  leagueId: string,
+): Promise<FindPlayerCandidate[]> {
+  const teamId = await resolveCurrentTeamId(leagueId);
 
-  if (!currentTeam) {
-    throw new Error("No team found for this league yet");
+  if (!teamId) {
+    return [];
   }
 
+  return getRosterCandidatesForTeam(teamId);
+}
+
+export async function getRosterDashboardForTeam(
+  teamId: string,
+): Promise<TeamRosterDashboard> {
+  const normalizedTeamId = requireTeamId(teamId);
+  const payload = await authenticatedJsonFetch<BackendTeamDashboardPayload>(
+    `/api/v1/teams/${normalizedTeamId}/dashboard`,
+  );
+
+  return {
+    rosterSize: Number(payload.team?.roster_count ?? 0),
+    budgetRemaining: Number(payload.team?.budget_remaining ?? 0),
+    bestPerformer: payload.team_performance?.best_performer
+      ? String(payload.team_performance.best_performer)
+      : null,
+    pointsThisWeek: Number(payload.team_performance?.points_this_week ?? 0),
+    topTeams: (payload.top_teams ?? []).map((team, index) => ({
+      rank: Number(team.rank ?? index + 1),
+      name: String(team.name ?? ""),
+      points: Number(team.points ?? 0),
+    })),
+  };
+}
+
+export async function addRosterPlayer(teamId: string, userId: string): Promise<void> {
+  const normalizedTeamId = requireTeamId(teamId);
   await authenticatedJsonFetch<{ message: string }>(
-    `/api/v1/teams/${currentTeam.id}/roster/add-player`,
+    `/api/v1/teams/${normalizedTeamId}/roster/add-player`,
     {
       method: "POST",
       body: JSON.stringify({ userId }),
@@ -183,15 +257,10 @@ export async function addRosterPlayer(leagueId: string, userId: string): Promise
   );
 }
 
-export async function removeRosterPlayer(leagueId: string, rosterEntryId: string): Promise<void> {
-  const currentTeam = await getCurrentUserTeamForLeague(leagueId);
-
-  if (!currentTeam) {
-    throw new Error("No team found for this league yet");
-  }
-
+export async function removeRosterPlayer(teamId: string, rosterEntryId: string): Promise<void> {
+  const normalizedTeamId = requireTeamId(teamId);
   await authenticatedJsonFetch<{ message: string }>(
-    `/api/v1/teams/${currentTeam.id}/roster/${rosterEntryId}/remove`,
+    `/api/v1/teams/${normalizedTeamId}/roster/${rosterEntryId}/remove`,
     {
       method: "DELETE",
     },

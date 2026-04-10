@@ -17,6 +17,7 @@ import type {
   DraftOrderEntry,
   DraftSettings,
   League,
+  LeagueAssignment,
   LeagueJoinRequest,
   Participant,
   ParticipantInvite,
@@ -31,16 +32,6 @@ export const LEAGUES_SESSION_UPDATED_EVENT = 'academia-league-session-updated'
 function leaguesApiUrl(path: string): string {
   const base = getPublicApiBaseUrl()
   return `${base}${path.startsWith('/') ? path : `/${path}`}`
-}
-
-const defaultNotificationSettings = {
-  scoreUpdates: true,
-  leaderboardChanges: true,
-  draftReminders: true,
-  leagueInvitations: true,
-  weeklySummary: true,
-  tradeAlerts: true,
-  gradeStatusUpdates: true,
 }
 
 function normalizeBoolean(value: unknown, fallback: boolean) {
@@ -91,6 +82,12 @@ function normalizeLeagueMultiplier(value: unknown) {
   const parsed = Number(value);
   if (!Number.isFinite(parsed)) return 1;
   return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2));
+}
+
+function normalizeAssessmentWeight(value: unknown) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return 0
+  return Math.min(100, Math.max(0, Math.round(parsed)))
 }
 
 function deriveSemester(value: unknown) {
@@ -402,6 +399,25 @@ function mapDraftSettings(rawPayload: Partial<JsonRecord>, leagueId: string): Dr
   }
 }
 
+function mapLeagueAssignment(rawAssignment: Partial<JsonRecord>): LeagueAssignment {
+  return {
+    id: String(rawAssignment.id ?? ''),
+    leagueId: String(rawAssignment.league_id ?? rawAssignment.leagueId ?? ''),
+    name: String(rawAssignment.name ?? ''),
+    component: String(rawAssignment.component ?? ''),
+    maxScore: Number(rawAssignment.max_score ?? rawAssignment.maxScore ?? 100),
+    weight: Number(rawAssignment.weight ?? 1),
+    dueDate:
+      typeof rawAssignment.due_date === 'string'
+        ? rawAssignment.due_date.slice(0, 10)
+        : typeof rawAssignment.dueDate === 'string'
+          ? rawAssignment.dueDate.slice(0, 10)
+          : null,
+    createdBy: String(rawAssignment.created_by ?? rawAssignment.createdBy ?? ''),
+    createdAt: String(rawAssignment.created_at ?? rawAssignment.createdAt ?? ''),
+  }
+}
+
 function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): ScoringRules | null {
   const pointsPayload = (rawPayload.scoring_rule as Partial<JsonRecord> | undefined)?.points_per_grade
   const pointsPerGrade =
@@ -425,7 +441,7 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
         id: String(category.id ?? `assessment-${index + 1}`),
         name: String(category.name ?? 'Assessment'),
         component: String(category.component ?? `assessment_${index + 1}`),
-        weight: Number(category.weight ?? 1),
+        weight: normalizeAssessmentWeight(category.weight ?? 1),
       }
     })
 
@@ -457,6 +473,28 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
     pointsPerGrade,
     assessmentWeights,
     bonusRules,
+  }
+}
+
+function parseEvidenceName(evidenceUrl: string, fallback?: string) {
+  if (!evidenceUrl) {
+    return fallback ?? ''
+  }
+
+  try {
+    const parsedUrl = new URL(evidenceUrl, 'http://localhost')
+    const lastSegment = parsedUrl.pathname.split('/').filter(Boolean).pop() ?? ''
+    if (!lastSegment) {
+      return fallback ?? 'View Evidence'
+    }
+
+    const decoded = decodeURIComponent(lastSegment)
+    const cleaned = decoded.replace(/^\d+-\d+-/, '')
+    return cleaned || fallback || 'View Evidence'
+  } catch {
+    const lastSegment = evidenceUrl.split('/').filter(Boolean).pop() ?? ''
+    const cleaned = decodeURIComponent(lastSegment).replace(/^\d+-\d+-/, '')
+    return cleaned || fallback || 'View Evidence'
   }
 }
 
@@ -499,6 +537,18 @@ function mapSubmission(rawSubmission: Partial<JsonRecord>): VerificationQueueIte
         : typeof rawSubmission.evidenceUrl === 'string'
           ? rawSubmission.evidenceUrl
           : '',
+    evidenceName:
+      typeof rawSubmission.evidence_name === 'string'
+        ? rawSubmission.evidence_name
+        : typeof rawSubmission.evidenceName === 'string'
+          ? rawSubmission.evidenceName
+          : parseEvidenceName(
+              typeof rawSubmission.evidence_url === 'string'
+                ? rawSubmission.evidence_url
+                : typeof rawSubmission.evidenceUrl === 'string'
+                  ? rawSubmission.evidenceUrl
+                  : ''
+            ),
     status:
       rawSubmission.status === 'approved' || rawSubmission.status === 'rejected'
         ? rawSubmission.status
@@ -1039,6 +1089,40 @@ export const LEAGUES_API = {
     }
   },
 
+  async getLeagueAssignments(leagueId: string): Promise<LeagueAssignment[]> {
+    const payload = await apiFetch<{ assignments: Partial<JsonRecord>[] }>(
+      `/api/v1/leagues/${leagueId}/assignments`,
+    )
+    return (payload.assignments ?? []).map((assignment) => mapLeagueAssignment(assignment))
+  },
+
+  async createLeagueAssignment(
+    leagueId: string,
+    input: {
+      name: string
+      component: string
+      maxScore: number
+      weight: number
+      dueDate?: string | null
+    },
+  ): Promise<LeagueAssignment> {
+    const payload = await apiFetch<{ assignment: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/assignments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: input.name,
+          component: input.component,
+          maxScore: input.maxScore,
+          weight: input.weight,
+          dueDate: input.dueDate,
+        }),
+      },
+    )
+
+    return mapLeagueAssignment(payload.assignment)
+  },
+
   async updateDraftSettings(
     leagueId: string,
     input: { timePerPick?: number; rounds?: number; snakeDraft?: boolean },
@@ -1113,7 +1197,7 @@ export const LEAGUES_API = {
       ...scoringRules.assessmentWeights.map((assessment) => ({
         name: assessment.name,
         component: assessment.component,
-        weight: assessment.weight,
+        weight: normalizeAssessmentWeight(assessment.weight),
       })),
     ]
 

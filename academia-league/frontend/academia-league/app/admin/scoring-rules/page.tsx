@@ -105,7 +105,7 @@ export default function ScoringRulesPage() {
               id: `assessment-${Date.now()}`,
               name: 'New Assessment',
               component: `assessment_${current.length + 1}`,
-              weight: 1,
+              weight: 0,
             },
           ])
         }}

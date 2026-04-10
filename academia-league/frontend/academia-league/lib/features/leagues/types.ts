@@ -107,11 +107,15 @@ export interface GradeSubmission {
   grade: string
   score: number
   evidenceUrl: string
+  evidenceName?: string
   status: 'pending' | 'approved' | 'rejected'
   submittedAt: string
   reviewedAt?: string
   reviewedBy?: string
   rejectionReason?: string
+  pointsEarned?: number | null
+  netWorthAfter?: number | null
+  netWorthBefore?: number | null
 }
 
 export interface DraftOrderEntry {
@@ -119,6 +123,18 @@ export interface DraftOrderEntry {
   playerId: string
   playerName: string
   avatarInitials: string
+}
+
+export interface LeagueAssignment {
+  id: string
+  leagueId: string
+  name: string
+  component: string
+  maxScore: number
+  weight: number
+  dueDate: string | null
+  createdBy: string
+  createdAt: string
 }
 
 export interface DraftSettings {

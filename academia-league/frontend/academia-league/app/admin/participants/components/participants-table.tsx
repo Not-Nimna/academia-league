@@ -28,7 +28,6 @@ interface ParticipantsTableProps {
   isLoading: boolean
   onStatusChange: (participant: Participant, status: Participant['status']) => void
   onTeamChange: (participant: Participant, teamId: string) => void
-  onTeamRoleChange: (participant: Participant, role: NonNullable<Participant['teamRole']>) => void
   onRemove: (participant: Participant) => void
 }
 
@@ -55,7 +54,6 @@ export function ParticipantsTable({
   isLoading,
   onStatusChange,
   onTeamChange,
-  onTeamRoleChange,
   onRemove,
 }: ParticipantsTableProps) {
   return (
@@ -146,20 +144,9 @@ export function ParticipantsTable({
                         Owner
                       </span>
                     ) : (
-                      <Select
-                        value={participant.teamRole ?? 'member'}
-                        onValueChange={(value) =>
-                          onTeamRoleChange(participant, value as NonNullable<Participant['teamRole']>)
-                        }
-                      >
-                        <SelectTrigger className="h-8 w-[120px] rounded-[10px] border-[#e7e1d6] bg-[#f7f3ea] text-xs font-semibold text-slate-600 shadow-none">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="captain">Captain</SelectItem>
-                          <SelectItem value="member">Member</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <span className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
+                        Member
+                      </span>
                     )}
                   </TableCell>
 

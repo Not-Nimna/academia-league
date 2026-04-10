@@ -349,24 +349,6 @@ export default function ParticipantsPage() {
               )
             })
         }}
-        onTeamRoleChange={(participant, role) => {
-          if (participant.role === 'admin' || participant.teamRole === role) return
-
-          void ADMIN_API.updateParticipantTeamRole(selectedLeague.id, participant.userId, role)
-            .then(() => ADMIN_API.getParticipants(selectedLeague.id))
-            .then((updatedParticipants) => {
-              setParticipants(updatedParticipants)
-              if (role === 'captain') {
-                void LEAGUES_API.getLeagueTeams(selectedLeague.id).then(setTeams)
-              }
-              toast.success(`${participant.user?.displayName} is now ${role}`)
-            })
-            .catch((error) => {
-              toast.error(
-                error instanceof Error ? error.message : 'Could not update team role',
-              )
-            })
-        }}
         onRemove={(participant) => setSelectedParticipant(participant)}
       />
 

@@ -176,7 +176,7 @@ CREATE TABLE scoring_categories (
   league_id  INTEGER       NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
   name       VARCHAR(100)  NOT NULL,
   component  VARCHAR(50)   NOT NULL,
-  weight     NUMERIC(5,4)  NOT NULL DEFAULT 0.0000,
+  weight     NUMERIC(7,2)  NOT NULL DEFAULT 0.00,
   created_at TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
   UNIQUE (league_id, component)
 );

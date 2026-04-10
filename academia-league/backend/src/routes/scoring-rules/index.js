@@ -36,6 +36,12 @@ function normalizeLeagueMultiplier(rawWeight) {
   return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2));
 }
 
+function normalizeAssessmentWeight(rawWeight) {
+  const parsed = Number(rawWeight);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.min(100, Math.max(0, Math.round(parsed)));
+}
+
 async function getMembership(leagueId, userId) {
   const result = await pool.query(
     'SELECT * FROM league_memberships WHERE league_id = $1 AND user_id = $2',
@@ -115,7 +121,7 @@ router.put('/', verifyToken, async (req, res) => {
             category.component,
             category.component === 'league_multiplier'
               ? normalizeLeagueMultiplier(category.weight)
-              : category.weight,
+              : normalizeAssessmentWeight(category.weight),
           ]
         );
       }
@@ -184,7 +190,7 @@ router.post('/categories', verifyToken, async (req, res) => {
       `INSERT INTO scoring_categories (league_id, name, component, weight)
        VALUES ($1, $2, $3, $4)
        RETURNING *`,
-      [req.params.leagueId, name, component, weight]
+      [req.params.leagueId, name, component, normalizeAssessmentWeight(weight)]
     );
 
     res.status(201).json({ category: result.rows[0] });
@@ -209,7 +215,7 @@ router.patch('/categories/:categoryId', verifyToken, async (req, res) => {
               weight = COALESCE($3, weight)
         WHERE league_id = $4 AND id = $5
         RETURNING *`,
-      [name || null, component || null, weight ?? null, req.params.leagueId, req.params.categoryId]
+      [name || null, component || null, normalizeAssessmentWeight(weight ?? 0), req.params.leagueId, req.params.categoryId]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'Category not found' });
 

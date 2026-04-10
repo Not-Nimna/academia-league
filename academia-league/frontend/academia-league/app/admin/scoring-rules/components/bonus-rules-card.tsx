@@ -15,6 +15,15 @@ interface BonusRulesCardProps {
   onUpdateRule: (ruleId: string, updates: Partial<AssessmentWeight>) => void
 }
 
+function normalizeWholeWeight(value: string) {
+  const parsed = Number.parseInt(value, 10)
+  if (!Number.isFinite(parsed)) {
+    return 0
+  }
+
+  return Math.min(100, Math.max(0, parsed))
+}
+
 export function BonusRulesCard({
   assessmentWeights,
   disabled = false,
@@ -37,7 +46,7 @@ export function BonusRulesCard({
             </p>
           </div>
           <span className="rounded-full bg-[#f7f3ea] px-3 py-1 text-xs font-semibold text-slate-500">
-            Total weight: {totalWeight.toFixed(1)}
+            Total weight: {Math.round(totalWeight)}
           </span>
           <Button
             variant="link"
@@ -81,13 +90,13 @@ export function BonusRulesCard({
                 </label>
                 <Input
                   type="number"
-                  min={0.5}
-                  max={5}
-                  step={0.5}
+                  min={0}
+                  max={100}
+                  step={1}
                   value={rule.weight}
                   disabled={disabled}
                   onChange={(event) => onUpdateRule(rule.id, {
-                    weight: Number(event.target.value) || 0.5,
+                    weight: normalizeWholeWeight(event.target.value),
                   })}
                   className="h-10 rounded-[10px] border-[#e5ddcf] bg-white text-sm shadow-none"
                 />

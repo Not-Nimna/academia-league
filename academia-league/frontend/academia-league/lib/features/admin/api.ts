@@ -47,11 +47,6 @@ export const ADMIN_API = {
     participantId: string,
     role: Participant['role'],
   ) => LEAGUES_API.updateParticipantLeagueRole(leagueId, participantId, role),
-  updateParticipantTeamRole: (
-    leagueId: string,
-    participantId: string,
-    role: NonNullable<Participant['teamRole']>,
-  ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
   updateParticipantStatus: (
     leagueId: string,
     participantId: string,
@@ -67,6 +62,17 @@ export const ADMIN_API = {
   inviteParticipant: (leagueId: string, input: { fullName: string; email: string }) =>
     LEAGUES_API.inviteParticipant(leagueId, input),
   getDraftSettings: (leagueId: string) => LEAGUES_API.getDraftSettings(leagueId),
+  getLeagueAssignments: (leagueId: string) => LEAGUES_API.getLeagueAssignments(leagueId),
+  createLeagueAssignment: (
+    leagueId: string,
+    input: {
+      name: string
+      component: string
+      maxScore: number
+      weight: number
+      dueDate?: string | null
+    },
+  ) => LEAGUES_API.createLeagueAssignment(leagueId, input),
   updateDraftSettings: (
     leagueId: string,
     input: {

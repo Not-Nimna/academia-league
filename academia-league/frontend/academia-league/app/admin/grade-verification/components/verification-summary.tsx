@@ -14,28 +14,28 @@ interface VerificationSummaryProps {
 const summaryCards = [
   {
     key: 'pendingReview',
-    label: 'Pending Review',
+    label: 'Pending Grading',
     tone: 'bg-amber-100 text-amber-600',
     valueClassName: 'text-slate-900',
     icon: Clock3,
   },
   {
     key: 'approved',
-    label: 'Approved',
+    label: 'Graded',
     tone: 'bg-emerald-100 text-emerald-600',
     valueClassName: 'text-slate-900',
     icon: CheckCircle2,
   },
   {
     key: 'rejected',
-    label: 'Rejected',
+    label: 'Needs Review',
     tone: 'bg-rose-100 text-rose-600',
     valueClassName: 'text-slate-900',
     icon: XCircle,
   },
   {
     key: 'totalSubmissions',
-    label: 'Total Submissions',
+    label: 'Total Items',
     tone: 'bg-orange-100 text-orange-500',
     valueClassName: 'text-slate-900',
     icon: AlertTriangle,
