@@ -133,8 +133,24 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     })
   }, [filters, leagues])
 
+  const availableCourseTags = useMemo(() => {
+    const tagSet = new Set<string>()
+
+    for (const league of leagues) {
+      for (const courseTag of league.courseTags) {
+        const normalizedTag = courseTag.trim()
+        if (normalizedTag) {
+          tagSet.add(normalizedTag)
+        }
+      }
+    }
+
+    return Array.from(tagSet).sort((left, right) => left.localeCompare(right))
+  }, [leagues])
+
   return {
     isLoading,
+    availableCourseTags,
     filters,
     leagues: filteredLeagues,
     pendingInvites,

@@ -55,13 +55,23 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
               </div>
 
               <div className="flex items-center">
-                <Button
-                  size="sm"
-                  onClick={() => setShowCreateLeagueDialog(true)}
-                  className="h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] hover:bg-[#3b7fbe]"
-                >
-                  Create New League
-                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="h-11 rounded-[16px] border-[#ddd5c6] bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
+                  >
+                    <Link href="/leagues">View All Leagues</Link>
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => setShowCreateLeagueDialog(true)}
+                    className="h-11 rounded-[16px] bg-[#458bd1] px-5 text-sm font-medium text-white shadow-[0_16px_30px_-18px_rgba(69,139,209,0.9)] hover:bg-[#3b7fbe]"
+                  >
+                    Create New League
+                  </Button>
+                </div>
               </div>
             </div>
 

@@ -21,6 +21,9 @@ function normalizeLeagueDraft(draft: Partial<League>): Partial<League> {
         : 'weighted_average',
     seasonStart: draft.seasonStart ? String(draft.seasonStart) : '',
     seasonEnd: draft.seasonEnd ? String(draft.seasonEnd) : '',
+    courseTags: Array.isArray(draft.courseTags)
+      ? draft.courseTags.map((course) => String(course)).filter(Boolean)
+      : [],
   }
 }
 
@@ -43,17 +46,33 @@ export const ADMIN_API = {
     leagueId: string,
     participantId: string,
     role: Participant['role'],
-  ) => LEAGUES_API.updateParticipantRole(leagueId, participantId, role),
+  ) => LEAGUES_API.updateParticipantLeagueRole(leagueId, participantId, role),
   updateParticipantStatus: (
     leagueId: string,
     participantId: string,
     status: Participant['status'],
   ) => LEAGUES_API.updateParticipantStatus(leagueId, participantId, status),
+  updateParticipantTeam: (
+    leagueId: string,
+    participantId: string,
+    teamId: string | null,
+  ) => LEAGUES_API.updateParticipantTeam(leagueId, participantId, teamId),
   resendParticipantInvite: (leagueId: string, inviteId: string) =>
     LEAGUES_API.resendParticipantInvite(leagueId, inviteId),
   inviteParticipant: (leagueId: string, input: { fullName: string; email: string }) =>
     LEAGUES_API.inviteParticipant(leagueId, input),
   getDraftSettings: (leagueId: string) => LEAGUES_API.getDraftSettings(leagueId),
+  getLeagueAssignments: (leagueId: string) => LEAGUES_API.getLeagueAssignments(leagueId),
+  createLeagueAssignment: (
+    leagueId: string,
+    input: {
+      name: string
+      component: string
+      maxScore: number
+      weight: number
+      dueDate?: string | null
+    },
+  ) => LEAGUES_API.createLeagueAssignment(leagueId, input),
   updateDraftSettings: (
     leagueId: string,
     input: {

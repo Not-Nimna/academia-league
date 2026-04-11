@@ -103,33 +103,30 @@ export function ActivityTimelineCard({
             return (
               <div
                 key={entry.id}
-                className="flex flex-col gap-3 border-b border-[#efe8db] px-5 py-4 last:border-b-0 md:flex-row md:items-start md:justify-between"
+                className="mx-4 my-3 rounded-xl border bg-card p-4 shadow-sm transition-colors hover:bg-accent/15"
               >
-                <div className="flex gap-3">
-                  <span
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${appearance.iconClassName}`}
+                <div className="flex items-start gap-4">
+                  <div
+                    className={`mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] ${appearance.iconClassName}`}
                   >
                     <Icon className="h-4 w-4" />
-                  </span>
+                  </div>
 
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <p className="text-sm font-semibold text-slate-900">
-                        {entry.description}
-                      </p>
-                      <span className="text-xs text-slate-400">
-                        {formatRelativeTime(entry.createdAt)}
+                  <div className="min-w-0 flex-1">
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-foreground">{entry.description}</span>
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {entry.actor === 'System' ? 'System' : 'Admin'}
                       </span>
                     </div>
-                    <p className="text-sm text-slate-500">
-                      {entry.actor} - {entry.details}
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {entry.actor}{entry.details ? ` • ${entry.details}` : ''}
                     </p>
                   </div>
+                  <time className="whitespace-nowrap text-xs text-muted-foreground" dateTime={entry.createdAt}>
+                    {formatRelativeTime(entry.createdAt)}
+                  </time>
                 </div>
-
-                <span className="rounded-full bg-[#f7f3ea] px-3 py-1 text-xs font-semibold text-slate-500">
-                  {entry.actor === 'System' ? 'System' : 'Admin'}
-                </span>
               </div>
             )
           })

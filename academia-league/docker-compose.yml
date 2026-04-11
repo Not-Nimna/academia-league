@@ -13,10 +13,35 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./backend/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
-      - ./backend/02_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql
-      - ./backend/03_manual_test_data.sql:/docker-entrypoint-initdb.d/03_manual_test_data.sql
     ports:
       - "5432:5432"
+
+  seed:
+    image: postgres:16
+    container_name: academia-seed
+    restart: "no"
+    profiles:
+      - seeded
+    depends_on:
+      - db
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-academialeague}
+      POSTGRES_USER: ${POSTGRES_USER:-academia_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-placeholder_password}
+    volumes:
+      - ./backend/02_seed.sql:/seed/02_seed.sql:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until pg_isready -h db -U "${POSTGRES_USER:-academia_user}" -d "${POSTGRES_DB:-academialeague}"; do
+          sleep 1
+        done
+        PGPASSWORD="${POSTGRES_PASSWORD:-placeholder_password}" psql -h db -U "${POSTGRES_USER:-academia_user}" -d "${POSTGRES_DB:-academialeague}" -f /seed/02_seed.sql
+        echo "Seed data applied"
 
   backend:
     build: ./backend

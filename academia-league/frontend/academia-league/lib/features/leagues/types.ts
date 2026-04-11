@@ -40,6 +40,7 @@ export interface League {
   visibility: 'public' | 'private' | 'department'
   maxParticipants: number
   currentParticipants: number
+  currentTeams?: number
   seasonStart: string
   seasonEnd: string
   teamBudgetCap: number
@@ -103,14 +104,22 @@ export interface GradeSubmission {
   playerId: string
   courseCode: string
   courseName: string
+  assignmentComponent?: string | null
+  assignmentWeight?: number | null
   grade: string
   score: number
   evidenceUrl: string
+  evidenceName?: string
   status: 'pending' | 'approved' | 'rejected'
   submittedAt: string
   reviewedAt?: string
   reviewedBy?: string
   rejectionReason?: string
+  pointsEarned?: number | null
+  previousPointsEarned?: number | null
+  netWorthAfter?: number | null
+  netWorthBefore?: number | null
+  previousNetWorth?: number | null
 }
 
 export interface DraftOrderEntry {
@@ -118,6 +127,18 @@ export interface DraftOrderEntry {
   playerId: string
   playerName: string
   avatarInitials: string
+}
+
+export interface LeagueAssignment {
+  id: string
+  leagueId: string
+  name: string
+  component: string
+  maxScore: number
+  weight: number
+  dueDate: string | null
+  createdBy: string
+  createdAt: string
 }
 
 export interface DraftSettings {
@@ -141,11 +162,14 @@ export interface BonusRule {
 }
 
 export interface ScoringWeights {
-  exams: number
-  assignments: number
-  projects: number
-  quizzes: number
-  participation: number
+  gradeMultiplier: number
+}
+
+export interface AssessmentWeight {
+  id: string
+  name: string
+  component: string
+  weight: number
 }
 
 export interface PointsPerGrade {
@@ -166,6 +190,7 @@ export interface ScoringRules {
   leagueId: string
   weights: ScoringWeights
   pointsPerGrade: PointsPerGrade
+  assessmentWeights: AssessmentWeight[]
   bonusRules: BonusRule[]
 }
 
@@ -174,6 +199,7 @@ export interface Participant {
   leagueId: string
   userId: string
   role: 'admin' | 'member'
+  teamRole?: 'captain' | 'member'
   status: 'active' | 'pending' | 'inactive' | 'blocked'
   teamId?: string
   teamName?: string
@@ -273,6 +299,7 @@ export interface PendingLeagueInvite {
 
 export interface LeaguesBrowseState {
   isLoading: boolean
+  availableCourseTags: string[]
   filters: LeagueFilterState
   leagues: League[]
   pendingInvites: PendingLeagueInvite[]

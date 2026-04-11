@@ -1,4 +1,5 @@
 import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
+import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
 import { normalizeCourseList } from "@/lib/features/courses/utils";
 import {
   saveParticipantCourses,
@@ -87,6 +88,11 @@ function mapSessionUserToProfile(user: User): ProfileUser {
   };
 }
 
+function mapBackendProfileUser(raw: Record<string, unknown>): ProfileUser {
+  const normalized = normalizeBackendUser(raw);
+  return mapSessionUserToProfile(normalized);
+}
+
 function updateStoredSession(transform: (user: User) => User) {
   const session = readLeaguesAuthSession();
   if (!session) {
@@ -117,6 +123,18 @@ export async function getProfileUser(): Promise<ProfileUser> {
   }
 
   return mapSessionUserToProfile(session.user);
+}
+
+export async function getPublicProfileUser(userId: string): Promise<ProfileUser> {
+  const payload = await authenticatedJsonFetch<{ user: Record<string, unknown> }>(
+    `/api/v1/profiles/${encodeURIComponent(userId)}`,
+  );
+
+  if (!payload.user) {
+    throw new Error("Profile not found.");
+  }
+
+  return mapBackendProfileUser(payload.user);
 }
 
 export async function saveProfileDetails(formData: ProfileFormData): Promise<ProfileFormData> {

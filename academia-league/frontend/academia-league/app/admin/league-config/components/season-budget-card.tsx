@@ -1,30 +1,22 @@
 'use client'
 
-import { CalendarDays, Save } from 'lucide-react'
+import { CalendarDays, PencilLine, Save } from 'lucide-react'
 
 import { Button } from '@/app/leagues/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/app/leagues/components/ui/card'
 import { Input } from '@/app/leagues/components/ui/input'
 import { Label } from '@/app/leagues/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/leagues/components/ui/select'
-import type { League } from '@/lib/features/leagues/types'
-
 interface SeasonBudgetCardProps {
   seasonStart: string
   seasonEnd: string
   teamBudgetCap: number
-  scoringModel: League['scoringModel']
+  disabled?: boolean
+  hasSaved?: boolean
   onSeasonStartChange: (value: string) => void
   onSeasonEndChange: (value: string) => void
   onTeamBudgetCapChange: (value: number) => void
-  onScoringModelChange: (value: League['scoringModel']) => void
   onSave: () => void
+  onEdit: () => void
   isSaving: boolean
 }
 
@@ -32,12 +24,13 @@ export function SeasonBudgetCard({
   seasonStart,
   seasonEnd,
   teamBudgetCap,
-  scoringModel,
+  disabled = false,
+  hasSaved = false,
   onSeasonStartChange,
   onSeasonEndChange,
   onTeamBudgetCapChange,
-  onScoringModelChange,
   onSave,
+  onEdit,
   isSaving,
 }: SeasonBudgetCardProps) {
   return (
@@ -61,6 +54,7 @@ export function SeasonBudgetCard({
               id="season-start"
               type="date"
               value={seasonStart}
+              disabled={disabled}
               onChange={(event) => onSeasonStartChange(event.target.value)}
               className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
             />
@@ -74,6 +68,7 @@ export function SeasonBudgetCard({
               id="season-end"
               type="date"
               value={seasonEnd}
+              disabled={disabled}
               onChange={(event) => onSeasonEndChange(event.target.value)}
               className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
             />
@@ -92,40 +87,29 @@ export function SeasonBudgetCard({
               id="team-budget-cap"
               type="number"
               value={teamBudgetCap}
+              disabled={disabled}
               onChange={(event) => onTeamBudgetCapChange(Number(event.target.value) || 0)}
               className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] pl-8 text-sm shadow-none"
             />
           </div>
         </div>
 
-        <div className="space-y-2">
-          <Label className="text-sm font-medium text-slate-500" htmlFor="scoring-model">
-            Scoring Model
-          </Label>
-          <Select value={scoringModel} onValueChange={onScoringModelChange}>
-            <SelectTrigger
-              id="scoring-model"
-              className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="weighted_average">Weighted Average</SelectItem>
-              <SelectItem value="points_based">Points Based</SelectItem>
-              <SelectItem value="custom">Custom</SelectItem>
-            </SelectContent>
-          </Select>
+        <div className="flex items-center gap-3">
+          {hasSaved && disabled ? (
+            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700">
+              Configuration saved
+            </span>
+          ) : null}
+          <Button
+            size="sm"
+            onClick={disabled ? onEdit : onSave}
+            disabled={isSaving}
+            className="w-fit rounded-lg bg-[#458bd1] px-4 text-sm shadow-[0_6px_14px_rgba(69,139,209,0.22)] hover:bg-[#3c7fc1]"
+          >
+            {disabled ? <PencilLine className="h-4 w-4" /> : <Save className="h-4 w-4" />}
+            {disabled ? 'Edit Configuration' : isSaving ? 'Saving...' : 'Save Configuration'}
+          </Button>
         </div>
-
-        <Button
-          size="sm"
-          onClick={onSave}
-          disabled={isSaving}
-          className="w-fit rounded-lg bg-[#458bd1] px-4 text-sm shadow-[0_6px_14px_rgba(69,139,209,0.22)] hover:bg-[#3c7fc1]"
-        >
-          <Save className="h-4 w-4" />
-          {isSaving ? 'Saving...' : 'Save Configuration'}
-        </Button>
       </CardContent>
     </Card>
   )

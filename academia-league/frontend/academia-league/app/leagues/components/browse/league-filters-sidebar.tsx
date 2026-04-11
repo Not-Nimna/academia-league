@@ -42,14 +42,21 @@ function FilterGroup({
 }
 
 export function LeagueFiltersSidebar({
+  availableCourseTags,
   filters,
   onClear,
   onToggleFilter,
 }: Readonly<{
+  availableCourseTags?: string[];
   filters: LeagueFilterState;
   onClear: () => void;
   onToggleFilter: (group: Exclude<keyof LeagueFilterState, "search">, value: string) => void;
 }>) {
+  const courseTagOptions =
+    availableCourseTags && availableCourseTags.length > 0
+      ? availableCourseTags
+      : [...LEAGUE_COURSE_TAGS];
+
   return (
     <div className="space-y-5">
       <Button
@@ -68,7 +75,7 @@ export function LeagueFiltersSidebar({
       />
       <FilterGroup
         onToggle={(value) => onToggleFilter("courseTags", value)}
-        options={LEAGUE_COURSE_TAGS}
+        options={courseTagOptions}
         selected={filters.courseTags}
         title="Course Tags"
       />

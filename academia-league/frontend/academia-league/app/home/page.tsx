@@ -24,13 +24,13 @@ const homeEntryOptions = [
     title: "League Participant",
     description:
       "Browse leagues, manage your team, track leaderboard movement, and stay on top of assignments and activity.",
-    href: "/dashboard",
+    href: "/leagues",
     accentClassName:
       "border-emerald-200 bg-[linear-gradient(180deg,rgba(240,253,250,0.98),rgba(255,255,255,0.92))]",
     icon: Users,
     eyebrow: "Student access",
     cta: "Continue as participant",
-    detail: "Opens the participant dashboard directly.",
+    detail: "Opens the participant league browser first.",
   },
 ] as const;
 

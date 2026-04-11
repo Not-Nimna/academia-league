@@ -19,10 +19,10 @@ export default async function TeamProfileRoute({
   return (
     <TeamProfilePage
       ownerId={ownerId}
-      leagueId={resolvedSearchParams?.leagueId ?? "league"}
+      leagueId={resolvedSearchParams?.leagueId ?? ""}
       points={Number(resolvedSearchParams?.points ?? 0)}
       rank={Number(resolvedSearchParams?.rank ?? 0)}
-      teamId={resolvedSearchParams?.teamId ?? `team-${ownerId}`}
+      teamId={resolvedSearchParams?.teamId ?? ""}
       teamName={resolvedSearchParams?.teamName ?? "Team Profile"}
     />
   );
