@@ -140,6 +140,7 @@ CREATE TABLE assignments (
   id          SERIAL        PRIMARY KEY,
   league_id   INTEGER       NOT NULL REFERENCES leagues(id) ON DELETE CASCADE,
   name        VARCHAR(150)  NOT NULL,
+  course_tag  VARCHAR(100),
   component   VARCHAR(50),
   max_score   NUMERIC(10,2) NOT NULL DEFAULT 100.00,
   weight      NUMERIC(5,2)  NOT NULL DEFAULT 1.00,

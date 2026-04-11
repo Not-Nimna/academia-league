@@ -44,6 +44,12 @@ function mapAssignmentRow(row) {
     id: String(row.id),
     leagueId: String(row.league_id),
     name: String(row.name ?? ''),
+    course:
+      typeof row.course_tag === 'string'
+        ? row.course_tag
+        : typeof row.course === 'string'
+          ? row.course
+          : null,
     component: String(row.component ?? ''),
     maxScore: Number(row.max_score ?? 100),
     weight: Number(row.weight ?? 1),
@@ -85,6 +91,7 @@ router.post('/', verifyToken, async (req, res) => {
       return res.status(400).json({ error: 'name is required' });
     }
 
+    const course = String(req.body?.course ?? req.body?.courseTag ?? '').trim() || null;
     const component = String(req.body?.component ?? 'grading_item').trim() || 'grading_item';
     const maxScore = Number(req.body?.maxScore ?? req.body?.max_score ?? 100);
     const weight = Number(req.body?.weight ?? 1);
@@ -102,17 +109,19 @@ router.post('/', verifyToken, async (req, res) => {
       `INSERT INTO assignments (
           league_id,
           name,
+          course_tag,
           component,
           max_score,
           weight,
           due_date,
           created_by
         )
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         req.params.leagueId,
         name,
+        course,
         component,
         maxScore,
         weight,
@@ -122,6 +131,31 @@ router.post('/', verifyToken, async (req, res) => {
     );
 
     res.status(201).json({ assignment: mapAssignmentRow(result.rows[0]) });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Server error' });
+  }
+});
+
+// DELETE /api/v1/leagues/:leagueId/assignments/:assignmentId
+router.delete('/:assignmentId', verifyToken, async (req, res) => {
+  try {
+    const adminMembership = await requireAdminAccess(req.params.leagueId, req.user.id);
+    if (!adminMembership) return res.status(403).json({ error: 'Forbidden' });
+
+    const result = await pool.query(
+      `DELETE FROM assignments
+        WHERE id = $1
+          AND league_id = $2
+      RETURNING id`,
+      [req.params.assignmentId, req.params.leagueId]
+    );
+
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Assignment not found' });
+    }
+
+    res.json({ message: 'Assignment deleted' });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error' });

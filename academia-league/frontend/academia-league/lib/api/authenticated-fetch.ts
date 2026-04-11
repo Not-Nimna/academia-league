@@ -1,5 +1,14 @@
 import { getPublicApiBaseUrl } from "@/lib/api/public-api-base";
-import { normalizeBackendUser, persistLeaguesSession, readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import {
+  clearLeaguesSession,
+  normalizeBackendUser,
+  persistLeaguesSession,
+  readLeaguesAuthSession,
+} from "@/lib/features/leagues/api";
+
+function isSessionInvalidStatus(status: number) {
+  return status === 401 || status === 403 || status === 404;
+}
 
 async function refreshLeaguesSessionIfPossible(): Promise<boolean> {
   const session = readLeaguesAuthSession();
@@ -83,6 +92,11 @@ export async function authenticatedJsonFetch<T>(
       ? (JSON.parse(text) as T & { error?: string })
       : ({} as T & { error?: string });
   } catch {
+    if (isSessionInvalidStatus(response.status)) {
+      clearLeaguesSession();
+      throw new Error("Your session is no longer active. Please sign in again.");
+    }
+
     throw new Error(
       response.ok
         ? "Invalid server response"
@@ -91,6 +105,11 @@ export async function authenticatedJsonFetch<T>(
   }
 
   if (!response.ok) {
+    if (isSessionInvalidStatus(response.status)) {
+      clearLeaguesSession();
+      throw new Error("Your session is no longer active. Please sign in again.");
+    }
+
     throw new Error(payload.error || `Request failed (${response.status})`);
   }
 

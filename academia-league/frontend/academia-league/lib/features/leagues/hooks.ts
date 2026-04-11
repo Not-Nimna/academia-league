@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { LEAGUE_CAPACITY_OPTIONS, LEAGUE_SEMESTERS, LEAGUE_TYPE_OPTIONS } from './constants'
+import { LEAGUE_CAPACITY_OPTIONS, LEAGUE_TYPE_OPTIONS } from './constants'
 import { LEAGUES_API } from './api'
 import { mockActivityLog, mockLeagues, mockParticipants } from './data/mock'
 import type { LeagueFilterState, LeaguesBrowseState, PendingLeagueInvite } from './types'
@@ -69,6 +69,10 @@ function toggleFilterValue(currentValues: string[], value: string) {
     : [...currentValues, value]
 }
 
+function isLeagueAlreadyJoined(league: { myStatus?: string | null }) {
+  return league.myStatus === 'active'
+}
+
 export function useLeaguesBrowseState(): LeaguesBrowseState {
   const [isLoading, setIsLoading] = useState(true)
   const [filters, setFilters] = useState<LeagueFilterState>(DEFAULT_FILTERS)
@@ -109,6 +113,10 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     const searchTerm = filters.search.trim().toLowerCase()
 
     return leagues.filter((league) => {
+      if (isLeagueAlreadyJoined(league)) {
+        return false
+      }
+
       const matchesSearch =
         searchTerm.length === 0 ||
         league.name.toLowerCase().includes(searchTerm) ||
@@ -137,6 +145,10 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     const tagSet = new Set<string>()
 
     for (const league of leagues) {
+      if (isLeagueAlreadyJoined(league)) {
+        continue
+      }
+
       for (const courseTag of league.courseTags) {
         const normalizedTag = courseTag.trim()
         if (normalizedTag) {
@@ -152,6 +164,10 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     const semesterSet = new Set<string>()
 
     for (const league of leagues) {
+      if (isLeagueAlreadyJoined(league)) {
+        continue
+      }
+
       const semester = league.semester.trim()
       if (semester) {
         semesterSet.add(semester)
@@ -164,7 +180,7 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
   return {
     isLoading,
     availableCourseTags,
-    availableSemesters: availableSemesters.length > 0 ? availableSemesters : [...LEAGUE_SEMESTERS],
+    availableSemesters,
     filters,
     leagues: filteredLeagues,
     pendingInvites,

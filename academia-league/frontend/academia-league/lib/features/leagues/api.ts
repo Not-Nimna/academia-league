@@ -406,6 +406,14 @@ function mapLeagueAssignment(rawAssignment: Partial<JsonRecord>): LeagueAssignme
     id: String(rawAssignment.id ?? ''),
     leagueId: String(rawAssignment.league_id ?? rawAssignment.leagueId ?? ''),
     name: String(rawAssignment.name ?? ''),
+    course:
+      typeof rawAssignment.course === 'string'
+        ? rawAssignment.course
+        : typeof rawAssignment.course_tag === 'string'
+          ? rawAssignment.course_tag
+          : typeof rawAssignment.courseTag === 'string'
+            ? rawAssignment.courseTag
+            : null,
     component: String(rawAssignment.component ?? ''),
     maxScore: Number(rawAssignment.max_score ?? rawAssignment.maxScore ?? 100),
     weight: Number(rawAssignment.weight ?? 1),
@@ -1104,6 +1112,7 @@ export const LEAGUES_API = {
     leagueId: string,
     input: {
       name: string
+      course?: string | null
       component: string
       maxScore: number
       weight: number
@@ -1116,6 +1125,7 @@ export const LEAGUES_API = {
         method: 'POST',
         body: JSON.stringify({
           name: input.name,
+          course: input.course,
           component: input.component,
           maxScore: input.maxScore,
           weight: input.weight,
@@ -1125,6 +1135,16 @@ export const LEAGUES_API = {
     )
 
     return mapLeagueAssignment(payload.assignment)
+  },
+
+  async deleteLeagueAssignment(leagueId: string, assignmentId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/v1/leagues/${leagueId}/assignments/${assignmentId}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({}),
+      },
+    )
   },
 
   async updateDraftSettings(

@@ -61,6 +61,7 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
     readSelectedAdminLeagueId() ?? ADMIN_API.defaultLeagueId,
   )
   const [isLoading, setIsLoading] = useState(true)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
   const refreshLeagues = useCallback(async () => {
     setIsLoading(true)
@@ -171,8 +172,10 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       leagues,
       selectedLeagueId,
       selectedLeague,
+      hasUnsavedChanges,
       setSelectedLeagueId,
       selectLeague: setSelectedLeagueId,
+      setHasUnsavedChanges,
       createLeague,
       updateLeague,
       replaceLeague,
@@ -186,8 +189,10 @@ export function AdminWorkspaceProvider({ children }: AdminWorkspaceProviderProps
       refreshLeagues,
       removeLeague,
       replaceLeague,
+      hasUnsavedChanges,
       selectedLeagueId,
       setSelectedLeagueId,
+      setHasUnsavedChanges,
       selectedLeague,
       updateLeague,
     ],

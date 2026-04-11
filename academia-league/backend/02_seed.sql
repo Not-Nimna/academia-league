@@ -124,16 +124,16 @@ INSERT INTO team_picks (id, team_id, player_id, cost_at_draft, drafted_at) VALUE
 
 SELECT setval('team_picks_id_seq', (SELECT MAX(id) FROM team_picks));
 
-INSERT INTO assignments (id, league_id, name, component, max_score, weight, due_date, created_by) VALUES
-(1, 1, 'Quiz 1',       'quiz',       20.00, 1.00, '2025-02-15', 1),
-(2, 1, 'Assignment 1', 'assignment', 100.00, 2.00, '2025-02-28', 1),
-(3, 1, 'Midterm Exam', 'midterm',   100.00, 3.00, '2025-03-15', 1),
-(4, 2, 'Lab 1',        'lab',        30.00, 1.00, '2025-02-20', 2),
-(5, 2, 'Quiz 1',       'quiz',       25.00, 1.00, '2025-02-27', 2),
-(6, 2, 'Assignment 1', 'assignment', 100.00, 2.00, '2025-03-10', 2),
-(7, 3, 'Concept Pitch', 'project', 100.00, 2.00, '2026-02-15', 9),
-(8, 3, 'Prototype Review', 'project', 100.00, 2.50, '2026-03-12', 9),
-(9, 3, 'Team Demo', 'presentation', 100.00, 3.00, '2026-04-08', 9);
+INSERT INTO assignments (id, league_id, name, course_tag, component, max_score, weight, due_date, created_by) VALUES
+(1, 1, 'Quiz 1',       'CS 301', 'quiz',       20.00, 1.00, '2025-02-15', 1),
+(2, 1, 'Assignment 1', 'CS 301', 'assignment', 100.00, 2.00, '2025-02-28', 1),
+(3, 1, 'Midterm Exam', 'MATH 240', 'midterm',   100.00, 3.00, '2025-03-15', 1),
+(4, 2, 'Lab 1',        'CS 290', 'lab',        30.00, 1.00, '2025-02-20', 2),
+(5, 2, 'Quiz 1',       'CS 301', 'quiz',       25.00, 1.00, '2025-02-27', 2),
+(6, 2, 'Assignment 1', 'MATH 240', 'assignment', 100.00, 2.00, '2025-03-10', 2),
+(7, 3, 'Concept Pitch', 'PHYS 201', 'project', 100.00, 2.00, '2026-02-15', 9),
+(8, 3, 'Prototype Review', 'MATH 241', 'project', 100.00, 2.50, '2026-03-12', 9),
+(9, 3, 'Team Demo', 'CHEM 201', 'presentation', 100.00, 3.00, '2026-04-08', 9);
 
 SELECT setval('assignments_id_seq', (SELECT MAX(id) FROM assignments));
 

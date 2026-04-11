@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
-import { useState, type ReactNode } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 
 import { Button } from '@/app/leagues/components/ui/button'
 import { cn } from '@/app/leagues/components/ui/cn'
@@ -27,8 +27,18 @@ function formatLeagueStatus(status?: League['status']) {
 
 function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
   const pathname = usePathname()
-  const { createLeague, isLoading, selectedLeague } = useAdminWorkspace()
+  const { createLeague, hasUnsavedChanges, isLoading, selectedLeague } = useAdminWorkspace()
   const [showCreateLeagueDialog, setShowCreateLeagueDialog] = useState(false)
+
+  const confirmWorkspaceLeave = useCallback(() => {
+    if (!hasUnsavedChanges) {
+      return true
+    }
+
+    return window.confirm(
+      'You have unsaved league configuration changes. Leave this page and lose them?',
+    )
+  }, [hasUnsavedChanges])
 
   return (
     <div className="min-h-screen bg-[#faf8f4] text-slate-900">
@@ -62,7 +72,18 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
                     size="sm"
                     className="h-11 rounded-[16px] border-[#ddd5c6] bg-white px-5 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900"
                   >
-                    <Link href="/leagues">View All Leagues</Link>
+                    <Link
+                      href="/leagues"
+                      onClick={(event) => {
+                        if (confirmWorkspaceLeave()) {
+                          return
+                        }
+
+                        event.preventDefault()
+                      }}
+                    >
+                      View All Leagues
+                    </Link>
                   </Button>
                   <Button
                     size="sm"
@@ -84,6 +105,17 @@ function AdminWorkspaceChrome({ children }: AdminWorkspaceShellProps) {
                     <Link
                       key={tab.href}
                       href={tab.href}
+                      onClick={(event) => {
+                        if (pathname === tab.href) {
+                          return
+                        }
+
+                        if (confirmWorkspaceLeave()) {
+                          return
+                        }
+
+                        event.preventDefault()
+                      }}
                       className={cn(
                         'rounded-[14px] px-3.5 py-2 text-sm font-medium text-slate-500 transition-colors hover:text-slate-900',
                         isActive && 'bg-white text-slate-900 shadow-sm',

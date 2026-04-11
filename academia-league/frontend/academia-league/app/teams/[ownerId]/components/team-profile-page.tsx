@@ -121,6 +121,7 @@ export function TeamProfilePage({
           leagueId={leagueId}
           teamId={teamId}
           canManage={false}
+          courseTags={liveLeague?.courseTags}
         />
       </div>
     </div>

@@ -134,6 +134,7 @@ export interface LeagueAssignment {
   id: string
   leagueId: string
   name: string
+  course: string | null
   component: string
   maxScore: number
   weight: number

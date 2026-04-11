@@ -122,12 +122,19 @@ async function fetchTopPerformers(teamId) {
 
 async function fetchPointsByCourse(teamId) {
   const result = await pool.query(
-    `SELECT COALESCE(p.course, 'General') AS course,
+    `SELECT COALESCE(primary_course.course_name, p.course, 'General') AS course,
             COALESCE(SUM(pt.points_earned), 0)::numeric AS points
        FROM points pt
        JOIN players p ON p.id = pt.player_id
+       LEFT JOIN LATERAL (
+         SELECT uc.course_name
+           FROM user_courses uc
+          WHERE uc.user_id = p.user_id
+          ORDER BY uc.created_at ASC, uc.id ASC
+          LIMIT 1
+       ) primary_course ON TRUE
       WHERE pt.team_id = $1
-      GROUP BY COALESCE(p.course, 'General')
+      GROUP BY COALESCE(primary_course.course_name, p.course, 'General')
       ORDER BY points DESC, course ASC`,
     [teamId]
   );

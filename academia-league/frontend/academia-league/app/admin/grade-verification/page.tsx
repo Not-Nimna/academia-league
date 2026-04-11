@@ -1,14 +1,24 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
+import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent } from "@/app/leagues/components/ui/card";
 import { Input } from "@/app/leagues/components/ui/input";
 import { Label } from "@/app/leagues/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/app/leagues/components/ui/select";
 import { ADMIN_API } from "@/lib/features/admin/api";
 import { useAdminVerification, useAdminWorkspace } from "@/lib/features/admin/hooks";
+import { normalizeCourseList } from "@/lib/features/courses/utils";
 import type { LeagueAssignment, VerificationQueueItem } from "@/lib/features/leagues/types";
 import { ReviewDialog, type ReviewState } from "./components/review-dialog";
 import { ReviewHistoryCard } from "./components/review-history-card";
@@ -17,6 +27,7 @@ import { VerificationSummary } from "./components/verification-summary";
 
 type GradingItemDraft = {
   name: string;
+  course: string;
   component: string;
   dueDate: string;
   maxScore: string;
@@ -25,11 +36,19 @@ type GradingItemDraft = {
 
 const initialGradingItemDraft: GradingItemDraft = {
   name: "",
+  course: "",
   component: "grading_item",
   dueDate: "",
   maxScore: "100",
   weight: "1",
 };
+
+function buildInitialGradingItemDraft(course: string): GradingItemDraft {
+  return {
+    ...initialGradingItemDraft,
+    course,
+  };
+}
 
 function formatGradingDate(value: string | null) {
   if (!value) return "No due date";
@@ -49,10 +68,15 @@ function formatGradingDate(value: string | null) {
 export default function GradingPage() {
   const { selectedLeague } = useAdminWorkspace();
   const leagueId = selectedLeague?.id;
+  const leagueCourses = useMemo(
+    () => normalizeCourseList(selectedLeague?.courseTags ?? []),
+    [selectedLeague?.courseTags],
+  );
   const { history, isLoading, queue, refreshVerification } = useAdminVerification(leagueId);
   const [gradingItems, setGradingItems] = useState<LeagueAssignment[]>([]);
   const [isAssignmentsLoading, setIsAssignmentsLoading] = useState(false);
   const [isCreatingItem, setIsCreatingItem] = useState(false);
+  const [deletingAssignmentId, setDeletingAssignmentId] = useState<string | null>(null);
   const [gradingItemDraft, setGradingItemDraft] = useState<GradingItemDraft>(initialGradingItemDraft);
   const [reviewState, setReviewState] = useState<ReviewState | null>(null);
   const [reviewNote, setReviewNote] = useState("");
@@ -98,6 +122,10 @@ export default function GradingPage() {
       cancelled = true;
     };
   }, [leagueId]);
+
+  useEffect(() => {
+    setGradingItemDraft(buildInitialGradingItemDraft(leagueCourses[0] ?? ""));
+  }, [leagueCourses, leagueId]);
 
   if (!selectedLeague) {
     return (
@@ -150,6 +178,7 @@ export default function GradingPage() {
     }
 
     const name = gradingItemDraft.name.trim();
+    const course = gradingItemDraft.course.trim();
     const component = gradingItemDraft.component.trim();
     const maxScore = Number(gradingItemDraft.maxScore);
     const weight = Number(gradingItemDraft.weight);
@@ -162,6 +191,11 @@ export default function GradingPage() {
 
     if (!component) {
       toast.error("Enter a component name");
+      return;
+    }
+
+    if (leagueCourses.length > 0 && !course) {
+      toast.error("Select a course for this grading item");
       return;
     }
 
@@ -180,6 +214,7 @@ export default function GradingPage() {
     try {
       const createdItem = await ADMIN_API.createLeagueAssignment(leagueId, {
         name,
+        course: course || null,
         component,
         maxScore,
         weight,
@@ -187,12 +222,35 @@ export default function GradingPage() {
       });
 
       setGradingItems((current) => [createdItem, ...current]);
-      setGradingItemDraft(initialGradingItemDraft);
+      setGradingItemDraft(buildInitialGradingItemDraft(leagueCourses[0] ?? ""));
       toast.success(`Created grading item ${createdItem.name}`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not create grading item");
     } finally {
       setIsCreatingItem(false);
+    }
+  };
+
+  const handleDeleteGradingItem = async (assignmentId: string, assignmentName: string) => {
+    if (!leagueId) {
+      return;
+    }
+
+    const confirmed = window.confirm(`Delete ${assignmentName}? This will also remove related submissions and points.`);
+    if (!confirmed) {
+      return;
+    }
+
+    setDeletingAssignmentId(assignmentId);
+
+    try {
+      await ADMIN_API.deleteLeagueAssignment(leagueId, assignmentId);
+      setGradingItems((current) => current.filter((item) => item.id !== assignmentId));
+      toast.success(`Deleted ${assignmentName}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not delete grading item");
+    } finally {
+      setDeletingAssignmentId(null);
     }
   };
 
@@ -241,6 +299,37 @@ export default function GradingPage() {
               </div>
 
               <div className="grid gap-4 md:grid-cols-2">
+                <div className="space-y-2 md:col-span-2">
+                  <Label htmlFor="grading-course">Course</Label>
+                  <Select
+                    value={gradingItemDraft.course}
+                    onValueChange={(value) =>
+                      setGradingItemDraft((current) => ({
+                        ...current,
+                        course: value,
+                      }))
+                    }
+                    disabled={leagueCourses.length === 0}
+                  >
+                    <SelectTrigger
+                      id="grading-course"
+                      className="h-11 rounded-[16px] border-[#e5ddcf] bg-white"
+                    >
+                      <SelectValue placeholder="Select a league course" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {leagueCourses.map((course) => (
+                        <SelectItem key={course} value={course}>
+                          {course}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {leagueCourses.length === 0 ? (
+                    <p className="text-xs text-slate-500">Add league courses in League Config before creating course-specific grading items.</p>
+                  ) : null}
+                </div>
+
                 <div className="space-y-2">
                   <Label htmlFor="grading-max-score">Max score</Label>
                   <Input
@@ -310,7 +399,25 @@ export default function GradingPage() {
                               Due {formatGradingDate(item.dueDate)} · Max {item.maxScore} · Weight {item.weight}
                             </p>
                           </div>
-                          <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">{item.component}</Badge>
+                          <div className="flex flex-col items-end gap-2">
+                            {item.course ? (
+                              <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100">
+                                {item.course}
+                              </Badge>
+                            ) : null}
+                            <Badge className="bg-sky-100 text-sky-700 hover:bg-sky-100">{item.component}</Badge>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              className="h-8 rounded-full border-rose-200 px-3 text-rose-700 hover:bg-rose-50 hover:text-rose-800"
+                              disabled={deletingAssignmentId === item.id}
+                              onClick={() => void handleDeleteGradingItem(item.id, item.name)}
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              {deletingAssignmentId === item.id ? 'Deleting...' : 'Delete'}
+                            </Button>
+                          </div>
                         </div>
                       </div>
                     ))}

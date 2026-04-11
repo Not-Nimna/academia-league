@@ -1,4 +1,4 @@
-'use client'
+"use client";
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -9,38 +9,12 @@ import { toast } from "sonner";
 import { Badge } from "@/app/leagues/components/ui/badge";
 import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/app/leagues/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/app/leagues/components/ui/dialog";
 import { Input } from "@/app/leagues/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/app/leagues/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/app/leagues/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/app/leagues/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/app/leagues/components/ui/table";
 import type { RosterMember } from "@/lib/features/leagues/types";
-import {
-  addRosterPlayer,
-  getRosterCandidatesForTeam,
-  getRosterDashboardForTeam,
-  getRosterForTeam,
-  removeRosterPlayer,
-} from "@/lib/features/roster/api";
+import { addRosterPlayer, getRosterCandidatesForTeam, getRosterDashboardForTeam, getRosterForTeam, removeRosterPlayer } from "@/lib/features/roster/api";
 import { LEAGUES_API } from "@/lib/features/leagues/api";
 import { PROFILE_ROUTES } from "@/lib/features/profile/constants";
 import type { DraftSettings } from "@/lib/features/leagues/types";
@@ -78,14 +52,13 @@ type RosterTabProps = {
   leagueId: string;
   teamId: string;
   canManage?: boolean;
+  courseTags?: string[];
 };
 
-export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps) {
+export function RosterTab({ leagueId, teamId, canManage = true, courseTags }: RosterTabProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const returnTo =
-    pathname +
-    (searchParams.toString() ? `?${searchParams.toString()}` : "");
+  const returnTo = pathname + (searchParams.toString() ? `?${searchParams.toString()}` : "");
   const [roster, setRoster] = useState<RosterMember[]>([]);
   const [dashboard, setDashboard] = useState<TeamRosterDashboard | null>(null);
   const [draftSettings, setDraftSettings] = useState<DraftSettings | null>(null);
@@ -111,6 +84,10 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
   const budgetRemaining = dashboard?.budgetRemaining ?? 0;
   const rosterIsFull = rosterLimit != null && roster.length >= rosterLimit;
   const canAddPlayer = canModifyRoster && !rosterIsFull;
+  const normalizedCourseTags = useMemo(
+    () => Array.from(new Set((courseTags ?? []).map((tag) => tag.trim()).filter(Boolean))),
+    [courseTags],
+  );
   const rosterDescription = isDraftSettingsLoading
     ? "Checking draft status..."
     : canModifyRoster
@@ -193,10 +170,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
     setAvailableCandidates([]);
     setHasLoadedCandidates(false);
 
-    void Promise.allSettled([
-      getRosterForTeam(teamId),
-      getRosterDashboardForTeam(teamId),
-    ])
+    void Promise.allSettled([getRosterForTeam(teamId), getRosterDashboardForTeam(teamId)])
       .then(([rosterResult, dashboardResult]) => {
         if (cancelled) {
           return;
@@ -207,22 +181,14 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
           setError(null);
         } else {
           setRoster([]);
-          setError(
-            rosterResult.reason instanceof Error
-              ? rosterResult.reason.message
-              : "Could not load team roster",
-          );
+          setError(rosterResult.reason instanceof Error ? rosterResult.reason.message : "Could not load team roster");
         }
 
         if (dashboardResult.status === "fulfilled") {
           setDashboard(dashboardResult.value);
           setSidebarError(null);
         } else {
-          setSidebarError(
-            dashboardResult.reason instanceof Error
-              ? dashboardResult.reason.message
-              : "Could not load team summary",
-          );
+          setSidebarError(dashboardResult.reason instanceof Error ? dashboardResult.reason.message : "Could not load team summary");
         }
       })
       .finally(() => {
@@ -286,12 +252,8 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
   const filteredCandidates = useMemo(() => {
     const query = findPlayerSearch.trim().toLowerCase();
     return availableCandidates.filter((candidate) => {
-      const matchesSearch =
-        !query ||
-        candidate.name.toLowerCase().includes(query) ||
-        candidate.major.toLowerCase().includes(query);
-      const matchesMajor =
-        majorFilter === "all" || candidate.major.toLowerCase() === majorFilter;
+      const matchesSearch = !query || candidate.name.toLowerCase().includes(query) || candidate.major.toLowerCase().includes(query);
+      const matchesMajor = majorFilter === "all" || candidate.major.toLowerCase() === majorFilter;
       const alreadyOnRoster = roster.some((member) => member.userId === candidate.id);
       return matchesSearch && matchesMajor && !alreadyOnRoster;
     });
@@ -300,10 +262,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
   const filteredRoster = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     const nextRoster = roster.filter((player) => {
-      const matchesSearch =
-        !query ||
-        player.user.displayName.toLowerCase().includes(query) ||
-        player.user.email.toLowerCase().includes(query);
+      const matchesSearch = !query || player.user.displayName.toLowerCase().includes(query) || player.user.email.toLowerCase().includes(query);
       const matchesStatus = statusFilter === "all" || player.status === statusFilter;
       return matchesSearch && matchesStatus;
     });
@@ -329,26 +288,15 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
           <CardHeader className="border-b border-slate-200/80 px-6 py-5">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">
-                  Team Roster
-                </CardTitle>
+                <CardTitle className="text-[1.35rem] tracking-[-0.03em] text-slate-900">Team Roster</CardTitle>
                 <p className="mt-1 text-sm text-slate-500">{rosterDescription}</p>
-                {canManage && !isDraftSettingsLoading && !canModifyRoster ? (
-                  <p className="mt-2 text-xs font-medium uppercase tracking-[0.18em] text-amber-600">
-                    Draft closed
-                  </p>
-                ) : null}
+                {canManage && !isDraftSettingsLoading && !canModifyRoster ? <p className="mt-2 text-xs font-medium uppercase tracking-[0.18em] text-amber-600">Draft closed</p> : null}
               </div>
 
               <div className="flex flex-wrap items-center gap-3">
                 <div className="relative min-w-[220px]">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={searchQuery}
-                    onChange={(event) => setSearchQuery(event.target.value)}
-                    placeholder="Search roster..."
-                    className="h-11 rounded-[16px] border-[#ddd5c6] bg-white pl-9 text-sm shadow-none"
-                  />
+                  <Input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search roster..." className="h-11 rounded-[16px] border-[#ddd5c6] bg-white pl-9 text-sm shadow-none" />
                 </div>
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
                   <SelectTrigger className="h-11 w-[150px] rounded-[16px] border-[#ddd5c6] bg-white text-sm shadow-none">
@@ -379,8 +327,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                     onClick={() => {
                       if (!canAddPlayer) return;
                       setShowAddDialog(true);
-                    }}
-                  >
+                    }}>
                     <UserPlus className="mr-2 h-4 w-4" />
                     {rosterIsFull ? "Roster Full" : "Add Player"}
                   </Button>
@@ -393,9 +340,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
               </div>
             ) : null}
             {canManage && !isDraftSettingsLoading && rosterIsFull ? (
-              <div className="mt-4 rounded-[16px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                Your roster has reached the maximum size of {rosterLimit}. Remove a player before adding another.
-              </div>
+              <div className="mt-4 rounded-[16px] border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">Your roster has reached the maximum size of {rosterLimit}. Remove a player before adding another.</div>
             ) : null}
           </CardHeader>
 
@@ -405,9 +350,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
             ) : error ? (
               <div className="px-6 py-10 text-sm text-rose-600">{error}</div>
             ) : filteredRoster.length === 0 ? (
-              <div className="px-6 py-10 text-sm text-slate-500">
-                No roster entries match the current search or filters.
-              </div>
+              <div className="px-6 py-10 text-sm text-slate-500">No roster entries match the current search or filters.</div>
             ) : (
               <Table>
                 <TableHeader>
@@ -419,9 +362,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                     <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Points</TableHead>
                     <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Grade Status</TableHead>
                     <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Last Update</TableHead>
-                    {canManage ? (
-                      <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Actions</TableHead>
-                    ) : null}
+                    {canManage ? <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Actions</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -437,8 +378,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                                 returnTo,
                               },
                             }}
-                            className="font-medium text-slate-900 transition-colors hover:text-sky-600"
-                          >
+                            className="font-medium text-slate-900 transition-colors hover:text-sky-600">
                             {player.user.displayName}
                           </Link>
                           <p className="text-sm text-slate-500">{player.user.email}</p>
@@ -465,8 +405,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                               if (!canModifyRoster) return;
                               setSelectedRosterMember(player);
                               setShowRemoveDialog(true);
-                            }}
-                          >
+                            }}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </TableCell>
@@ -483,9 +422,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
       <div className="space-y-6">
         <Card className="rounded-[28px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
           <CardHeader className="border-b border-slate-200/80 px-6 py-5">
-            <CardTitle className="text-[1.1rem] tracking-[-0.03em] text-slate-900">
-              Team Snapshot
-            </CardTitle>
+            <CardTitle className="text-[1.1rem] tracking-[-0.03em] text-slate-900">Team Overview</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 px-6 py-6 text-sm text-slate-700">
             {isSidebarLoading ? (
@@ -495,23 +432,44 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
             ) : (
               <>
                 <p>
-                  <span className="font-medium text-slate-900">Roster Size:</span>{" "}
-                  {dashboard
-                    ? `${dashboard.rosterSize}/${dashboard.rosterLimit || "?"}`
-                    : roster.length}
+                  <span className="font-medium text-slate-900">Roster Size:</span> {dashboard ? `${dashboard.rosterSize}/${dashboard.rosterLimit || "?"}` : roster.length}
                 </p>
-                <p><span className="font-medium text-slate-900">Budget Remaining:</span> {dashboard ? formatCurrency(dashboard.budgetRemaining) : "-"}</p>
+                <p>
+                  <span className="font-medium text-slate-900">Budget Remaining:</span> {dashboard ? formatCurrency(dashboard.budgetRemaining) : "-"}
+                </p>
+                <div className="space-y-2">
+                  <p className="font-medium text-slate-900">League Courses:</p>
+                  {courseTags === undefined ? (
+                    <p className="text-slate-500">Loading league courses...</p>
+                  ) : normalizedCourseTags.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {normalizedCourseTags.map((course) => (
+                        <Badge
+                          key={course}
+                          className="rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-sky-700 hover:bg-sky-50"
+                        >
+                          {course}
+                        </Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-slate-500">No league courses have been configured yet.</p>
+                  )}
+                </div>
                 {canManage ? (
                   <>
-                    <p><span className="font-medium text-slate-900">Best Performer:</span> {dashboard?.bestPerformer ?? "No roster activity yet"}</p>
-                    <p><span className="font-medium text-slate-900">Points This Week:</span> {dashboard ? dashboard.pointsThisWeek.toLocaleString() : "-"}</p>
+                    <p>
+                      <span className="font-medium text-slate-900">Best Performer:</span> {dashboard?.bestPerformer ?? "No roster activity yet"}
+                    </p>
+                    <p>
+                      <span className="font-medium text-slate-900">Points This Week:</span> {dashboard ? dashboard.pointsThisWeek.toLocaleString() : "-"}
+                    </p>
                   </>
                 ) : null}
               </>
             )}
           </CardContent>
         </Card>
-
       </div>
 
       {canManage ? (
@@ -519,20 +477,13 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
           <DialogContent className="max-w-2xl rounded-[28px] border-[#ddd5c6] bg-white p-0 shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)]">
             <DialogHeader className="border-b border-[#efe8db] px-6 py-5">
               <DialogTitle>Add player</DialogTitle>
-              <DialogDescription>
-                Find candidates and add them to your team workspace.
-              </DialogDescription>
+              <DialogDescription>Find candidates and add them to your team workspace.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4 px-6 py-5">
               <div className="grid gap-3 md:grid-cols-[1fr_180px]">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    value={findPlayerSearch}
-                    onChange={(event) => setFindPlayerSearch(event.target.value)}
-                    placeholder="Search players by name or major..."
-                    className="h-11 rounded-[14px] border-[#ddd5c6] bg-white pl-9 text-sm shadow-none"
-                  />
+                  <Input value={findPlayerSearch} onChange={(event) => setFindPlayerSearch(event.target.value)} placeholder="Search players by name or major..." className="h-11 rounded-[14px] border-[#ddd5c6] bg-white pl-9 text-sm shadow-none" />
                 </div>
                 <Select value={majorFilter} onValueChange={setMajorFilter}>
                   <SelectTrigger className="h-11 rounded-[14px] border-[#ddd5c6] bg-white text-sm shadow-none">
@@ -550,78 +501,52 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
               </div>
 
               <div className="max-h-[360px] space-y-3 overflow-y-auto pr-1">
-                {isCandidatesLoading ? (
-                  <div className="rounded-[18px] border border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-                    Loading available players...
-                  </div>
-                ) : null}
+                {isCandidatesLoading ? <div className="rounded-[18px] border border-slate-200 px-4 py-8 text-center text-sm text-slate-500">Loading available players...</div> : null}
                 {rosterIsFull ? (
-                  <div className="rounded-[18px] border border-rose-200 bg-rose-50 px-4 py-8 text-center text-sm text-rose-700">
-                    Roster is full. Remove a player before adding another.
-                  </div>
-                ) : filteredCandidates.map((candidate) => (
-                  <div
-                    key={candidate.id}
-                    className="flex items-center justify-between rounded-[18px] border border-slate-200 px-4 py-3"
-                  >
-                    <div>
-                      <p className="font-medium text-slate-900">{candidate.name}</p>
-                      {candidate.major ? (
-                        <p className="text-sm text-slate-500">{candidate.major}</p>
-                      ) : null}
-                    </div>
-                    <div className="flex items-center gap-4">
-                      <div className="text-right text-sm text-slate-500">
-                        {typeof candidate.gpa === "number" ? (
-                          <p>GPA {candidate.gpa.toFixed(2)}</p>
-                        ) : null}
-                        <p>{formatCurrency(candidate.worth)}</p>
-                        {candidate.worth > budgetRemaining ? (
-                          <p className="text-xs font-medium text-rose-600">
-                            Over budget by {formatCurrency(candidate.worth - budgetRemaining)}
-                          </p>
-                        ) : null}
+                  <div className="rounded-[18px] border border-rose-200 bg-rose-50 px-4 py-8 text-center text-sm text-rose-700">Roster is full. Remove a player before adding another.</div>
+                ) : (
+                  filteredCandidates.map((candidate) => (
+                    <div key={candidate.id} className="flex items-center justify-between rounded-[18px] border border-slate-200 px-4 py-3">
+                      <div>
+                        <p className="font-medium text-slate-900">{candidate.name}</p>
+                        {candidate.major ? <p className="text-sm text-slate-500">{candidate.major}</p> : null}
                       </div>
-                      <Button
-                        className="rounded-[14px] bg-[#458bd1] text-white hover:bg-[#3b7fbe]"
-                        disabled={isMutating || !canAddPlayer || candidate.worth > budgetRemaining}
-                        onClick={() => {
-                          if (!canAddPlayer) return;
-                          if (candidate.worth > budgetRemaining) return;
-                          setIsMutating(true)
-                          void addRosterPlayer(teamId, candidate.id)
-                            .then(() => Promise.all([
-                              loadRoster(),
-                              loadDashboard(),
-                              loadCandidates(),
-                            ]))
-                            .then(() => {
-                              toast.success(`${candidate.name} added to team`)
-                              setShowAddDialog(false)
-                            })
-                            .catch((err: unknown) => {
-                              toast.error(err instanceof Error ? err.message : "Could not add player")
-                            })
-                            .finally(() => {
-                              setIsMutating(false)
-                            })
-                        }}
-                      >
-                        <Plus className="mr-2 h-4 w-4" />
-                        Add
-                      </Button>
+                      <div className="flex items-center gap-4">
+                        <div className="text-right text-sm text-slate-500">
+                          {typeof candidate.gpa === "number" ? <p>GPA {candidate.gpa.toFixed(2)}</p> : null}
+                          <p>{formatCurrency(candidate.worth)}</p>
+                          {candidate.worth > budgetRemaining ? <p className="text-xs font-medium text-rose-600">Over budget by {formatCurrency(candidate.worth - budgetRemaining)}</p> : null}
+                        </div>
+                        <Button
+                          className="rounded-[14px] bg-[#458bd1] text-white hover:bg-[#3b7fbe]"
+                          disabled={isMutating || !canAddPlayer || candidate.worth > budgetRemaining}
+                          onClick={() => {
+                            if (!canAddPlayer) return;
+                            if (candidate.worth > budgetRemaining) return;
+                            setIsMutating(true);
+                            void addRosterPlayer(teamId, candidate.id)
+                              .then(() => Promise.all([loadRoster(), loadDashboard(), loadCandidates()]))
+                              .then(() => {
+                                toast.success(`${candidate.name} added to team`);
+                                setShowAddDialog(false);
+                              })
+                              .catch((err: unknown) => {
+                                toast.error(err instanceof Error ? err.message : "Could not add player");
+                              })
+                              .finally(() => {
+                                setIsMutating(false);
+                              });
+                          }}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          Add
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                ))}
-                {!isCandidatesLoading && filteredCandidates.length === 0 ? (
-                  <div className="rounded-[18px] border border-slate-200 px-4 py-8 text-center text-sm text-slate-500">
-                    No available players match the current search.
-                  </div>
-                ) : null}
+                  ))
+                )}
+                {!isCandidatesLoading && filteredCandidates.length === 0 ? <div className="rounded-[18px] border border-slate-200 px-4 py-8 text-center text-sm text-slate-500">No available players match the current search.</div> : null}
                 {!isCandidatesLoading && filteredCandidates.length > 0 && filteredCandidates.every((candidate) => candidate.worth > budgetRemaining) ? (
-                  <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-4 text-center text-sm text-amber-800">
-                    You do not have enough budget remaining for any available player.
-                  </div>
+                  <div className="rounded-[18px] border border-amber-200 bg-amber-50 px-4 py-4 text-center text-sm text-amber-800">You do not have enough budget remaining for any available player.</div>
                 ) : null}
               </div>
             </div>
@@ -639,9 +564,7 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
           <DialogContent className="max-w-md rounded-[28px] border-[#ddd5c6] bg-white p-0 shadow-[0_32px_90px_-42px_rgba(15,23,42,0.35)]">
             <DialogHeader className="border-b border-[#efe8db] px-6 py-5">
               <DialogTitle>Remove player</DialogTitle>
-              <DialogDescription>
-                {selectedRosterMember?.user.displayName ?? "This player"} will be removed from your current roster view.
-              </DialogDescription>
+              <DialogDescription>{selectedRosterMember?.user.displayName ?? "This player"} will be removed from your current roster view.</DialogDescription>
             </DialogHeader>
             <DialogFooter className="border-t border-[#efe8db] px-6 py-4">
               <Button variant="outline" className="h-11 rounded-[16px] px-5" onClick={() => setShowRemoveDialog(false)}>
@@ -653,26 +576,21 @@ export function RosterTab({ leagueId, teamId, canManage = true }: RosterTabProps
                 onClick={() => {
                   if (!canModifyRoster) return;
                   if (!selectedRosterMember) return;
-                  setIsMutating(true)
+                  setIsMutating(true);
                   void removeRosterPlayer(teamId, selectedRosterMember.id)
-                    .then(() => Promise.all([
-                      loadRoster(),
-                      loadDashboard(),
-                      loadCandidates(),
-                    ]))
+                    .then(() => Promise.all([loadRoster(), loadDashboard(), loadCandidates()]))
                     .then(() => {
-                      toast.success(`${selectedRosterMember.user.displayName} removed from team`)
-                      setShowRemoveDialog(false)
-                      setSelectedRosterMember(null)
+                      toast.success(`${selectedRosterMember.user.displayName} removed from team`);
+                      setShowRemoveDialog(false);
+                      setSelectedRosterMember(null);
                     })
                     .catch((err: unknown) => {
-                      toast.error(err instanceof Error ? err.message : "Could not remove player")
+                      toast.error(err instanceof Error ? err.message : "Could not remove player");
                     })
                     .finally(() => {
-                      setIsMutating(false)
-                    })
-                }}
-              >
+                      setIsMutating(false);
+                    });
+                }}>
                 Remove
               </Button>
             </DialogFooter>
