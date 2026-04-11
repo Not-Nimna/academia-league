@@ -50,6 +50,10 @@ function getRedirectForUser() {
   return "/home";
 }
 
+function isSessionInvalidStatus(status: number) {
+  return status === 401 || status === 403 || status === 404;
+}
+
 function normalizeCourseList(courses: string[]) {
   const seenCourses = new Set<string>();
   const nextCourses: string[] = [];
@@ -106,9 +110,9 @@ async function retryWithRefreshedSession<T>(request: () => Promise<Response>): P
   const initialResponse = await request();
   let payload = await parseJsonResponse<T>(initialResponse);
 
-  if (initialResponse.status === 401) {
+  if (isSessionInvalidStatus(initialResponse.status)) {
     const session = readLeaguesAuthSession();
-    if (session?.refreshToken) {
+    if (initialResponse.status === 401 && session?.refreshToken) {
       try {
         const refreshedSession = await refreshAuthSession(session.refreshToken);
         persistLeaguesSession({
@@ -120,6 +124,11 @@ async function retryWithRefreshedSession<T>(request: () => Promise<Response>): P
 
         const retryResponse = await request();
         payload = await parseJsonResponse<T>(retryResponse);
+
+        if (isSessionInvalidStatus(retryResponse.status)) {
+          clearLeaguesSession();
+          throw new Error("Your session expired. Please sign in again.");
+        }
 
         if (!retryResponse.ok) {
           throw new Error(payload.error || payload.message || "Request failed");
@@ -137,6 +146,11 @@ async function retryWithRefreshedSession<T>(request: () => Promise<Response>): P
   }
 
   if (!initialResponse.ok) {
+    if (isSessionInvalidStatus(initialResponse.status)) {
+      clearLeaguesSession();
+      throw new Error("Your session expired. Please sign in again.");
+    }
+
     throw new Error(payload.error || payload.message || "Request failed");
   }
 

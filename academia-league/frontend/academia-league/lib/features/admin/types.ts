@@ -18,8 +18,10 @@ export interface AdminWorkspaceContextValue {
   leagues: League[]
   selectedLeagueId: string
   selectedLeague: League | null
+  hasUnsavedChanges: boolean
   setSelectedLeagueId: (leagueId: string) => void
   selectLeague: (leagueId: string) => void
+  setHasUnsavedChanges: (hasUnsavedChanges: boolean) => void
   createLeague: (draft: Partial<League>) => Promise<League | null>
   updateLeague: (leagueId: string, draft: Partial<League>) => Promise<League | null>
   replaceLeague: (league: League) => void

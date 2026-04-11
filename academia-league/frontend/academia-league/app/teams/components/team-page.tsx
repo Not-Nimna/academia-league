@@ -105,6 +105,7 @@ export function TeamPage() {
                   leagueId={currentLeague.id}
                   teamId={String(currentTeam.id)}
                   canManage
+                  courseTags={currentLeague.courseTags}
                 />
               ) : tab.id === 'submissions' ? (
                 <GradeSubmissionsTab

@@ -49,6 +49,9 @@ async function fetchPlayer(teamId, playerId) {
 }
 
 function mapPlayer(row, teamId) {
+  const worth = Math.max(0, Number(row.latest_worth || row.valuation || 0));
+  const points = Math.max(0, Number(row.total_points || 0));
+
   return {
     id: String(row.player_id),
     userId: String(row.user_id),
@@ -56,8 +59,8 @@ function mapPlayer(row, teamId) {
     leagueId: String(row.league_id),
     status: 'active',
     courseLoad: 0,
-    worth: Number(row.latest_worth || row.valuation || 0),
-    points: Number(row.total_points || 0),
+    worth,
+    points,
     lastUpdate: null,
     gradeStatus: Number(row.pending_items || 0) > 0 ? 'pending' : 'approved',
     user: {
@@ -71,6 +74,10 @@ function mapPlayer(row, teamId) {
       role: row.role === 'league_admin' ? 'admin' : 'participant',
     },
   };
+}
+
+function clampNonNegative(value) {
+  return Math.max(0, Number(value || 0));
 }
 
 // GET /api/v1/teams/:teamId/players/:playerId
@@ -115,7 +122,7 @@ router.get('/:playerId/recent-changes', verifyToken, async (req, res) => {
         id: `${req.params.playerId}-change-${index + 1}`,
         title: row.title || 'Worth update',
         dateLabel: row.scored_at ? String(row.scored_at).slice(5, 10) : '',
-        worthImpact: Number(row.net_worth || 0) - Number(row.previous_worth || 0),
+        worthImpact: clampNonNegative(row.net_worth) - clampNonNegative(row.previous_worth),
       })),
     });
   } catch (err) {
@@ -161,8 +168,8 @@ router.get('/:playerId/assessments', verifyToken, async (req, res) => {
         type: row.type || 'Assessment',
         assessment: row.assessment || 'Assessment',
         grade: row.grade,
-        points: Number(row.points || 0),
-        worthImpact: Number(row.worth_impact || 0),
+        points: Math.max(0, Number(row.points || 0)),
+        worthImpact: Math.max(0, Number(row.worth_impact || 0)),
         evidence: row.evidence || '-',
         status: row.status || 'pending',
       })),

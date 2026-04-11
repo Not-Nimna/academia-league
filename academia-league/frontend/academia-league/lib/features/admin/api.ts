@@ -19,11 +19,12 @@ function normalizeLeagueDraft(draft: Partial<League>): Partial<League> {
       draft.scoringModel === 'points_based' || draft.scoringModel === 'custom'
         ? draft.scoringModel
         : 'weighted_average',
+    maxRosterSize: Number(draft.maxRosterSize ?? 5),
     seasonStart: draft.seasonStart ? String(draft.seasonStart) : '',
     seasonEnd: draft.seasonEnd ? String(draft.seasonEnd) : '',
     courseTags: Array.isArray(draft.courseTags)
       ? draft.courseTags.map((course) => String(course)).filter(Boolean)
-      : [],
+      : undefined,
   }
 }
 
@@ -67,12 +68,15 @@ export const ADMIN_API = {
     leagueId: string,
     input: {
       name: string
+      course?: string | null
       component: string
       maxScore: number
       weight: number
       dueDate?: string | null
     },
   ) => LEAGUES_API.createLeagueAssignment(leagueId, input),
+  deleteLeagueAssignment: (leagueId: string, assignmentId: string) =>
+    LEAGUES_API.deleteLeagueAssignment(leagueId, assignmentId),
   updateDraftSettings: (
     leagueId: string,
     input: {

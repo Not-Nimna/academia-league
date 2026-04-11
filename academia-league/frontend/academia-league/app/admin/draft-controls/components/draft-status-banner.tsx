@@ -1,6 +1,6 @@
 'use client'
 
-import { Clock3, Lock, Pause, Play } from 'lucide-react'
+import { Lock, Pause, Play } from 'lucide-react'
 
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import type { DraftSettings } from '@/lib/features/leagues/types'
@@ -9,44 +9,20 @@ interface DraftStatusBannerProps {
   draftSettings: DraftSettings | null
 }
 
-function formatScheduledFor(value?: string) {
-  if (!value) return 'Schedule a draft to open league picks.'
-
-  const date = new Date(value)
-
-  if (Number.isNaN(date.getTime())) {
-    return value
-  }
-
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  })
-}
-
 export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
-  const status = draftSettings?.status ?? 'scheduled'
+  const status = draftSettings?.status ?? 'paused'
 
   const tone = {
-    icon: 'bg-amber-100 text-amber-600',
-    badge: 'bg-amber-100 text-amber-700',
-    title: 'Draft Status: Scheduled',
+    icon: 'bg-slate-100 text-slate-600',
+    badge: 'bg-slate-100 text-slate-700',
+    title: 'Draft Status: Closed',
   }
 
   if (status === 'in_progress') {
     tone.icon = 'bg-emerald-100 text-emerald-600'
     tone.badge = 'bg-emerald-100 text-emerald-700'
     tone.title = 'Draft Status: Open'
-  } else if (status === 'paused') {
-    tone.icon = 'bg-sky-100 text-sky-600'
-    tone.badge = 'bg-sky-100 text-sky-700'
-    tone.title = 'Draft Status: Closed'
-  } else if (status === 'completed') {
-    tone.icon = 'bg-slate-100 text-slate-600'
-    tone.badge = 'bg-slate-100 text-slate-700'
+  } else if (status === 'paused' || status === 'completed' || status === 'scheduled') {
     tone.title = 'Draft Status: Closed'
   }
 
@@ -55,9 +31,9 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
       ? Play
       : status === 'paused'
         ? Pause
-        : status === 'completed'
+        : status === 'completed' || status === 'scheduled'
           ? Lock
-          : Clock3
+          : Lock
 
   return (
     <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
@@ -70,22 +46,12 @@ export function DraftStatusBanner({ draftSettings }: DraftStatusBannerProps) {
             <h2 className="text-lg font-semibold tracking-tight text-slate-900">
               {tone.title}
             </h2>
-            <p className="text-sm text-slate-500">
-              {status === 'completed'
-                ? 'All league selections are locked and ready for scoring.'
-                : `Scheduled for ${formatScheduledFor(draftSettings?.scheduledFor)}`}
-            </p>
+            <p className="text-sm text-slate-500">Drafts are not open right now.</p>
           </div>
         </div>
 
         <span className={`w-fit rounded-full px-3 py-1 text-xs font-semibold ${tone.badge}`}>
-          {status === 'completed'
-            ? 'Closed'
-            : status === 'in_progress'
-              ? 'Open'
-              : status === 'paused'
-                ? 'Closed'
-                : 'Upcoming'}
+          {status === 'in_progress' ? 'Open' : 'Closed'}
         </span>
       </CardContent>
     </Card>

@@ -69,6 +69,10 @@ function toggleFilterValue(currentValues: string[], value: string) {
     : [...currentValues, value]
 }
 
+function isLeagueAlreadyJoined(league: { myStatus?: string | null }) {
+  return league.myStatus === 'active'
+}
+
 export function useLeaguesBrowseState(): LeaguesBrowseState {
   const [isLoading, setIsLoading] = useState(true)
   const [filters, setFilters] = useState<LeagueFilterState>(DEFAULT_FILTERS)
@@ -109,6 +113,10 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     const searchTerm = filters.search.trim().toLowerCase()
 
     return leagues.filter((league) => {
+      if (isLeagueAlreadyJoined(league)) {
+        return false
+      }
+
       const matchesSearch =
         searchTerm.length === 0 ||
         league.name.toLowerCase().includes(searchTerm) ||
@@ -137,6 +145,10 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     const tagSet = new Set<string>()
 
     for (const league of leagues) {
+      if (isLeagueAlreadyJoined(league)) {
+        continue
+      }
+
       for (const courseTag of league.courseTags) {
         const normalizedTag = courseTag.trim()
         if (normalizedTag) {
@@ -148,9 +160,27 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     return Array.from(tagSet).sort((left, right) => left.localeCompare(right))
   }, [leagues])
 
+  const availableSemesters = useMemo(() => {
+    const semesterSet = new Set<string>()
+
+    for (const league of leagues) {
+      if (isLeagueAlreadyJoined(league)) {
+        continue
+      }
+
+      const semester = league.semester.trim()
+      if (semester) {
+        semesterSet.add(semester)
+      }
+    }
+
+    return Array.from(semesterSet).sort((left, right) => right.localeCompare(left))
+  }, [leagues])
+
   return {
     isLoading,
     availableCourseTags,
+    availableSemesters,
     filters,
     leagues: filteredLeagues,
     pendingInvites,

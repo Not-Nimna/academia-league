@@ -168,11 +168,12 @@ async function fetchSubmission(submissionId, leagueId, db = pool) {
             a.component AS assignment_component,
             a.weight AS assignment_weight,
             p.user_id AS player_user_id,
-            p.course AS course_code,
+            COALESCE(a.course_tag, p.course) AS course_code,
             p.display_name AS player_display_name,
             p.valuation AS player_valuation,
             submitter.display_name AS submitter_name,
             reviewer.display_name AS reviewer_name,
+            pts.team_id,
             pts.points_earned,
             pts.net_worth,
             LAG(pts.points_earned) OVER (
@@ -232,7 +233,7 @@ async function fetchSubmissionRequestsForUser(leagueId, userId, db = pool) {
             a.max_score,
             a.weight,
             a.due_date,
-            p.course AS course_code,
+            COALESCE(a.course_tag, p.course) AS course_code,
             s.id AS submission_id,
             s.status,
             s.raw_score,
@@ -367,8 +368,8 @@ async function recalculatePlayerTotals(client, playerId) {
     [playerId]
   );
 
-  const totalPoints = Number(totalResult.rows[0]?.total_points || 0);
-  const valuation = 100 + totalPoints;
+  const totalPoints = Math.max(0, Number(totalResult.rows[0]?.total_points || 0));
+  const valuation = Math.max(0, 100 + totalPoints);
 
   await client.query(
     `UPDATE players
@@ -381,6 +382,65 @@ async function recalculatePlayerTotals(client, playerId) {
   return { totalPoints, valuation };
 }
 
+async function resolvePlayerTeamAtTime(client, playerId, occurredAt) {
+  const timestamp =
+    occurredAt instanceof Date
+      ? occurredAt.toISOString()
+      : occurredAt
+        ? String(occurredAt)
+        : new Date().toISOString();
+
+  const result = await client.query(
+    `SELECT tp.team_id
+       FROM team_picks tp
+      WHERE tp.player_id = $1
+        AND tp.drafted_at <= $2
+        AND (tp.released_at IS NULL OR tp.released_at > $2)
+      ORDER BY tp.drafted_at DESC, tp.id DESC
+      LIMIT 1`,
+    [playerId, timestamp]
+  );
+
+  if (result.rows[0]?.team_id) {
+    return Number(result.rows[0].team_id);
+  }
+
+  const fallbackResult = await client.query(
+    `SELECT team_id
+       FROM team_picks
+      WHERE player_id = $1
+        AND released_at IS NULL
+      ORDER BY drafted_at DESC, id DESC
+      LIMIT 1`,
+    [playerId]
+  );
+
+  return fallbackResult.rows[0]?.team_id ? Number(fallbackResult.rows[0].team_id) : null;
+}
+
+async function canTeamViewSubmissionAtTime(client, teamId, submission) {
+  if (Number(submission.team_id || 0) === Number(teamId || 0)) {
+    return true;
+  }
+
+  if (!submission.submitted_at) {
+    return false;
+  }
+
+  const result = await client.query(
+    `SELECT 1
+       FROM team_picks tp
+      WHERE tp.team_id = $1
+        AND tp.player_id = $2
+        AND tp.drafted_at <= $3
+        AND (tp.released_at IS NULL OR tp.released_at > $3)
+      LIMIT 1`,
+    [teamId, submission.player_id, submission.submitted_at]
+  );
+
+  return result.rows.length > 0;
+}
+
 async function applyApprovedSubmissionScore(client, submission) {
   const grade = deriveGrade(submission.raw_score);
   const { pointsPerGrade, weight } = await getScoringContext(
@@ -389,19 +449,21 @@ async function applyApprovedSubmissionScore(client, submission) {
     submission.assignment_component,
     submission.assignment_weight
   );
+  const teamId = await resolvePlayerTeamAtTime(client, submission.player_id, submission.reviewed_at || new Date());
 
   const baseScore = Number(pointsPerGrade?.[grade] ?? 0);
-  const weightedPoints = roundToNearestFive(baseScore * weight);
+  const weightedPoints = Math.max(0, roundToNearestFive(baseScore * weight));
 
   await client.query(
-    `INSERT INTO points (player_id, assignment_id, raw_score, net_worth, points_earned)
-     VALUES ($1, $2, $3, 0, $4)
+    `INSERT INTO points (team_id, player_id, assignment_id, raw_score, net_worth, points_earned, scored_at)
+     VALUES ($1, $2, $3, $4, 0, $5, COALESCE($6::timestamptz, NOW()))
      ON CONFLICT (player_id, assignment_id)
      DO UPDATE SET
+       team_id = EXCLUDED.team_id,
        raw_score = EXCLUDED.raw_score,
        points_earned = EXCLUDED.points_earned,
-       scored_at = NOW()`,
-    [submission.player_id, submission.assignment_id, submission.raw_score, weightedPoints]
+       scored_at = EXCLUDED.scored_at`,
+    [teamId, submission.player_id, submission.assignment_id, submission.raw_score, weightedPoints, submission.reviewed_at || null]
   );
 
   const { valuation } = await recalculatePlayerTotals(client, submission.player_id);
@@ -411,7 +473,7 @@ async function applyApprovedSubmissionScore(client, submission) {
         SET net_worth = $1
       WHERE player_id = $2
         AND assignment_id = $3`,
-    [valuation, submission.player_id, submission.assignment_id]
+    [Math.max(0, valuation), submission.player_id, submission.assignment_id]
   );
 }
 
@@ -476,11 +538,25 @@ router.get('/', verifyToken, async (req, res) => {
 
     if (scope.team) {
       values.push(scope.team.id);
-      whereSql += ` AND EXISTS (
-        SELECT 1
-          FROM team_picks tp
-         WHERE tp.team_id = $${values.length}
-           AND tp.player_id = s.player_id
+      whereSql += ` AND (
+        EXISTS (
+          SELECT 1
+            FROM points pt
+           WHERE pt.team_id = $${values.length}
+             AND pt.player_id = s.player_id
+             AND pt.assignment_id = s.assignment_id
+        )
+        OR (
+          s.status IN ('pending', 'rejected')
+          AND EXISTS (
+            SELECT 1
+              FROM team_picks tp
+             WHERE tp.team_id = $${values.length}
+               AND tp.player_id = s.player_id
+               AND tp.drafted_at <= s.submitted_at
+               AND (tp.released_at IS NULL OR tp.released_at > s.submitted_at)
+          )
+        )
       )`;
     }
 
@@ -812,15 +888,8 @@ router.get('/:submissionId/evidence', verifyToken, async (req, res) => {
     }
 
     if (scope.team) {
-      const teamSubmissionResult = await pool.query(
-        `SELECT 1
-           FROM team_picks
-          WHERE team_id = $1
-            AND player_id = $2`,
-        [scope.team.id, submission.player_id]
-      );
-
-      if (teamSubmissionResult.rows.length === 0) {
+      const teamSubmissionVisible = await canTeamViewSubmissionAtTime(pool, scope.team.id, submission);
+      if (!teamSubmissionVisible) {
         return res.status(404).json({ error: 'Evidence not found' });
       }
     }
@@ -871,15 +940,8 @@ router.get('/:submissionId', verifyToken, async (req, res) => {
     if (!submission) return res.status(404).json({ error: 'Submission not found' });
 
     if (scope.team) {
-      const teamSubmissionResult = await pool.query(
-        `SELECT 1
-           FROM team_picks
-          WHERE team_id = $1
-            AND player_id = $2`,
-        [scope.team.id, submission.player_id]
-      );
-
-      if (teamSubmissionResult.rows.length === 0) {
+      const teamSubmissionVisible = await canTeamViewSubmissionAtTime(pool, scope.team.id, submission);
+      if (!teamSubmissionVisible) {
         return res.status(404).json({ error: 'Submission not found' });
       }
     }

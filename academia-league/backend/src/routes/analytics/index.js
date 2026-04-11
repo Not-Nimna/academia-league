@@ -85,14 +85,22 @@ router.get('/dashboard', verifyToken, async (req, res) => {
 
       pool.query(
         `SELECT t.id, t.name, u.display_name as owner_name,
-                COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
-                COUNT(DISTINCT tp.player_id) as player_count
+                COALESCE(team_points.total_points, 0)::numeric as total_points,
+                COALESCE(active_roster.player_count, 0)::integer as player_count
          FROM teams t
          JOIN users u ON u.id = t.owner_id
-         LEFT JOIN team_picks tp ON tp.team_id = t.id
-         LEFT JOIN points p ON p.player_id = tp.player_id
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+             FROM points p
+            WHERE p.team_id = t.id
+         ) team_points ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT tp.player_id) AS player_count
+             FROM team_picks tp
+            WHERE tp.team_id = t.id
+              AND tp.released_at IS NULL
+         ) active_roster ON TRUE
          WHERE t.league_id = $1
-         GROUP BY t.id, t.name, u.display_name
          ORDER BY total_points DESC
          LIMIT 5`,
         [leagueId]
@@ -118,12 +126,21 @@ router.get('/dashboard', verifyToken, async (req, res) => {
 
       pool.query(
         `SELECT t.id, t.name, t.budget_remaining,
-                COALESCE(SUM(p.points_earned), 0)::numeric as total_points
+                COALESCE(team_points.total_points, 0)::numeric as total_points,
+                COALESCE(active_roster.player_count, 0)::integer as player_count
          FROM teams t
-         LEFT JOIN team_picks tp ON tp.team_id = t.id
-         LEFT JOIN points p ON p.player_id = tp.player_id
-         WHERE t.league_id = $1 AND t.owner_id = $2
-         GROUP BY t.id, t.name, t.budget_remaining`,
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+             FROM points p
+            WHERE p.team_id = t.id
+         ) team_points ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT tp.player_id) AS player_count
+             FROM team_picks tp
+            WHERE tp.team_id = t.id
+              AND tp.released_at IS NULL
+         ) active_roster ON TRUE
+         WHERE t.league_id = $1 AND t.owner_id = $2`,
         [leagueId, req.user.id]
       ),
     ]);
@@ -156,15 +173,23 @@ router.get('/leaderboard', verifyToken, async (req, res) => {
     const result = await pool.query(
       `SELECT t.id, t.name, t.budget_remaining,
               u.id as owner_id, u.display_name as owner_name,
-              COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
-              COUNT(DISTINCT tp.player_id) as player_count,
-              RANK() OVER (ORDER BY COALESCE(SUM(p.points_earned), 0) DESC) as rank
+              COALESCE(team_points.total_points, 0)::numeric as total_points,
+              COALESCE(active_roster.player_count, 0)::integer as player_count,
+              RANK() OVER (ORDER BY COALESCE(team_points.total_points, 0) DESC) as rank
        FROM teams t
        JOIN users u ON u.id = t.owner_id
-       LEFT JOIN team_picks tp ON tp.team_id = t.id
-       LEFT JOIN points p ON p.player_id = tp.player_id
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+           FROM points p
+          WHERE p.team_id = t.id
+       ) team_points ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(DISTINCT tp.player_id) AS player_count
+           FROM team_picks tp
+          WHERE tp.team_id = t.id
+            AND tp.released_at IS NULL
+       ) active_roster ON TRUE
        WHERE t.league_id = $1
-       GROUP BY t.id, t.name, t.budget_remaining, u.id, u.display_name
        ORDER BY total_points DESC`,
       [leagueId]
     );
@@ -196,8 +221,7 @@ router.get('/analytics/points-over-time', verifyToken, async (req, res) => {
               SUM(p.points_earned)::numeric as points_in_period
        FROM points p
        JOIN players pl ON pl.id = p.player_id
-       JOIN team_picks tp ON tp.player_id = p.player_id
-       JOIN teams t ON t.id = tp.team_id
+       JOIN teams t ON t.id = p.team_id
        WHERE pl.league_id = $2
        GROUP BY t.id, t.name, DATE_TRUNC($1, p.scored_at)
        ORDER BY period ASC, t.id`,
@@ -245,7 +269,9 @@ router.get('/analytics/team-value-over-time', verifyToken, async (req, res) => {
               COALESCE(SUM(tp.cost_at_draft), 0)::numeric as draft_value,
               MIN(tp.drafted_at) as drafted_at
        FROM teams t
-       LEFT JOIN team_picks tp ON tp.team_id = t.id
+       LEFT JOIN team_picks tp
+         ON tp.team_id = t.id
+        AND tp.released_at IS NULL
        WHERE t.league_id = $1
        GROUP BY t.id, t.name`,
       [leagueId]
@@ -258,8 +284,7 @@ router.get('/analytics/team-value-over-time', verifyToken, async (req, res) => {
               SUM(p.net_worth)::numeric as player_value_sum
        FROM points p
        JOIN players pl ON pl.id = p.player_id
-       JOIN team_picks tp ON tp.player_id = p.player_id
-       JOIN teams t ON t.id = tp.team_id
+       JOIN teams t ON t.id = p.team_id
        WHERE pl.league_id = $2 AND p.net_worth IS NOT NULL
        GROUP BY t.id, t.name, DATE_TRUNC($1, p.scored_at)
        ORDER BY period ASC, t.id`,
@@ -302,17 +327,28 @@ router.get('/analytics/comparison', verifyToken, async (req, res) => {
     const result = await pool.query(
       `SELECT t.id, t.name, t.budget_remaining,
               u.display_name as owner_name,
-              COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
-              COUNT(DISTINCT tp.player_id) as player_count,
-              COALESCE(MAX(p.points_earned), 0)::numeric as best_single_score,
-              COALESCE(AVG(p.points_earned), 0)::numeric as avg_points_per_score,
-              COUNT(DISTINCT p.assignment_id) as scored_assignments
+              COALESCE(team_points.total_points, 0)::numeric as total_points,
+              COALESCE(active_roster.player_count, 0)::integer as player_count,
+              COALESCE(team_points.best_single_score, 0)::numeric as best_single_score,
+              COALESCE(team_points.avg_points_per_score, 0)::numeric as avg_points_per_score,
+              COALESCE(team_points.scored_assignments, 0)::integer as scored_assignments
        FROM teams t
        JOIN users u ON u.id = t.owner_id
-       LEFT JOIN team_picks tp ON tp.team_id = t.id
-       LEFT JOIN points p ON p.player_id = tp.player_id
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points,
+                COALESCE(MAX(points_earned), 0)::numeric AS best_single_score,
+                COALESCE(AVG(points_earned), 0)::numeric AS avg_points_per_score,
+                COUNT(DISTINCT assignment_id) AS scored_assignments
+           FROM points p
+          WHERE p.team_id = t.id
+       ) team_points ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(DISTINCT tp.player_id) AS player_count
+           FROM team_picks tp
+          WHERE tp.team_id = t.id
+            AND tp.released_at IS NULL
+       ) active_roster ON TRUE
        WHERE t.league_id = $1 ${teamFilter}
-       GROUP BY t.id, t.name, t.budget_remaining, u.display_name
        ORDER BY total_points DESC`,
       params
     );
@@ -347,8 +383,7 @@ router.get('/analytics/projections', verifyToken, async (req, res) => {
               MAX(p.scored_at) as last_scored,
               COUNT(DISTINCT DATE_TRUNC('day', p.scored_at)) as active_days
        FROM teams t
-       LEFT JOIN team_picks tp ON tp.team_id = t.id
-       LEFT JOIN points p ON p.player_id = tp.player_id
+       LEFT JOIN points p ON p.team_id = t.id
        WHERE t.league_id = $1
        GROUP BY t.id, t.name`,
       [leagueId]

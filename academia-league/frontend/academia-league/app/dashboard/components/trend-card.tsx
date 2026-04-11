@@ -41,8 +41,6 @@ function buildSvg(points: TrendPoint[], w: number, h: number) {
   return { linePts, area, ticks, x, y, points };
 }
 
-const GRAD_ID_COUNTER = { n: 0 };
-
 export function TrendCard({
   title,
   points,
@@ -61,9 +59,6 @@ export function TrendCard({
           <TrendingUp className="h-4 w-4 text-sky-500" />
           <p className="text-[0.95rem] font-semibold text-slate-800">{title}</p>
         </div>
-        <button type="button" className="text-sm font-medium text-sky-600 hover:text-sky-700">
-          Details &rsaquo;
-        </button>
       </div>
 
       {/* Chart */}

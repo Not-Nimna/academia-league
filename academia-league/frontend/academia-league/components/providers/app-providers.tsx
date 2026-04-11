@@ -4,9 +4,11 @@ import { usePathname } from "next/navigation";
 import { Toaster } from "sonner";
 import { NotificationInboxProvider } from "@/components/notifications/notification-inbox-provider";
 import { AppHeader } from "@/components/layout/app-header";
+import { useSessionRecoveryGuard } from "@/lib/features/auth/hooks";
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  useSessionRecoveryGuard();
   const hideHeader =
     pathname === "/" ||
     pathname === "/landing";

@@ -17,6 +17,12 @@ function isExternalEvidenceUrl(evidenceUrl) {
   return rawValue.startsWith('http://') || rawValue.startsWith('https://') || rawValue.startsWith('data:');
 }
 
+function clampNonNegative(value) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 0;
+  return Math.max(0, parsed);
+}
+
 function buildEvidenceAccessUrl(row) {
   if (!row.evidence_url) {
     return '';
@@ -53,24 +59,24 @@ function mapSubmissionRow(row) {
   const pointsEarned =
     row.points_earned === null || row.points_earned === undefined
       ? null
-      : Number(row.points_earned);
+      : clampNonNegative(row.points_earned);
   const previousPointsEarned =
     row.previous_points_earned === null || row.previous_points_earned === undefined
       ? null
-      : Number(row.previous_points_earned);
+      : clampNonNegative(row.previous_points_earned);
   const netWorthAfter =
     row.net_worth === null || row.net_worth === undefined
       ? null
-      : Number(row.net_worth);
+      : clampNonNegative(row.net_worth);
   const previousNetWorth =
     row.previous_net_worth === null || row.previous_net_worth === undefined
       ? null
-      : Number(row.previous_net_worth);
+      : clampNonNegative(row.previous_net_worth);
   const netWorthBefore =
     previousNetWorth === null
       ? (row.player_valuation === null || row.player_valuation === undefined
         ? null
-        : Number(row.player_valuation))
+        : clampNonNegative(row.player_valuation))
       : previousNetWorth;
 
   return {
@@ -112,12 +118,13 @@ const SUBMISSION_LIST_SELECT = `SELECT s.*,
             a.component AS assignment_component,
             a.weight AS assignment_weight,
             p.user_id AS player_user_id,
-            p.course AS course_code,
+            COALESCE(a.course_tag, p.course) AS course_code,
             p.display_name AS player_display_name,
             p.valuation AS player_valuation,
             submitter.display_name AS submitter_name,
             reviewer.display_name AS reviewer_name,
             lg.name AS league_name,
+            pts.team_id,
             pts.points_earned,
             pts.net_worth,
             LAG(pts.points_earned) OVER (

@@ -252,6 +252,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
 
   const memberCount = Number(rawLeague.member_count ?? rawLeague.currentParticipants ?? 0)
   const maxTeams = Number(rawLeague.max_teams ?? rawLeague.maxParticipants ?? 20)
+  const maxRosterSize = Number(rawLeague.max_roster_size ?? rawLeague.maxRosterSize ?? 5)
   const teamCount = Number(rawLeague.team_count ?? 0)
   const budgetLimit = Number(rawLeague.budget_limit ?? rawLeague.teamBudgetCap ?? 1000)
 
@@ -261,6 +262,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     description: String(rawLeague.description ?? ''),
     visibility,
     maxParticipants: maxTeams,
+    maxRosterSize: Number.isNaN(maxRosterSize) ? 5 : maxRosterSize,
     currentParticipants: Number.isNaN(memberCount) ? 0 : memberCount,
     currentTeams: Number.isNaN(teamCount) ? 0 : teamCount,
     seasonStart: startDate,
@@ -404,6 +406,14 @@ function mapLeagueAssignment(rawAssignment: Partial<JsonRecord>): LeagueAssignme
     id: String(rawAssignment.id ?? ''),
     leagueId: String(rawAssignment.league_id ?? rawAssignment.leagueId ?? ''),
     name: String(rawAssignment.name ?? ''),
+    course:
+      typeof rawAssignment.course === 'string'
+        ? rawAssignment.course
+        : typeof rawAssignment.course_tag === 'string'
+          ? rawAssignment.course_tag
+          : typeof rawAssignment.courseTag === 'string'
+            ? rawAssignment.courseTag
+            : null,
     component: String(rawAssignment.component ?? ''),
     maxScore: Number(rawAssignment.max_score ?? rawAssignment.maxScore ?? 100),
     weight: Number(rawAssignment.weight ?? 1),
@@ -860,6 +870,7 @@ export const LEAGUES_API = {
         name: input.name,
         description: input.description,
         max_teams: input.maxParticipants,
+        max_roster_size: input.maxRosterSize,
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
@@ -879,6 +890,7 @@ export const LEAGUES_API = {
         name: input.name,
         description: input.description,
         max_teams: input.maxParticipants,
+        max_roster_size: input.maxRosterSize,
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
@@ -1100,6 +1112,7 @@ export const LEAGUES_API = {
     leagueId: string,
     input: {
       name: string
+      course?: string | null
       component: string
       maxScore: number
       weight: number
@@ -1112,6 +1125,7 @@ export const LEAGUES_API = {
         method: 'POST',
         body: JSON.stringify({
           name: input.name,
+          course: input.course,
           component: input.component,
           maxScore: input.maxScore,
           weight: input.weight,
@@ -1121,6 +1135,16 @@ export const LEAGUES_API = {
     )
 
     return mapLeagueAssignment(payload.assignment)
+  },
+
+  async deleteLeagueAssignment(leagueId: string, assignmentId: string) {
+    return apiFetch<{ message: string }>(
+      `/api/v1/leagues/${leagueId}/assignments/${assignmentId}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({}),
+      },
+    )
   },
 
   async updateDraftSettings(

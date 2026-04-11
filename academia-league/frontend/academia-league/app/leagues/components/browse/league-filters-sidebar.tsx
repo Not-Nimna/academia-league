@@ -1,10 +1,6 @@
 import { Button } from "@/app/leagues/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/app/leagues/components/ui/card";
-import {
-  LEAGUE_COURSE_TAGS,
-  LEAGUE_SEMESTERS,
-  type LeagueFilterState,
-} from "@/lib/features/leagues";
+import type { LeagueFilterState } from "@/lib/features/leagues";
 
 function FilterGroup({
   options,
@@ -43,11 +39,13 @@ function FilterGroup({
 
 export function LeagueFiltersSidebar({
   availableCourseTags,
+  availableSemesters,
   filters,
   onClear,
   onToggleFilter,
 }: Readonly<{
   availableCourseTags?: string[];
+  availableSemesters?: string[];
   filters: LeagueFilterState;
   onClear: () => void;
   onToggleFilter: (group: Exclude<keyof LeagueFilterState, "search">, value: string) => void;
@@ -55,7 +53,8 @@ export function LeagueFiltersSidebar({
   const courseTagOptions =
     availableCourseTags && availableCourseTags.length > 0
       ? availableCourseTags
-      : [...LEAGUE_COURSE_TAGS];
+      : [];
+  const semesterOptions = availableSemesters && availableSemesters.length > 0 ? availableSemesters : [];
 
   return (
     <div className="space-y-5">
@@ -67,18 +66,34 @@ export function LeagueFiltersSidebar({
         Clear filters
       </Button>
 
-      <FilterGroup
-        onToggle={(value) => onToggleFilter("semester", value)}
-        options={LEAGUE_SEMESTERS}
-        selected={filters.semester}
-        title="Semester"
-      />
-      <FilterGroup
-        onToggle={(value) => onToggleFilter("courseTags", value)}
-        options={courseTagOptions}
-        selected={filters.courseTags}
-        title="Course Tags"
-      />
+      {semesterOptions.length > 0 ? (
+        <FilterGroup
+          onToggle={(value) => onToggleFilter("semester", value)}
+          options={semesterOptions}
+          selected={filters.semester}
+          title="Semester"
+        />
+      ) : null}
+      {courseTagOptions.length > 0 ? (
+        <FilterGroup
+          onToggle={(value) => onToggleFilter("courseTags", value)}
+          options={courseTagOptions}
+          selected={filters.courseTags}
+          title="Course Tags"
+        />
+      ) : null}
+      {semesterOptions.length === 0 && courseTagOptions.length === 0 ? (
+        <Card className="rounded-[24px] border-[#ddd5c6] bg-white/92 py-0 shadow-[0_18px_55px_-38px_rgba(15,23,42,0.22)]">
+          <CardHeader className="border-b border-slate-200/80 px-5 py-4">
+            <CardTitle className="text-[1.35rem] tracking-[-0.04em] text-slate-900">
+              Filters unavailable
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-5 py-5 text-sm text-slate-500">
+            No league course tags or semesters are available yet.
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   );
 }

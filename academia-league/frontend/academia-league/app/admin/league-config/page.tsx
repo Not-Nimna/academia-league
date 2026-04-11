@@ -1,11 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 
 import { Card, CardContent } from '@/app/leagues/components/ui/card'
 import { useAdminWorkspace } from '@/lib/features/admin/hooks'
+import { normalizeCourseList } from '@/lib/features/courses/utils'
 import type { League } from '@/lib/features/leagues/types'
+import { LeagueCoursesCard } from './components/league-courses-card'
 import { LeagueDetailsCard } from './components/league-details-card'
 import { SeasonBudgetCard } from './components/season-budget-card'
 
@@ -13,11 +15,13 @@ interface LeagueConfigFormState {
   name: string
   description: string
   maxParticipants: number
+  maxRosterSize: number
   visibility: League['visibility']
   seasonStart: string
   seasonEnd: string
   teamBudgetCap: number
   scoringModel: League['scoringModel']
+  courseTags: string[]
 }
 
 function buildFormState(league: League | null): LeagueConfigFormState {
@@ -25,26 +29,61 @@ function buildFormState(league: League | null): LeagueConfigFormState {
     name: league?.name ?? '',
     description: league?.description ?? '',
     maxParticipants: league?.maxParticipants ?? 0,
+    maxRosterSize: league?.maxRosterSize ?? 5,
     visibility: league?.visibility ?? 'private',
     seasonStart: league?.seasonStart ?? '',
     seasonEnd: league?.seasonEnd ?? '',
     teamBudgetCap: league?.teamBudgetCap ?? 0,
     scoringModel: league?.scoringModel ?? 'weighted_average',
+    courseTags: normalizeCourseList(league?.courseTags ?? []),
   }
 }
 
 export default function LeagueConfigPage() {
-  const { isLoading, selectedLeague, updateLeague } = useAdminWorkspace()
+  const { isLoading, selectedLeague, setHasUnsavedChanges, updateLeague } = useAdminWorkspace()
   const [formState, setFormState] = useState<LeagueConfigFormState>(buildFormState(selectedLeague))
+  const [savedFormState, setSavedFormState] = useState<LeagueConfigFormState>(buildFormState(selectedLeague))
   const [isSaving, setIsSaving] = useState(false)
   const [isEditing, setIsEditing] = useState(true)
   const [hasSaved, setHasSaved] = useState(false)
 
+  const hasUnsavedChanges = useMemo(
+    () => JSON.stringify(formState) !== JSON.stringify(savedFormState),
+    [formState, savedFormState],
+  )
+
   useEffect(() => {
-    setFormState(buildFormState(selectedLeague))
+    const nextFormState = buildFormState(selectedLeague)
+    setFormState(nextFormState)
+    setSavedFormState(nextFormState)
     setIsEditing(true)
     setHasSaved(false)
   }, [selectedLeague])
+
+  useEffect(() => {
+    setHasUnsavedChanges(hasUnsavedChanges)
+
+    return () => {
+      setHasUnsavedChanges(false)
+    }
+  }, [hasUnsavedChanges, setHasUnsavedChanges])
+
+  useEffect(() => {
+    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (!hasUnsavedChanges) {
+        return
+      }
+
+      event.preventDefault()
+      event.returnValue = ''
+    }
+
+    window.addEventListener('beforeunload', handleBeforeUnload)
+
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload)
+    }
+  }, [hasUnsavedChanges])
 
   if (isLoading && !selectedLeague) {
     return (
@@ -73,6 +112,9 @@ export default function LeagueConfigPage() {
       const updatedLeague = await updateLeague(selectedLeague.id, formState)
 
       if (updatedLeague) {
+        const nextFormState = buildFormState(updatedLeague)
+        setFormState(nextFormState)
+        setSavedFormState(nextFormState)
         setHasSaved(true)
         setIsEditing(false)
         toast.success(`Saved configuration for ${updatedLeague.name}`)
@@ -84,23 +126,37 @@ export default function LeagueConfigPage() {
 
   return (
     <div className="grid gap-6 xl:grid-cols-[1.02fr_1fr]">
-      <LeagueDetailsCard
-        name={formState.name}
-        description={formState.description}
-        maxParticipants={formState.maxParticipants}
-        visibility={formState.visibility}
-        disabled={!isEditing}
-        onNameChange={(value) => setFormState((current) => ({ ...current, name: value }))}
-        onDescriptionChange={(value) =>
-          setFormState((current) => ({ ...current, description: value }))
-        }
-        onMaxParticipantsChange={(value) =>
-          setFormState((current) => ({ ...current, maxParticipants: value }))
-        }
-        onVisibilityChange={(value) =>
-          setFormState((current) => ({ ...current, visibility: value }))
-        }
-      />
+      <div className="grid gap-6">
+        <LeagueDetailsCard
+          name={formState.name}
+          description={formState.description}
+          maxParticipants={formState.maxParticipants}
+          maxRosterSize={formState.maxRosterSize}
+          visibility={formState.visibility}
+          disabled={!isEditing}
+          onNameChange={(value) => setFormState((current) => ({ ...current, name: value }))}
+          onDescriptionChange={(value) =>
+            setFormState((current) => ({ ...current, description: value }))
+          }
+          onMaxParticipantsChange={(value) =>
+            setFormState((current) => ({ ...current, maxParticipants: value }))
+          }
+          onMaxRosterSizeChange={(value) =>
+            setFormState((current) => ({ ...current, maxRosterSize: value }))
+          }
+          onVisibilityChange={(value) =>
+            setFormState((current) => ({ ...current, visibility: value }))
+          }
+        />
+
+        <LeagueCoursesCard
+          courses={formState.courseTags}
+          disabled={!isEditing}
+          onCoursesChange={(value) =>
+            setFormState((current) => ({ ...current, courseTags: value }))
+          }
+        />
+      </div>
 
       <SeasonBudgetCard
         seasonStart={formState.seasonStart}

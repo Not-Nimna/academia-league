@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Plus, Trash2 } from "lucide-react";
 
 import {
   Avatar,
@@ -376,10 +376,40 @@ export function ProfileView() {
     setIsLeaveConfirmOpen(open);
   };
 
+  const handleBack = () => {
+    const navigateBack = () => {
+      if (window.history.length > 1) {
+        router.back();
+        return;
+      }
+
+      router.push("/dashboard");
+    };
+
+    if (hasUnsavedChanges) {
+      pendingNavigationRef.current = navigateBack;
+      setIsLeaveConfirmOpen(true);
+      return;
+    }
+
+    navigateBack();
+  };
+
   return (
     <>
       <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
         <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+          <div className="mb-5 flex items-center justify-start">
+            <Button
+              className="h-11 rounded-full border-[#ddd5c6] bg-white px-5 text-slate-700 hover:bg-slate-50"
+              onClick={() => void handleBack()}
+              type="button"
+              variant="outline"
+            >
+              <ArrowLeft className="mr-2 h-4 w-4" />
+              Back
+            </Button>
+          </div>
           <div className="grid gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
             <aside className="h-fit rounded-[28px] border border-[#ddd5c6] bg-white/88 p-5 shadow-[0_24px_70px_-42px_rgba(15,23,42,0.22)]">
               <p className="text-xs font-semibold uppercase tracking-[0.26em] text-slate-400">
