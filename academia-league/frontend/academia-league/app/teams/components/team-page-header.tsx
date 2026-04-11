@@ -1,9 +1,6 @@
 'use client'
 
-import Link from 'next/link'
-import { ExternalLink } from 'lucide-react'
 import { Badge } from "@/app/leagues/components/ui/badge";
-import { Button } from "@/app/leagues/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -63,15 +60,6 @@ export function TeamPageHeader({
           </Badge>
         </div>
 
-        <Button
-          asChild
-          className="rounded-full bg-[#458bd1] px-5 text-white hover:bg-[#3b7fbe]"
-        >
-          <Link href={`/dashboard?leagueId=${currentLeague.id}`}>
-            <ExternalLink className="mr-2 h-4 w-4" />
-            View League Dashboard
-          </Link>
-        </Button>
       </div>
     </div>
   )

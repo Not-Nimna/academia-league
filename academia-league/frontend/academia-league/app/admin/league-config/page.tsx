@@ -13,6 +13,7 @@ interface LeagueConfigFormState {
   name: string
   description: string
   maxParticipants: number
+  maxRosterSize: number
   visibility: League['visibility']
   seasonStart: string
   seasonEnd: string
@@ -25,6 +26,7 @@ function buildFormState(league: League | null): LeagueConfigFormState {
     name: league?.name ?? '',
     description: league?.description ?? '',
     maxParticipants: league?.maxParticipants ?? 0,
+    maxRosterSize: league?.maxRosterSize ?? 5,
     visibility: league?.visibility ?? 'private',
     seasonStart: league?.seasonStart ?? '',
     seasonEnd: league?.seasonEnd ?? '',
@@ -88,6 +90,7 @@ export default function LeagueConfigPage() {
         name={formState.name}
         description={formState.description}
         maxParticipants={formState.maxParticipants}
+        maxRosterSize={formState.maxRosterSize}
         visibility={formState.visibility}
         disabled={!isEditing}
         onNameChange={(value) => setFormState((current) => ({ ...current, name: value }))}
@@ -96,6 +99,9 @@ export default function LeagueConfigPage() {
         }
         onMaxParticipantsChange={(value) =>
           setFormState((current) => ({ ...current, maxParticipants: value }))
+        }
+        onMaxRosterSizeChange={(value) =>
+          setFormState((current) => ({ ...current, maxRosterSize: value }))
         }
         onVisibilityChange={(value) =>
           setFormState((current) => ({ ...current, visibility: value }))

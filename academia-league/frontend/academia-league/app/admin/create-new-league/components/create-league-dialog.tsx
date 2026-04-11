@@ -24,6 +24,7 @@ const INITIAL_FORM = {
   name: "",
   description: "",
   maxTeams: "20",
+  maxRosterSize: "5",
   seasonStart: "",
   seasonEnd: "",
   teamBudgetCap: "1000",
@@ -67,6 +68,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
         name: formData.name,
         description: formData.description,
         maxParticipants: Number(formData.maxTeams),
+        maxRosterSize: Number(formData.maxRosterSize),
         seasonStart: formData.seasonStart,
         seasonEnd: formData.seasonEnd,
         teamBudgetCap: Number(formData.teamBudgetCap),
@@ -163,7 +165,7 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
                   />
                 </div>
 
-                <div className="grid gap-4 md:grid-cols-[200px_1fr]">
+                <div className="grid gap-4 md:grid-cols-[200px_200px_1fr]">
                   <div className="space-y-2">
                     <Label htmlFor="league-teams" className="text-sm font-medium text-slate-500">
                       Number of Teams
@@ -172,6 +174,13 @@ export function CreateLeagueDialog({ open, onOpenChange, onSuccess }: CreateLeag
                   </div>
 
                   <div className="space-y-2">
+                    <Label htmlFor="league-roster-size" className="text-sm font-medium text-slate-500">
+                      Max Roster Size
+                    </Label>
+                    <Input id="league-roster-size" type="number" min={1} className="h-12 rounded-[16px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none" value={formData.maxRosterSize} onChange={(event) => setFormData({ ...formData, maxRosterSize: event.target.value })} />
+                  </div>
+
+                  <div className="space-y-2 md:col-span-3">
                     <Label htmlFor="league-description" className="text-sm font-medium text-slate-500">
                       Description
                     </Label>

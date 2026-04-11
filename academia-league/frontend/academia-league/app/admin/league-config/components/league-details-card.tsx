@@ -19,11 +19,13 @@ interface LeagueDetailsCardProps {
   name: string
   description: string
   maxParticipants: number
+  maxRosterSize: number
   visibility: League['visibility']
   disabled?: boolean
   onNameChange: (value: string) => void
   onDescriptionChange: (value: string) => void
   onMaxParticipantsChange: (value: number) => void
+  onMaxRosterSizeChange: (value: number) => void
   onVisibilityChange: (value: League['visibility']) => void
 }
 
@@ -31,11 +33,13 @@ export function LeagueDetailsCard({
   name,
   description,
   maxParticipants,
+  maxRosterSize,
   visibility,
   disabled = false,
   onNameChange,
   onDescriptionChange,
   onMaxParticipantsChange,
+  onMaxRosterSizeChange,
   onVisibilityChange,
 }: LeagueDetailsCardProps) {
   return (
@@ -93,6 +97,21 @@ export function LeagueDetailsCard({
           </div>
 
           <div className="space-y-2">
+            <Label className="text-sm font-medium text-slate-500" htmlFor="league-roster-size">
+              Max Roster Size
+            </Label>
+            <Input
+              id="league-roster-size"
+              type="number"
+              min={1}
+              value={maxRosterSize}
+              disabled={disabled}
+              onChange={(event) => onMaxRosterSizeChange(Number(event.target.value) || 0)}
+              className="h-10 rounded-[12px] border-[#e5ddcf] bg-[#f7f3ea] text-sm shadow-none"
+            />
+          </div>
+
+          <div className="space-y-2 md:col-span-2">
             <Label className="text-sm font-medium text-slate-500" htmlFor="league-visibility">
               Visibility
             </Label>

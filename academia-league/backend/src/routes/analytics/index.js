@@ -85,14 +85,22 @@ router.get('/dashboard', verifyToken, async (req, res) => {
 
       pool.query(
         `SELECT t.id, t.name, u.display_name as owner_name,
-                COALESCE(SUM(p.points_earned), 0)::numeric as total_points,
-                COUNT(DISTINCT tp.player_id) as player_count
+                COALESCE(team_points.total_points, 0)::numeric as total_points,
+                COALESCE(active_roster.player_count, 0)::integer as player_count
          FROM teams t
          JOIN users u ON u.id = t.owner_id
-         LEFT JOIN team_picks tp ON tp.team_id = t.id
-         LEFT JOIN points p ON p.player_id = tp.player_id
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+             FROM points p
+            WHERE p.team_id = t.id
+         ) team_points ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT tp.player_id) AS player_count
+             FROM team_picks tp
+            WHERE tp.team_id = t.id
+              AND tp.released_at IS NULL
+         ) active_roster ON TRUE
          WHERE t.league_id = $1
-         GROUP BY t.id, t.name, u.display_name
          ORDER BY total_points DESC
          LIMIT 5`,
         [leagueId]
@@ -118,12 +126,21 @@ router.get('/dashboard', verifyToken, async (req, res) => {
 
       pool.query(
         `SELECT t.id, t.name, t.budget_remaining,
-                COALESCE(SUM(p.points_earned), 0)::numeric as total_points
+                COALESCE(team_points.total_points, 0)::numeric as total_points,
+                COALESCE(active_roster.player_count, 0)::integer as player_count
          FROM teams t
-         LEFT JOIN team_picks tp ON tp.team_id = t.id
-         LEFT JOIN points p ON p.player_id = tp.player_id
-         WHERE t.league_id = $1 AND t.owner_id = $2
-         GROUP BY t.id, t.name, t.budget_remaining`,
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+             FROM points p
+            WHERE p.team_id = t.id
+         ) team_points ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT tp.player_id) AS player_count
+             FROM team_picks tp
+            WHERE tp.team_id = t.id
+              AND tp.released_at IS NULL
+         ) active_roster ON TRUE
+         WHERE t.league_id = $1 AND t.owner_id = $2`,
         [leagueId, req.user.id]
       ),
     ]);

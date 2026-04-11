@@ -57,6 +57,7 @@ type BackendRosterMember = {
 type BackendTeamDashboardPayload = {
   team?: {
     roster_count?: number;
+    max_roster_size?: number;
     budget_remaining?: number;
   };
   team_performance?: {
@@ -233,6 +234,7 @@ export async function getRosterDashboardForTeam(
 
   return {
     rosterSize: Number(payload.team?.roster_count ?? 0),
+    rosterLimit: Number(payload.team?.max_roster_size ?? 5),
     budgetRemaining: Number(payload.team?.budget_remaining ?? 0),
     bestPerformer: payload.team_performance?.best_performer
       ? String(payload.team_performance.best_performer)

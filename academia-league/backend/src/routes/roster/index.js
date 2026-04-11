@@ -30,7 +30,7 @@ async function assertTeamAccess(teamId, userId) {
 
 async function assertTeamManageAccess(teamId, userId) {
   const result = await pool.query(
-    `SELECT t.*, l.id AS league_id
+    `SELECT t.*, l.id AS league_id, l.max_roster_size
        FROM teams t
        JOIN leagues l ON l.id = t.league_id
        JOIN league_memberships lm ON lm.league_id = l.id
@@ -95,8 +95,6 @@ async function getOrCreatePlayerRecord(client, leagueId, userId) {
   return playerResult.rows[0];
 }
 
-<<<<<<< Updated upstream
-=======
 async function getPlayerAddCost(client, playerId) {
   const result = await client.query(
     `SELECT COALESCE(MAX(pt.net_worth), p.valuation, 100)::numeric AS add_cost
@@ -110,7 +108,42 @@ async function getPlayerAddCost(client, playerId) {
   return Number(result.rows[0]?.add_cost || 0);
 }
 
->>>>>>> Stashed changes
+async function getPlayerTeamAtTime(client, playerId, occurredAt) {
+  const timestamp =
+    occurredAt instanceof Date
+      ? occurredAt.toISOString()
+      : occurredAt
+        ? String(occurredAt)
+        : new Date().toISOString();
+
+  const result = await client.query(
+    `SELECT tp.team_id
+       FROM team_picks tp
+      WHERE tp.player_id = $1
+        AND tp.drafted_at <= $2
+        AND (tp.released_at IS NULL OR tp.released_at > $2)
+      ORDER BY tp.drafted_at DESC, tp.id DESC
+      LIMIT 1`,
+    [playerId, timestamp]
+  );
+
+  if (result.rows[0]?.team_id) {
+    return Number(result.rows[0].team_id);
+  }
+
+  const fallbackResult = await client.query(
+    `SELECT team_id
+       FROM team_picks
+      WHERE player_id = $1
+        AND released_at IS NULL
+      ORDER BY drafted_at DESC, id DESC
+      LIMIT 1`,
+    [playerId]
+  );
+
+  return fallbackResult.rows[0]?.team_id ? Number(fallbackResult.rows[0].team_id) : null;
+}
+
 function mapRosterRow(row) {
   const totalPoints = Number(row.total_points || 0);
   const latestWorth = row.latest_worth !== null && row.latest_worth !== undefined
@@ -191,6 +224,7 @@ router.get('/', verifyToken, async (req, res) => {
               AND s.status = 'pending'
          ) pending_submissions ON TRUE
         WHERE tp.team_id = $1
+          AND tp.released_at IS NULL
         ORDER BY p.total_points DESC, u.display_name ASC`,
       [teamId]
     );
@@ -228,7 +262,9 @@ router.get('/search', verifyToken, async (req, res) => {
            ON p.user_id = u.id
           AND p.league_id = $1
          LEFT JOIN points pt ON pt.player_id = p.id
-         LEFT JOIN team_picks existing_pick ON existing_pick.player_id = p.id
+         LEFT JOIN team_picks existing_pick
+           ON existing_pick.player_id = p.id
+          AND existing_pick.released_at IS NULL
          LEFT JOIN league_memberships lm
            ON lm.league_id = $1
           AND lm.user_id = u.id
@@ -304,6 +340,7 @@ router.post('/add-player', verifyToken, async (req, res) => {
          FROM team_picks tp
          JOIN teams t ON t.id = tp.team_id
         WHERE tp.player_id = $1
+          AND tp.released_at IS NULL
           AND t.league_id = $2`,
       [player.id, team.league_id]
     );
@@ -312,10 +349,49 @@ router.post('/add-player', verifyToken, async (req, res) => {
       return res.status(409).json({ error: 'This profile is already assigned to a team in the league' });
     }
 
+    const rosterCountResult = await client.query(
+      `SELECT COUNT(*)::integer AS roster_count
+         FROM team_picks
+        WHERE team_id = $1
+          AND released_at IS NULL`,
+      [teamId]
+    );
+    const rosterCount = Number(rosterCountResult.rows[0]?.roster_count || 0);
+    const rosterLimit = Number(team.max_roster_size || 5);
+    const addCost = await getPlayerAddCost(client, player.id);
+
+    const budgetResult = await client.query(
+      `SELECT budget_remaining
+         FROM teams
+        WHERE id = $1
+        FOR UPDATE`,
+      [teamId]
+    );
+    const budgetRemaining = Number(budgetResult.rows[0]?.budget_remaining || 0);
+
+    if (rosterLimit > 0 && rosterCount >= rosterLimit) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: `Roster is full (${rosterCount}/${rosterLimit})` });
+    }
+
+    if (budgetRemaining < addCost) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: `Insufficient budget remaining (${budgetRemaining.toFixed(2)} available, ${addCost.toFixed(2)} required)`,
+      });
+    }
+
     await client.query(
       `INSERT INTO team_picks (team_id, player_id, cost_at_draft)
-       VALUES ($1, $2, 0)`,
-      [teamId, player.id]
+       VALUES ($1, $2, $3)`,
+      [teamId, player.id, addCost]
+    );
+
+    await client.query(
+      `UPDATE teams
+          SET budget_remaining = budget_remaining - $2
+        WHERE id = $1`,
+      [teamId, addCost]
     );
 
     await client.query('COMMIT');
@@ -372,11 +448,12 @@ router.delete('/:rosterEntryId/remove', verifyToken, async (req, res) => {
     await client.query('BEGIN');
 
     const pickResult = await client.query(
-      `SELECT tp.id, tp.player_id, p.user_id
+      `SELECT tp.id, tp.player_id, tp.cost_at_draft, p.user_id
          FROM team_picks tp
          JOIN players p ON p.id = tp.player_id
         WHERE tp.team_id = $1
-          AND tp.player_id = $2`,
+          AND tp.player_id = $2
+          AND tp.released_at IS NULL`,
       [teamId, req.params.rosterEntryId]
     );
     if (pickResult.rows.length === 0) {
@@ -387,9 +464,17 @@ router.delete('/:rosterEntryId/remove', verifyToken, async (req, res) => {
     const pick = pickResult.rows[0];
 
     await client.query(
-      `DELETE FROM team_picks
+      `UPDATE team_picks
+          SET released_at = NOW()
         WHERE id = $1`,
       [pick.id]
+    );
+
+    await client.query(
+      `UPDATE teams
+          SET budget_remaining = budget_remaining + $2
+        WHERE id = $1`,
+      [teamId, Number(pick.cost_at_draft || 0)]
     );
 
     await client.query('COMMIT');

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 
-import { LEAGUE_CAPACITY_OPTIONS, LEAGUE_TYPE_OPTIONS } from './constants'
+import { LEAGUE_CAPACITY_OPTIONS, LEAGUE_SEMESTERS, LEAGUE_TYPE_OPTIONS } from './constants'
 import { LEAGUES_API } from './api'
 import { mockActivityLog, mockLeagues, mockParticipants } from './data/mock'
 import type { LeagueFilterState, LeaguesBrowseState, PendingLeagueInvite } from './types'
@@ -148,9 +148,23 @@ export function useLeaguesBrowseState(): LeaguesBrowseState {
     return Array.from(tagSet).sort((left, right) => left.localeCompare(right))
   }, [leagues])
 
+  const availableSemesters = useMemo(() => {
+    const semesterSet = new Set<string>()
+
+    for (const league of leagues) {
+      const semester = league.semester.trim()
+      if (semester) {
+        semesterSet.add(semester)
+      }
+    }
+
+    return Array.from(semesterSet).sort((left, right) => right.localeCompare(left))
+  }, [leagues])
+
   return {
     isLoading,
     availableCourseTags,
+    availableSemesters: availableSemesters.length > 0 ? availableSemesters : [...LEAGUE_SEMESTERS],
     filters,
     leagues: filteredLeagues,
     pendingInvites,

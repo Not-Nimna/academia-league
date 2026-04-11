@@ -2,8 +2,14 @@
 
 import Link from "next/link";
 
-import { cn } from "@/app/leagues/components/ui/cn";
 import { Button } from "@/app/leagues/components/ui/button";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/app/leagues/components/ui/select";
 import { useDashboardState } from "@/lib/features/analytics";
 
 import { ComparisonCard } from "./comparison-card";
@@ -57,16 +63,19 @@ export function DashboardPageView() {
         <div className="space-y-5">
           <div className="rounded-[20px] border border-[#e2ddd6] bg-white px-5 py-4 shadow-[0_2px_12px_rgba(15,23,42,0.07)]">
             <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">League</p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {leagues.map((league) => (
-                <button
-                  key={league.id}
-                  type="button"
-                  onClick={() => setSelectedLeagueId(league.id)}
-                  className={cn("rounded-lg border px-4 py-1.5 text-sm font-medium transition-colors", league.id === selectedLeagueId ? "border-slate-700 bg-slate-700 text-white" : "border-[#ddd5c6] bg-white text-slate-600 hover:bg-slate-50")}>
-                  {league.name}
-                </button>
-              ))}
+            <div className="mt-3 flex max-w-[320px] items-center gap-3">
+              <Select value={selectedLeagueId} onValueChange={setSelectedLeagueId}>
+                <SelectTrigger className="h-12 rounded-[18px] border-[#ddd5c6] bg-white px-4 text-base shadow-sm">
+                  <SelectValue placeholder="Select a league" />
+                </SelectTrigger>
+                <SelectContent>
+                  {leagues.map((league) => (
+                    <SelectItem key={league.id} value={league.id}>
+                      {league.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {isLoading ? <div className="h-4 w-4 animate-spin self-center rounded-full border-2 border-sky-500 border-t-transparent" /> : null}
             </div>
           </div>
@@ -79,7 +88,7 @@ export function DashboardPageView() {
 
           <div className="grid gap-5 xl:grid-cols-2">
             <LeaderboardCard entries={snapshot.leaderboard} leagueId={snapshot.leagueId} title="League Leaderboard" />
-            <LeaderboardCard entries={snapshot.profileLeaderboard} leagueId={snapshot.leagueId} destination="profile" title="Individual Leaderboard" />
+            <LeaderboardCard entries={snapshot.profileLeaderboard} leagueId={snapshot.leagueId} title="Individual Leaderboard" />
           </div>
 
           <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(320px,1fr)]">

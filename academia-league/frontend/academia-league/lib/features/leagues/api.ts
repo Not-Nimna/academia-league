@@ -252,6 +252,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
 
   const memberCount = Number(rawLeague.member_count ?? rawLeague.currentParticipants ?? 0)
   const maxTeams = Number(rawLeague.max_teams ?? rawLeague.maxParticipants ?? 20)
+  const maxRosterSize = Number(rawLeague.max_roster_size ?? rawLeague.maxRosterSize ?? 5)
   const teamCount = Number(rawLeague.team_count ?? 0)
   const budgetLimit = Number(rawLeague.budget_limit ?? rawLeague.teamBudgetCap ?? 1000)
 
@@ -261,6 +262,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     description: String(rawLeague.description ?? ''),
     visibility,
     maxParticipants: maxTeams,
+    maxRosterSize: Number.isNaN(maxRosterSize) ? 5 : maxRosterSize,
     currentParticipants: Number.isNaN(memberCount) ? 0 : memberCount,
     currentTeams: Number.isNaN(teamCount) ? 0 : teamCount,
     seasonStart: startDate,
@@ -860,6 +862,7 @@ export const LEAGUES_API = {
         name: input.name,
         description: input.description,
         max_teams: input.maxParticipants,
+        max_roster_size: input.maxRosterSize,
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
@@ -879,6 +882,7 @@ export const LEAGUES_API = {
         name: input.name,
         description: input.description,
         max_teams: input.maxParticipants,
+        max_roster_size: input.maxRosterSize,
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,

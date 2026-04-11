@@ -44,6 +44,7 @@ export interface League {
   seasonStart: string
   seasonEnd: string
   teamBudgetCap: number
+  maxRosterSize: number
   scoringModel: 'weighted_average' | 'points_based' | 'custom'
   status: 'upcoming' | 'active' | 'completed' | 'locked' | 'archived'
   rank?: number
@@ -300,6 +301,7 @@ export interface PendingLeagueInvite {
 export interface LeaguesBrowseState {
   isLoading: boolean
   availableCourseTags: string[]
+  availableSemesters: string[]
   filters: LeagueFilterState
   leagues: League[]
   pendingInvites: PendingLeagueInvite[]
