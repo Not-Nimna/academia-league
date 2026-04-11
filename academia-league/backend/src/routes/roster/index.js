@@ -95,6 +95,22 @@ async function getOrCreatePlayerRecord(client, leagueId, userId) {
   return playerResult.rows[0];
 }
 
+<<<<<<< Updated upstream
+=======
+async function getPlayerAddCost(client, playerId) {
+  const result = await client.query(
+    `SELECT COALESCE(MAX(pt.net_worth), p.valuation, 100)::numeric AS add_cost
+       FROM players p
+       LEFT JOIN points pt ON pt.player_id = p.id
+      WHERE p.id = $1
+      GROUP BY p.id, p.valuation`,
+    [playerId]
+  );
+
+  return Number(result.rows[0]?.add_cost || 0);
+}
+
+>>>>>>> Stashed changes
 function mapRosterRow(row) {
   const totalPoints = Number(row.total_points || 0);
   const latestWorth = row.latest_worth !== null && row.latest_worth !== undefined

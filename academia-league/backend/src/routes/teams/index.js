@@ -50,6 +50,21 @@ function canManageTeam(team, membership, userId) {
   );
 }
 
+<<<<<<< Updated upstream
+=======
+async function getTeamActiveRosterCount(teamId, db = pool) {
+  const result = await db.query(
+    `SELECT COUNT(DISTINCT player_id)::integer AS player_count
+       FROM team_picks
+      WHERE team_id = $1
+        AND released_at IS NULL`,
+    [teamId]
+  );
+
+  return Number(result.rows[0]?.player_count || 0);
+}
+
+>>>>>>> Stashed changes
 async function fetchWorthTrend(teamId, budgetRemaining) {
   const result = await pool.query(
     `SELECT DATE_TRUNC('week', p.scored_at)::date AS week_start,
