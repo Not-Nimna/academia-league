@@ -12,6 +12,59 @@ async function getLeagueMembership(leagueId, userId) {
   return result.rows[0] || null;
 }
 
+function formatSubmissionActivity(row) {
+  const assignmentName = String(row.assignment_name || 'Assignment').trim();
+  const coursePrefix = row.course_code ? `${String(row.course_code).trim()} - ` : '';
+  const derivedGrade = String(row.derived_grade || 'Pending').trim();
+  const scorePart =
+    row.raw_score !== null && row.raw_score !== undefined && String(row.raw_score).length > 0
+      ? `Score: ${row.raw_score}/100 (${derivedGrade}).`
+      : `Grade: ${derivedGrade}.`;
+  const leaguePart =
+    row.league_name && String(row.league_name).trim().length > 0
+      ? ` League: ${String(row.league_name).trim()}.`
+      : row.league_id
+        ? ` League #${row.league_id}.`
+        : '';
+  const reviewerPart =
+    row.reviewer_name && String(row.reviewer_name).trim().length > 0
+      ? ` Reviewed by ${String(row.reviewer_name).trim()}.`
+      : '';
+  const notePart =
+    row.review_note && String(row.review_note).trim().length > 0
+      ? ` Note: ${String(row.review_note).trim()}.`
+      : '';
+
+  return {
+    id: `submission-${row.id}`,
+    type: 'grade_approved',
+    title: `Grade approved: ${assignmentName}`,
+    message: `${coursePrefix}${assignmentName}. ${scorePart}${reviewerPart}${leaguePart}${notePart}`,
+    is_read: true,
+    created_at: row.reviewed_at || row.submitted_at || new Date().toISOString(),
+    metadata: {
+      submissionId: row.id,
+      leagueId: row.league_id,
+      assignmentId: row.assignment_id,
+    },
+  };
+}
+
+function formatNotificationActivity(row) {
+  return {
+    id: `notification-${row.id}`,
+    type: row.type,
+    title: row.title,
+    message: row.body || row.message || '',
+    is_read: Boolean(row.is_read),
+    created_at: row.created_at,
+    metadata: {
+      ...(row.metadata || {}),
+      notificationId: row.id,
+    },
+  };
+}
+
 const leagueActivityRouter = express.Router({ mergeParams: true });
 
 // GET /api/v1/leagues/:leagueId/activity
@@ -112,16 +165,32 @@ const userActivityRouter = express.Router();
 userActivityRouter.get('/', verifyToken, async (req, res) => {
   try {
     const userId = req.user.id;
-    const result = await pool.query(
-      `${SUBMISSION_LIST_SELECT}
-        INNER JOIN league_memberships lm ON lm.league_id = a.league_id AND lm.user_id = $1
-        WHERE s.submitted_by = $1
-          AND s.status = 'approved'
-        ORDER BY COALESCE(s.reviewed_at, s.submitted_at) DESC NULLS LAST, s.id DESC`,
-      [userId]
+    const [submissionResult, notificationResult] = await Promise.all([
+      pool.query(
+        `${SUBMISSION_LIST_SELECT}
+          INNER JOIN league_memberships lm ON lm.league_id = a.league_id AND lm.user_id = $1
+          WHERE s.submitted_by = $1
+            AND s.status = 'approved'
+          ORDER BY COALESCE(s.reviewed_at, s.submitted_at) DESC NULLS LAST, s.id DESC`,
+        [userId]
+      ),
+      pool.query(
+        `SELECT *
+           FROM notifications
+          WHERE user_id = $1
+          ORDER BY created_at DESC, id DESC`,
+        [userId]
+      ),
+    ]);
+
+    const activities = [
+      ...notificationResult.rows.map(formatNotificationActivity),
+      ...submissionResult.rows.map(formatSubmissionActivity),
+    ].sort(
+      (left, right) => new Date(right.created_at).getTime() - new Date(left.created_at).getTime()
     );
 
-    res.json({ activities: result.rows.map((row) => mapSubmissionRow(row)) });
+    res.json({ activities });
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'Server error' });

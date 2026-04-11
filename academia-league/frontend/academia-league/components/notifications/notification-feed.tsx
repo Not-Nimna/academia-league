@@ -17,9 +17,7 @@ import {
 import { useNotificationInbox } from "@/components/notifications/notification-inbox-provider";
 import type { Notification, NotificationType } from "@/lib/features/notifications/types";
 
-const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS.filter(
-  (f) => f.value === "all" || f.value === "grades",
-);
+const ACTIVITY_TYPE_FILTERS = NOTIFICATION_TYPE_FILTERS;
 
 function NotificationTypeIcon({ type }: { type: NotificationType }) {
   const className = "h-5 w-5 shrink-0";
@@ -168,9 +166,18 @@ function NotificationFeedItem({
     </div>
   );
 
+  const activitySubmissionId =
+    notification.metadata?.submissionId != null
+      ? String(notification.metadata.submissionId)
+      : null;
+
   if (feedVariant === "activity") {
+    if (!activitySubmissionId) {
+      return <article className={shellClass}>{body}</article>;
+    }
+
     return (
-      <Link href={ACTIVITY_ROUTES.submission(notification.id)} className={shellClass}>
+      <Link href={ACTIVITY_ROUTES.submission(activitySubmissionId)} className={shellClass}>
         {body}
       </Link>
     );

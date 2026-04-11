@@ -27,7 +27,7 @@ export function ReviewHistoryCard({ history, isLoading }: ReviewHistoryCardProps
     <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
       <CardHeader className="border-b border-[#efe8db] px-5 py-4">
         <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
-          Recent Review History
+          Recent Grading History
         </CardTitle>
       </CardHeader>
 
@@ -57,13 +57,13 @@ export function ReviewHistoryCard({ history, isLoading }: ReviewHistoryCardProps
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={5} className="px-5 py-7 text-center text-sm text-slate-500">
-                  Loading review history...
+                  Loading grading history...
                 </TableCell>
               </TableRow>
             ) : history.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={5} className="px-5 py-7 text-center text-sm text-slate-500">
-                  No reviewed submissions yet.
+                  No graded submissions yet.
                 </TableCell>
               </TableRow>
             ) : (

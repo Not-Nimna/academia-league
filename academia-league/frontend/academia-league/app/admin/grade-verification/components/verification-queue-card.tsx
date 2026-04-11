@@ -1,6 +1,7 @@
 'use client'
 
 import { CheckCircle2, Eye, XCircle } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { Avatar, AvatarFallback } from '@/app/leagues/components/ui/avatar'
 import { Button } from '@/app/leagues/components/ui/button'
@@ -14,6 +15,7 @@ import {
   TableRow,
 } from '@/app/leagues/components/ui/table'
 import type { VerificationQueueItem } from '@/lib/features/leagues/types'
+import { openSubmissionEvidence } from '@/lib/features/submissions/api'
 
 import type { ReviewAction } from './review-dialog'
 
@@ -21,13 +23,6 @@ interface VerificationQueueCardProps {
   queue: VerificationQueueItem[]
   isLoading: boolean
   onReview: (action: ReviewAction, submission: VerificationQueueItem) => void
-}
-
-const evidenceLabels: Record<string, string> = {
-  'verify-1': 'Screenshot',
-  'verify-2': 'PDF Upload',
-  'verify-3': 'Screenshot',
-  'verify-4': 'Photo',
 }
 
 function getInitials(name: string) {
@@ -40,7 +35,7 @@ function getInitials(name: string) {
 }
 
 function getEvidenceLabel(submission: VerificationQueueItem) {
-  return evidenceLabels[submission.id] ?? 'View Evidence'
+  return submission.evidenceName || 'View Evidence'
 }
 
 export function VerificationQueueCard({
@@ -48,12 +43,20 @@ export function VerificationQueueCard({
   isLoading,
   onReview,
 }: VerificationQueueCardProps) {
+  const handleOpenEvidence = async (evidenceUrl: string) => {
+    try {
+      await openSubmissionEvidence(evidenceUrl)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not open evidence.')
+    }
+  }
+
   return (
     <Card className="gap-0 rounded-[18px] border-[#e4ddd2] bg-white py-0 shadow-[0_2px_8px_rgba(15,23,42,0.04)]">
       <CardHeader className="border-b border-[#efe8db] px-5 py-4">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-lg font-semibold tracking-tight text-slate-900">
-            Pending Verification Queue
+            Pending Grading Queue
           </CardTitle>
           <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
             {queue.length} pending
@@ -90,13 +93,13 @@ export function VerificationQueueCard({
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
-                  Loading verification queue...
+                  Loading grading queue...
                 </TableCell>
               </TableRow>
             ) : queue.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="px-5 py-7 text-center text-sm text-slate-500">
-                  Nothing is waiting for review right now.
+                  Nothing is waiting for grading right now.
                 </TableCell>
               </TableRow>
             ) : (
@@ -134,9 +137,7 @@ export function VerificationQueueCard({
                     <Button
                       variant="link"
                       className="h-auto p-0 text-sm font-semibold text-[#458bd1]"
-                      onClick={() =>
-                        window.open(submission.evidenceUrl, '_blank', 'noopener,noreferrer')
-                      }
+                      onClick={() => void handleOpenEvidence(submission.evidenceUrl)}
                     >
                       <Eye className="h-4 w-4" />
                       {getEvidenceLabel(submission)}

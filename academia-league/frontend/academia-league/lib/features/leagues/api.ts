@@ -17,6 +17,7 @@ import type {
   DraftOrderEntry,
   DraftSettings,
   League,
+  LeagueAssignment,
   LeagueJoinRequest,
   Participant,
   ParticipantInvite,
@@ -31,16 +32,6 @@ export const LEAGUES_SESSION_UPDATED_EVENT = 'academia-league-session-updated'
 function leaguesApiUrl(path: string): string {
   const base = getPublicApiBaseUrl()
   return `${base}${path.startsWith('/') ? path : `/${path}`}`
-}
-
-const defaultNotificationSettings = {
-  scoreUpdates: true,
-  leaderboardChanges: true,
-  draftReminders: true,
-  leagueInvitations: true,
-  weeklySummary: true,
-  tradeAlerts: true,
-  gradeStatusUpdates: true,
 }
 
 function normalizeBoolean(value: unknown, fallback: boolean) {
@@ -85,6 +76,18 @@ function normalizeDateString(value: unknown, fallback = '') {
   }
 
   return fallback
+}
+
+function normalizeLeagueMultiplier(value: unknown) {
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return 1;
+  return Math.min(5, Math.max(0.5, Math.round(parsed * 2) / 2));
+}
+
+function normalizeAssessmentWeight(value: unknown) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed)) return 0
+  return Math.min(100, Math.max(0, Math.round(parsed)))
 }
 
 function deriveSemester(value: unknown) {
@@ -249,6 +252,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
 
   const memberCount = Number(rawLeague.member_count ?? rawLeague.currentParticipants ?? 0)
   const maxTeams = Number(rawLeague.max_teams ?? rawLeague.maxParticipants ?? 20)
+  const teamCount = Number(rawLeague.team_count ?? 0)
   const budgetLimit = Number(rawLeague.budget_limit ?? rawLeague.teamBudgetCap ?? 1000)
 
   return {
@@ -258,6 +262,7 @@ function mapLeague(rawLeague: Partial<JsonRecord>): League {
     visibility,
     maxParticipants: maxTeams,
     currentParticipants: Number.isNaN(memberCount) ? 0 : memberCount,
+    currentTeams: Number.isNaN(teamCount) ? 0 : teamCount,
     seasonStart: startDate,
     seasonEnd: endDate,
     teamBudgetCap: Number.isNaN(budgetLimit) ? 1000 : budgetLimit,
@@ -293,6 +298,10 @@ function mapParticipant(rawParticipant: Partial<JsonRecord>): Participant {
     leagueId: String(rawParticipant.league_id ?? ''),
     userId: String(rawParticipant.user_id ?? rawParticipant.id ?? ''),
     role: rawParticipant.role === 'admin' ? 'admin' : 'member',
+    teamRole:
+      rawParticipant.team_role === 'captain' || rawParticipant.team_role === 'member'
+        ? rawParticipant.team_role
+        : undefined,
     status:
       rawStatus === 'blocked' || rawStatus === 'inactive' || rawStatus === 'pending'
         ? rawStatus
@@ -390,6 +399,25 @@ function mapDraftSettings(rawPayload: Partial<JsonRecord>, leagueId: string): Dr
   }
 }
 
+function mapLeagueAssignment(rawAssignment: Partial<JsonRecord>): LeagueAssignment {
+  return {
+    id: String(rawAssignment.id ?? ''),
+    leagueId: String(rawAssignment.league_id ?? rawAssignment.leagueId ?? ''),
+    name: String(rawAssignment.name ?? ''),
+    component: String(rawAssignment.component ?? ''),
+    maxScore: Number(rawAssignment.max_score ?? rawAssignment.maxScore ?? 100),
+    weight: Number(rawAssignment.weight ?? 1),
+    dueDate:
+      typeof rawAssignment.due_date === 'string'
+        ? rawAssignment.due_date.slice(0, 10)
+        : typeof rawAssignment.dueDate === 'string'
+          ? rawAssignment.dueDate.slice(0, 10)
+          : null,
+    createdBy: String(rawAssignment.created_by ?? rawAssignment.createdBy ?? ''),
+    createdAt: String(rawAssignment.created_at ?? rawAssignment.createdAt ?? ''),
+  }
+}
+
 function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): ScoringRules | null {
   const pointsPayload = (rawPayload.scoring_rule as Partial<JsonRecord> | undefined)?.points_per_grade
   const pointsPerGrade =
@@ -398,22 +426,27 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
       : mockScoringRules.pointsPerGrade
 
   const categories = Array.isArray(rawPayload.categories) ? rawPayload.categories : []
-  const weights = {
-    exams: 0,
-    assignments: 0,
-    projects: 0,
-    quizzes: 0,
-    participation: 0,
-  }
-
-  for (const rawCategory of categories) {
+  const multiplierCategory = categories.find((rawCategory) => {
     const category = rawCategory as Partial<JsonRecord>
-    const component = String(category.component ?? '').toLowerCase()
-    const weight = Number(category.weight ?? 0)
+    return String(category.component ?? '').toLowerCase() === 'league_multiplier'
+  }) as Partial<JsonRecord> | undefined
+  const assessmentWeights = categories
+    .filter((rawCategory) => {
+      const category = rawCategory as Partial<JsonRecord>
+      return String(category.component ?? '').toLowerCase() !== 'league_multiplier'
+    })
+    .map((rawCategory, index) => {
+      const category = rawCategory as Partial<JsonRecord>
+      return {
+        id: String(category.id ?? `assessment-${index + 1}`),
+        name: String(category.name ?? 'Assessment'),
+        component: String(category.component ?? `assessment_${index + 1}`),
+        weight: normalizeAssessmentWeight(category.weight ?? 1),
+      }
+    })
 
-    if (component in weights) {
-      weights[component as keyof typeof weights] = weight
-    }
+  const weights = {
+    gradeMultiplier: normalizeLeagueMultiplier(multiplierCategory?.weight ?? 1),
   }
 
   const bonusRules = Array.isArray(rawPayload.bonus_rules)
@@ -438,7 +471,30 @@ function mapScoringRules(rawPayload: Partial<JsonRecord>, leagueId: string): Sco
     leagueId,
     weights,
     pointsPerGrade,
+    assessmentWeights,
     bonusRules,
+  }
+}
+
+function parseEvidenceName(evidenceUrl: string, fallback?: string) {
+  if (!evidenceUrl) {
+    return fallback ?? ''
+  }
+
+  try {
+    const parsedUrl = new URL(evidenceUrl, 'http://localhost')
+    const lastSegment = parsedUrl.pathname.split('/').filter(Boolean).pop() ?? ''
+    if (!lastSegment) {
+      return fallback ?? 'View Evidence'
+    }
+
+    const decoded = decodeURIComponent(lastSegment)
+    const cleaned = decoded.replace(/^\d+-\d+-/, '')
+    return cleaned || fallback || 'View Evidence'
+  } catch {
+    const lastSegment = evidenceUrl.split('/').filter(Boolean).pop() ?? ''
+    const cleaned = decodeURIComponent(lastSegment).replace(/^\d+-\d+-/, '')
+    return cleaned || fallback || 'View Evidence'
   }
 }
 
@@ -481,6 +537,18 @@ function mapSubmission(rawSubmission: Partial<JsonRecord>): VerificationQueueIte
         : typeof rawSubmission.evidenceUrl === 'string'
           ? rawSubmission.evidenceUrl
           : '',
+    evidenceName:
+      typeof rawSubmission.evidence_name === 'string'
+        ? rawSubmission.evidence_name
+        : typeof rawSubmission.evidenceName === 'string'
+          ? rawSubmission.evidenceName
+          : parseEvidenceName(
+              typeof rawSubmission.evidence_url === 'string'
+                ? rawSubmission.evidence_url
+                : typeof rawSubmission.evidenceUrl === 'string'
+                  ? rawSubmission.evidenceUrl
+                  : ''
+            ),
     status:
       rawSubmission.status === 'approved' || rawSubmission.status === 'rejected'
         ? rawSubmission.status
@@ -523,11 +591,48 @@ function getApiHeaders(initHeaders?: HeadersInit) {
 }
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(leaguesApiUrl(path), {
-    ...init,
-    cache: init?.cache ?? 'no-store',
-    headers: getApiHeaders(init?.headers),
-  })
+  const request = () =>
+    fetch(leaguesApiUrl(path), {
+      ...init,
+      cache: init?.cache ?? 'no-store',
+      headers: getApiHeaders(init?.headers),
+    })
+
+  const session = readLeaguesAuthSession()
+  let response = await request()
+
+  if (response.status === 401 && session?.refreshToken) {
+    const refreshResponse = await fetch(leaguesApiUrl('/api/v1/auth/refresh'), {
+      method: 'POST',
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ refreshToken: session.refreshToken }),
+    })
+
+    const refreshText = await refreshResponse.text()
+    let refreshPayload: { token?: string; refreshToken?: string; user?: Partial<JsonRecord> } = {}
+    try {
+      refreshPayload = refreshText ? (JSON.parse(refreshText) as typeof refreshPayload) : {}
+    } catch {
+      throw new Error('Request failed (401): unable to refresh session')
+    }
+
+    if (!refreshResponse.ok || !refreshPayload.token || !refreshPayload.user) {
+      throw new Error('Request failed (401): session expired. Please sign in again.')
+    }
+
+    const refreshedUser = normalizeBackendUser(refreshPayload.user)
+    persistLeaguesSession({
+      token: refreshPayload.token,
+      refreshToken: refreshPayload.refreshToken,
+      mode: refreshedUser.selectedMode,
+      user: refreshedUser,
+    })
+
+    response = await request()
+  }
 
   const text = await response.text()
   let payload: T & { error?: string }
@@ -758,6 +863,7 @@ export const LEAGUES_API = {
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
+        courses: input.courseTags,
         visibility: input.visibility,
         scoring_model: input.scoringModel,
       }),
@@ -776,6 +882,7 @@ export const LEAGUES_API = {
         budget_limit: input.teamBudgetCap,
         start_date: input.seasonStart,
         end_date: input.seasonEnd,
+        courses: input.courseTags,
         visibility: input.visibility,
         scoring_model: input.scoringModel,
       }),
@@ -807,31 +914,19 @@ export const LEAGUES_API = {
   },
 
   async inviteParticipant(leagueId: string, input: { fullName: string; email: string }) {
-    try {
-      const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
-        `/api/v1/leagues/${leagueId}/participants/invite`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            email: input.email,
-          }),
-        },
-      )
-      return mapParticipantInvite({
-        ...payload.invitation,
-        invited_name: input.fullName,
-      })
-    } catch {
-      const invite = mockParticipantInvites[0]
-      return {
-        ...invite,
-        id: `participant-invite-${Date.now()}`,
-        leagueId,
-        fullName: input.fullName.trim(),
-        email: input.email.trim().toLowerCase(),
-        sentAt: new Date().toISOString(),
-      }
-    }
+    const payload = await apiFetch<{ invitation: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/invite`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          email: input.email,
+        }),
+      },
+    )
+    return mapParticipantInvite({
+      ...payload.invitation,
+      invited_name: input.fullName,
+    })
   },
 
   async removeParticipant(leagueId: string, participantId: string) {
@@ -847,7 +942,7 @@ export const LEAGUES_API = {
   async updateParticipantRole(
     leagueId: string,
     participantId: string,
-    role: Participant['role'],
+    role: NonNullable<Participant['teamRole']>,
   ) {
     const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
       `/api/v1/leagues/${leagueId}/participants/${participantId}/role`,
@@ -857,6 +952,40 @@ export const LEAGUES_API = {
       },
     )
     return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantLeagueRole(
+    leagueId: string,
+    participantId: string,
+    role: Participant['role'],
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ role }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async getLeagueTeams(leagueId: string) {
+    const payload = await apiFetch<{ teams: Partial<JsonRecord>[] }>(
+      `/api/v1/leagues/${leagueId}/teams`,
+    )
+
+    return payload.teams.map((team) => ({
+      id: String(team.id ?? ''),
+      name: String(team.name ?? 'Team'),
+      leagueId: String(team.league_id ?? leagueId),
+      captainId: String(team.owner_id ?? ''),
+      budget: Number(team.budget_limit ?? 0),
+      budgetUsed: 0,
+      rank: Number(team.rank ?? 0),
+      totalPoints: Number(team.total_points ?? 0),
+      status: 'active' as const,
+      createdAt: normalizeDateString(team.created_at, new Date().toISOString().slice(0, 10)),
+    }))
   },
 
   async updateParticipantStatus(
@@ -869,6 +998,21 @@ export const LEAGUES_API = {
       {
         method: 'PATCH',
         body: JSON.stringify({ status }),
+      },
+    )
+    return mapParticipant(payload.participant)
+  },
+
+  async updateParticipantTeam(
+    leagueId: string,
+    participantId: string,
+    teamId: string | null,
+  ) {
+    const payload = await apiFetch<{ participant: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/participants/${participantId}/team`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ team_id: teamId }),
       },
     )
     return mapParticipant(payload.participant)
@@ -945,6 +1089,40 @@ export const LEAGUES_API = {
     }
   },
 
+  async getLeagueAssignments(leagueId: string): Promise<LeagueAssignment[]> {
+    const payload = await apiFetch<{ assignments: Partial<JsonRecord>[] }>(
+      `/api/v1/leagues/${leagueId}/assignments`,
+    )
+    return (payload.assignments ?? []).map((assignment) => mapLeagueAssignment(assignment))
+  },
+
+  async createLeagueAssignment(
+    leagueId: string,
+    input: {
+      name: string
+      component: string
+      maxScore: number
+      weight: number
+      dueDate?: string | null
+    },
+  ): Promise<LeagueAssignment> {
+    const payload = await apiFetch<{ assignment: Partial<JsonRecord> }>(
+      `/api/v1/leagues/${leagueId}/assignments`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          name: input.name,
+          component: input.component,
+          maxScore: input.maxScore,
+          weight: input.weight,
+          dueDate: input.dueDate,
+        }),
+      },
+    )
+
+    return mapLeagueAssignment(payload.assignment)
+  },
+
   async updateDraftSettings(
     leagueId: string,
     input: { timePerPick?: number; rounds?: number; snakeDraft?: boolean },
@@ -1010,11 +1188,18 @@ export const LEAGUES_API = {
   },
 
   async saveScoringRules(leagueId: string, scoringRules: ScoringRules) {
-    const categories = Object.entries(scoringRules.weights).map(([component, weight]) => ({
-      name: component,
-      component,
-      weight,
-    }))
+    const categories = [
+      {
+        name: 'League Grade Multiplier',
+        component: 'league_multiplier',
+        weight: normalizeLeagueMultiplier(scoringRules.weights.gradeMultiplier),
+      },
+      ...scoringRules.assessmentWeights.map((assessment) => ({
+        name: assessment.name,
+        component: assessment.component,
+        weight: normalizeAssessmentWeight(assessment.weight),
+      })),
+    ]
 
     const payload = await apiFetch<Partial<JsonRecord>>(
       `/api/v1/leagues/${leagueId}/scoring-rules`,

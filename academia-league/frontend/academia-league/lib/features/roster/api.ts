@@ -9,8 +9,8 @@ import {
 } from "@/lib/features/leagues/data/mock/teams";
 import { mockUsers } from "@/lib/features/leagues/data/mock/users";
 import { authenticatedJsonFetch } from "@/lib/api/authenticated-fetch";
-import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
 import type { RosterMember } from "@/lib/features/leagues/types";
+import { getCurrentUserTeamForLeague, getTeamLeagues } from "@/lib/features/teams/api";
 import type {
   FindPlayerCandidate,
   PlayerAssessment,
@@ -19,12 +19,8 @@ import type {
   RosterFeatureData,
   RosterSortOption,
   RosterStatusFilter,
+  TeamRosterDashboard,
 } from "@/lib/features/roster/types";
-
-type TeamRecord = {
-  id: string | number;
-  owner_id?: string | number;
-};
 
 type BackendRosterUser = {
   id?: string | number;
@@ -58,6 +54,22 @@ type BackendRosterMember = {
   user?: BackendRosterUser;
 };
 
+type BackendTeamDashboardPayload = {
+  team?: {
+    roster_count?: number;
+    budget_remaining?: number;
+  };
+  team_performance?: {
+    best_performer?: string | null;
+    points_this_week?: number;
+  };
+  top_teams?: Array<{
+    rank?: number;
+    name?: string;
+    points?: number;
+  }>;
+};
+
 function normalizeRosterStatus(
   status: unknown,
 ): RosterMember["status"] {
@@ -85,6 +97,15 @@ function normalizeGradeStatus(
 
 function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
   const user = member.user ?? {};
+  const username = String(user.username ?? "");
+  const email = String(user.email ?? "");
+  const displayName = String(
+    user.displayName ??
+      user.display_name ??
+      user.username ??
+      user.email ??
+      "",
+  );
 
   return {
     id: String(member.id),
@@ -99,12 +120,12 @@ function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
     gradeStatus: normalizeGradeStatus(member.gradeStatus ?? member.grade_status),
     user: {
       id: String(user.id ?? member.userId ?? member.user_id ?? ""),
-      username: String(user.username ?? ""),
-      email: String(user.email ?? ""),
-      displayName: String(user.displayName ?? user.display_name ?? "League User"),
-      major: String(user.major ?? "Undeclared"),
-      university: String(user.university ?? "University"),
-      year: String(user.year ?? "student"),
+      username,
+      email,
+      displayName,
+      major: String(user.major ?? ""),
+      university: String(user.university ?? ""),
+      year: String(user.year ?? ""),
       role: user.role === "admin" || user.role === "league_admin" ? "admin" : "participant",
       avatarUrl: undefined,
       bio: "",
@@ -130,30 +151,120 @@ function mapBackendRosterMember(member: BackendRosterMember): RosterMember {
   };
 }
 
-export async function getRosterForLeague(leagueId: string): Promise<RosterMember[]> {
-  const session = readLeaguesAuthSession();
-  const currentUserId = session?.user.id;
-
-  if (!currentUserId) {
-    throw new Error("No authenticated session");
-  }
-
-  const teamsPayload = await authenticatedJsonFetch<{ teams: TeamRecord[] }>(
-    `/api/v1/leagues/${leagueId}/teams`,
-  );
-  const currentTeam = teamsPayload.teams.find(
-    (team) => String(team.owner_id ?? "") === currentUserId,
-  );
+async function resolveCurrentTeamId(leagueId: string): Promise<string | null> {
+  const currentTeam = await getCurrentUserTeamForLeague(leagueId);
 
   if (!currentTeam) {
-    return [];
+    return null;
   }
 
+  return String(currentTeam.id);
+}
+
+function requireTeamId(teamId: string): string {
+  const normalizedTeamId = String(teamId ?? "").trim();
+
+  if (!normalizedTeamId) {
+    throw new Error("teamId is required");
+  }
+
+  return normalizedTeamId;
+}
+
+export async function getRosterForTeam(teamId: string): Promise<RosterMember[]> {
+  const normalizedTeamId = requireTeamId(teamId);
   const rosterPayload = await authenticatedJsonFetch<{ roster: BackendRosterMember[] }>(
-    `/api/v1/teams/${currentTeam.id}/roster`,
+    `/api/v1/teams/${normalizedTeamId}/roster`,
   );
 
   return rosterPayload.roster.map(mapBackendRosterMember);
+}
+
+export async function getRosterForLeague(leagueId: string): Promise<RosterMember[]> {
+  const teamId = await resolveCurrentTeamId(leagueId);
+
+  if (!teamId) {
+    return [];
+  }
+
+  return getRosterForTeam(teamId);
+}
+
+export async function getRosterCandidatesForTeam(teamId: string): Promise<FindPlayerCandidate[]> {
+  const normalizedTeamId = requireTeamId(teamId);
+  const payload = await authenticatedJsonFetch<{
+    candidates: Array<{
+      id: string | number;
+      name: string;
+      major?: string;
+      gpa?: number | null;
+      worth?: number;
+    }>;
+  }>(`/api/v1/teams/${normalizedTeamId}/roster/search`);
+
+  return (payload.candidates ?? []).map((candidate) => ({
+    id: String(candidate.id),
+    name: String(candidate.name),
+    major: String(candidate.major ?? ""),
+    gpa: typeof candidate.gpa === "number" ? candidate.gpa : null,
+    worth: Number(candidate.worth ?? 0),
+  }));
+}
+
+export async function getRosterCandidatesForLeague(
+  leagueId: string,
+): Promise<FindPlayerCandidate[]> {
+  const teamId = await resolveCurrentTeamId(leagueId);
+
+  if (!teamId) {
+    return [];
+  }
+
+  return getRosterCandidatesForTeam(teamId);
+}
+
+export async function getRosterDashboardForTeam(
+  teamId: string,
+): Promise<TeamRosterDashboard> {
+  const normalizedTeamId = requireTeamId(teamId);
+  const payload = await authenticatedJsonFetch<BackendTeamDashboardPayload>(
+    `/api/v1/teams/${normalizedTeamId}/dashboard`,
+  );
+
+  return {
+    rosterSize: Number(payload.team?.roster_count ?? 0),
+    budgetRemaining: Number(payload.team?.budget_remaining ?? 0),
+    bestPerformer: payload.team_performance?.best_performer
+      ? String(payload.team_performance.best_performer)
+      : null,
+    pointsThisWeek: Number(payload.team_performance?.points_this_week ?? 0),
+    topTeams: (payload.top_teams ?? []).map((team, index) => ({
+      rank: Number(team.rank ?? index + 1),
+      name: String(team.name ?? ""),
+      points: Number(team.points ?? 0),
+    })),
+  };
+}
+
+export async function addRosterPlayer(teamId: string, userId: string): Promise<void> {
+  const normalizedTeamId = requireTeamId(teamId);
+  await authenticatedJsonFetch<{ message: string }>(
+    `/api/v1/teams/${normalizedTeamId}/roster/add-player`,
+    {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    },
+  );
+}
+
+export async function removeRosterPlayer(teamId: string, rosterEntryId: string): Promise<void> {
+  const normalizedTeamId = requireTeamId(teamId);
+  await authenticatedJsonFetch<{ message: string }>(
+    `/api/v1/teams/${normalizedTeamId}/roster/${rosterEntryId}/remove`,
+    {
+      method: "DELETE",
+    },
+  );
 }
 
 export function getRosterFeatureData(): RosterFeatureData {
@@ -408,4 +519,135 @@ export function getRosterPlayerDetail(userId: string): PlayerDetailSnapshot | nu
     recentChanges,
     assessments,
   };
+}
+
+type BackendPlayerDetail = {
+  player: BackendRosterMember;
+};
+
+type BackendRecentChanges = {
+  changes: Array<{
+    id: string | number;
+    title: string;
+    dateLabel?: string;
+    date_label?: string;
+    worthImpact?: number;
+    worth_impact?: number;
+  }>;
+};
+
+type BackendAssessments = {
+  assessments: Array<{
+    id: string | number;
+    course?: string;
+    type?: string;
+    assessment?: string;
+    grade?: string;
+    points?: number;
+    worthImpact?: number;
+    worth_impact?: number;
+    evidence?: string;
+    status?: "approved" | "pending" | "rejected";
+  }>;
+};
+
+function mapBackendRecentChanges(payload: BackendRecentChanges): PlayerRecentChange[] {
+  return (payload.changes ?? []).map((change, index) => ({
+    id: String(change.id ?? `change-${index}`),
+    title: String(change.title ?? "Worth update"),
+    dateLabel: String(change.dateLabel ?? change.date_label ?? ""),
+    worthImpact: Number(change.worthImpact ?? change.worth_impact ?? 0),
+  }));
+}
+
+function mapBackendAssessments(payload: BackendAssessments): PlayerAssessment[] {
+  return (payload.assessments ?? []).map((assessment, index) => ({
+    id: String(assessment.id ?? `assessment-${index}`),
+    course: String(assessment.course ?? "Course"),
+    type: String(assessment.type ?? "Assessment"),
+    assessment: String(assessment.assessment ?? "Assessment"),
+    grade: String(assessment.grade ?? "Pending"),
+    points: Number(assessment.points ?? 0),
+    worthImpact: Number(assessment.worthImpact ?? assessment.worth_impact ?? 0),
+    evidence: String(assessment.evidence ?? "-"),
+    status: assessment.status ?? "pending",
+    tab:
+      assessment.status === "pending"
+        ? "submitted"
+        : assessment.status === "rejected"
+          ? "history"
+          : "overview",
+  }));
+}
+
+function toTeamShape(teamId: string, leagueId: string, name?: string) {
+  return {
+    id: teamId,
+    name: name || "Team",
+    leagueId,
+    captainId: "",
+    budget: 1000,
+    budgetUsed: 0,
+    rank: 1,
+    totalPoints: 0,
+    status: "active" as const,
+    createdAt: "",
+  };
+}
+
+export async function getRosterPlayerDetailForLeague(
+  userId: string,
+  leagueId?: string | null,
+): Promise<PlayerDetailSnapshot | null> {
+  const resolvedLeagueId =
+    leagueId ||
+    (await getTeamLeagues()).find((league) => league.myRole === "member")?.id ||
+    null;
+
+  if (!resolvedLeagueId) {
+    return getRosterPlayerDetail(userId);
+  }
+
+  const currentTeam = await getCurrentUserTeamForLeague(resolvedLeagueId);
+  if (!currentTeam) {
+    return getRosterPlayerDetail(userId);
+  }
+
+  try {
+    const [playerPayload, recentChangesPayload, assessmentsPayload] = await Promise.all([
+      authenticatedJsonFetch<BackendPlayerDetail>(
+        `/api/v1/teams/${currentTeam.id}/players/${userId}`,
+      ),
+      authenticatedJsonFetch<BackendRecentChanges>(
+        `/api/v1/teams/${currentTeam.id}/players/${userId}/recent-changes`,
+      ),
+      authenticatedJsonFetch<BackendAssessments>(
+        `/api/v1/teams/${currentTeam.id}/players/${userId}/assessments`,
+      ),
+    ]);
+
+    const player = mapBackendRosterMember(playerPayload.player);
+    const recentChanges = mapBackendRecentChanges(recentChangesPayload);
+    const assessments = mapBackendAssessments(assessmentsPayload);
+    const pendingItems = assessments.filter((assessment) => assessment.status === "pending").length;
+    const latestChangeTotal = recentChanges.reduce((total, change) => total + change.worthImpact, 0);
+
+    return {
+      player,
+      team: toTeamShape(String(currentTeam.id), resolvedLeagueId, currentTeam.name),
+      isOnRoster: true,
+      stats: {
+        currentWorth: player.worth,
+        seasonPoints: player.points,
+        recentChangePercent: Number(
+          ((latestChangeTotal / Math.max(player.worth - latestChangeTotal, 1)) * 100).toFixed(1),
+        ),
+        pendingItems,
+      },
+      recentChanges,
+      assessments,
+    };
+  } catch {
+    return getRosterPlayerDetail(userId);
+  }
 }

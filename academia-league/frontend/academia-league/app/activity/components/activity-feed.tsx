@@ -6,7 +6,7 @@ export function ActivityFeed() {
     <NotificationFeed
       feedVariant="activity"
       title="Activity"
-      description="Approved grade submissions from your leagues."
+      description="League events, notifications, and approved grade submissions from your leagues."
       loadingMessage="Loading activity..."
       emptyMessage='No activity matches your search or filters. Try clearing filters or changing the type to "All".'
       useInbox={useActivitySubmissionFeed}

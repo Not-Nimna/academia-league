@@ -9,13 +9,17 @@ import { TeamAnalyticsTab } from './team-analytics-tab'
 import { TeamPageHeader } from './team-page-header'
 import { TeamPageTabs } from './team-page-tabs'
 import { TeamSettingsTab } from './team-settings-tab'
+import { TeamSetupCard } from './team-setup-card'
 
 export function TeamPage() {
   const {
     activeTab,
     currentLeague,
+    currentTeam,
     isLoading,
+    isTeamLoading,
     leagues,
+    refreshCurrentTeam,
     selectedLeagueId,
     setActiveTab,
     setSelectedLeagueId,
@@ -27,6 +31,17 @@ export function TeamPage() {
         <div className="flex items-center gap-3 rounded-full border border-[#ddd5c6] bg-white px-5 py-3 shadow-sm">
           <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
           <span className="text-sm text-slate-600">Loading team workspace...</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (isTeamLoading) {
+    return (
+      <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center bg-[#faf8f4]">
+        <div className="flex items-center gap-3 rounded-full border border-[#ddd5c6] bg-white px-5 py-3 shadow-sm">
+          <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-500 border-t-transparent" />
+          <span className="text-sm text-slate-600">Loading team roster...</span>
         </div>
       </div>
     )
@@ -49,11 +64,29 @@ export function TeamPage() {
     )
   }
 
+  if (!currentTeam) {
+    return (
+      <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
+        <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
+          <TeamPageHeader
+            currentLeague={currentLeague}
+            currentTeam={currentTeam}
+            leagues={leagues}
+            selectedLeagueId={selectedLeagueId}
+            onLeagueChange={setSelectedLeagueId}
+          />
+          <TeamSetupCard league={currentLeague} onCreated={refreshCurrentTeam} />
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-[calc(100vh-5rem)] bg-[#faf8f4]">
       <div className="mx-auto max-w-[1440px] px-4 py-8 sm:px-6 lg:px-8">
         <TeamPageHeader
           currentLeague={currentLeague}
+          currentTeam={currentTeam}
           leagues={leagues}
           selectedLeagueId={selectedLeagueId}
           onLeagueChange={setSelectedLeagueId}
@@ -67,13 +100,21 @@ export function TeamPage() {
             label: tab.label,
             content:
               tab.id === 'roster' ? (
-                <RosterTab key={currentLeague.id} leagueId={currentLeague.id} />
+                <RosterTab
+                  key={`${currentLeague.id}:${currentTeam.id}`}
+                  leagueId={currentLeague.id}
+                  teamId={String(currentTeam.id)}
+                  canManage
+                />
               ) : tab.id === 'submissions' ? (
-                <GradeSubmissionsTab />
+                <GradeSubmissionsTab
+                  leagueId={currentLeague.id}
+                  teamId={String(currentTeam.id)}
+                />
               ) : tab.id === 'analytics' ? (
-                <TeamAnalyticsTab />
+                <TeamAnalyticsTab teamId={currentTeam.id} />
               ) : (
-                <TeamSettingsTab />
+                <TeamSettingsTab leagueId={currentLeague.id} />
               ),
           }))}
         />

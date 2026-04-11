@@ -49,13 +49,14 @@ export function AppHeader() {
     pathname.startsWith("/reset-password");
   const isProfileRoute = pathname.startsWith("/profile");
   const isHomeRoute = pathname === "/home";
-  const homeHref = "/leagues";
+  const homeHref = "/home";
   const navItems = useMemo(() => {
     return isAdmin ? adminNavItems : participantNavItems;
   }, [isAdmin]);
   const showCenterNav =
     !isAuthRoute && !isHomeRoute && !isOnboardingRoute && !isRegisterRoute;
   const showRightActions = !isAuthRoute && !isRegisterRoute;
+  const showNotifications = showRightActions && !isHomeRoute;
 
   useEffect(() => {
     const syncSession = () => {
@@ -137,7 +138,7 @@ export function AppHeader() {
           <div className="flex items-center gap-2 xl:hidden">
             {showRightActions ? (
               <>
-                <NotificationBellDropdown />
+                {showNotifications ? <NotificationBellDropdown /> : null}
                 {username ? (
                   <div className="flex flex-col items-end leading-tight">
                     <span className="max-w-[9rem] truncate text-sm font-medium text-slate-600">
@@ -216,7 +217,7 @@ export function AppHeader() {
 
         {showRightActions ? (
           <div className="hidden items-center justify-end gap-3 xl:flex xl:min-w-[220px]">
-            <NotificationBellDropdown />
+            {showNotifications ? <NotificationBellDropdown /> : null}
             {username ? (
               <div className="flex flex-col items-end leading-tight">
                 <Link

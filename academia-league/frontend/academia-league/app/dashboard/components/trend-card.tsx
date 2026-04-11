@@ -71,8 +71,8 @@ export function TrendCard({
         <div className="grid grid-cols-[40px_minmax(0,1fr)] gap-2">
           {/* Y-axis labels */}
           <div className="flex flex-col justify-between py-1 text-right text-[11px] text-slate-400">
-            {ticks.map((t) => (
-              <span key={t.value}>{fmtTick(t.value, currency)}</span>
+            {ticks.map((t, index) => (
+              <span key={`tick-label-${index}`}>{fmtTick(t.value, currency)}</span>
             ))}
           </div>
 
@@ -91,9 +91,9 @@ export function TrendCard({
                 </linearGradient>
               </defs>
               {/* Grid lines */}
-              {ticks.map((t) => (
+              {ticks.map((t, index) => (
                 <line
-                  key={t.y}
+                  key={`tick-line-${index}`}
                   x1="0" x2={W} y1={t.y} y2={t.y}
                   stroke="#e2e8f0"
                   strokeDasharray="4 5"
