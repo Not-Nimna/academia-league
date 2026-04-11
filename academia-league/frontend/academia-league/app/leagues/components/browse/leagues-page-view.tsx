@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Settings2, Shield, Users } from "lucide-react";
+import { Plus, Search, Settings2, Users } from "lucide-react";
 
 import { CreateLeagueDialog } from "@/app/admin/create-new-league/components/create-league-dialog";
 import { Button } from "@/app/leagues/components/ui/button";
@@ -139,12 +139,8 @@ function AdminLeaguesView() {
   );
 }
 
-function ParticipantLeaguesView({
-  enrolledCourses,
-}: Readonly<{
-  enrolledCourses: string[];
-}>) {
-  const { isLoading, availableCourseTags, filters, leagues, pendingInvites, setSearch, toggleFilter, clearFilters, requestJoinLeague, acceptInvite, declineInvite } = useLeaguesBrowseState();
+function ParticipantLeaguesView() {
+  const { isLoading, availableCourseTags, availableSemesters, filters, leagues, pendingInvites, setSearch, toggleFilter, clearFilters, requestJoinLeague, acceptInvite, declineInvite } = useLeaguesBrowseState();
 
   if (isLoading) {
     return (
@@ -159,7 +155,13 @@ function ParticipantLeaguesView({
 
   return (
     <div className="grid gap-6 xl:grid-cols-[320px_minmax(0,1fr)]">
-      <LeagueFiltersSidebar availableCourseTags={enrolledCourses.length > 0 ? enrolledCourses : availableCourseTags} filters={filters} onClear={clearFilters} onToggleFilter={toggleFilter} />
+      <LeagueFiltersSidebar
+        availableCourseTags={availableCourseTags}
+        availableSemesters={availableSemesters}
+        filters={filters}
+        onClear={clearFilters}
+        onToggleFilter={toggleFilter}
+      />
 
       <div className="space-y-6">
         <div className="rounded-[28px] border border-[#ddd5c6] bg-white/92 p-4 shadow-[0_20px_60px_-40px_rgba(15,23,42,0.22)]">
@@ -217,5 +219,5 @@ export function LeaguesPageView() {
     return <AdminLeaguesView />;
   }
 
-  return <ParticipantLeaguesView enrolledCourses={session?.user.enrolledCourses ?? []} />;
+  return <ParticipantLeaguesView />;
 }

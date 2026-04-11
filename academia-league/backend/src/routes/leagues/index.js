@@ -56,6 +56,24 @@ function parseLeagueCourses(rawCourses) {
   };
 }
 
+async function syncLeagueBudgetToTeams(client, leagueId, budgetLimit) {
+  await client.query(
+    `UPDATE teams t
+        SET budget_remaining = GREATEST($2::numeric - COALESCE(spent.total_spent, 0), 0)
+       FROM (
+         SELECT t2.id AS team_id,
+                COALESCE(SUM(tp.cost_at_draft), 0)::numeric AS total_spent
+           FROM teams t2
+           LEFT JOIN team_picks tp ON tp.team_id = t2.id
+          WHERE t2.league_id = $1
+          GROUP BY t2.id
+       ) spent
+      WHERE t.id = spent.team_id
+        AND t.league_id = $1`,
+    [leagueId, budgetLimit]
+  );
+}
+
 async function getMembership(leagueId, userId) {
   const r = await pool.query(
     'SELECT * FROM league_memberships WHERE league_id = $1 AND user_id = $2',
@@ -550,6 +568,7 @@ router.post('/', verifyToken, requireSelectedMode('admin'), async (req, res) => 
     name,
     description,
     max_teams,
+    max_roster_size,
     budget_limit,
     start_date,
     end_date,
@@ -573,12 +592,12 @@ router.post('/', verifyToken, requireSelectedMode('admin'), async (req, res) => 
     const invite_code = crypto.randomBytes(6).toString('hex').toUpperCase();
 
     const leagueResult = await client.query(
-      `INSERT INTO leagues (name, admin_id, description, max_teams, budget_limit, start_date, end_date, courses, visibility, invite_code, scoring_model)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+      `INSERT INTO leagues (name, admin_id, description, max_teams, max_roster_size, budget_limit, start_date, end_date, courses, visibility, invite_code, scoring_model)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
        RETURNING *`,
       [
         name, req.user.id, description || null,
-        max_teams || 20, budget_limit || 1000.00,
+        max_teams || 20, max_roster_size || 5, budget_limit || 1000.00,
         start_date || null, end_date || null,
         courses || null, visibility || 'private',
         invite_code, scoring_model || 'weighted_average'
@@ -620,7 +639,7 @@ router.get('/:leagueId/config', verifyToken, async (req, res) => {
     if (!membership) return res.status(403).json({ error: 'Not a member of this league' });
 
     const result = await pool.query(
-      `SELECT max_teams, budget_limit, scoring_model, courses, invite_code, start_date, end_date, visibility
+      `SELECT max_teams, max_roster_size, budget_limit, scoring_model, courses, invite_code, start_date, end_date, visibility
        FROM leagues WHERE id = $1`,
       [req.params.leagueId]
     );
@@ -639,7 +658,7 @@ router.patch('/:leagueId/config', verifyToken, async (req, res) => {
     const membership = await getMembership(req.params.leagueId, req.user.id);
     if (!membership || membership.role !== 'admin') return res.status(403).json({ error: 'Forbidden' });
 
-    const { max_teams, budget_limit, scoring_model, courses: rawCourses, visibility, start_date, end_date } = req.body;
+    const { max_teams, max_roster_size, budget_limit, scoring_model, courses: rawCourses, visibility, start_date, end_date } = req.body;
     const { courses, invalidCourses } = parseLeagueCourses(rawCourses);
     if (invalidCourses.length > 0) {
       return res.status(400).json({ error: formatInvalidCourseMessage(invalidCourses) });
@@ -648,15 +667,19 @@ router.patch('/:leagueId/config', verifyToken, async (req, res) => {
     const result = await pool.query(
       `UPDATE leagues SET
          max_teams    = COALESCE($1, max_teams),
-         budget_limit = COALESCE($2, budget_limit),
-         scoring_model = COALESCE($3, scoring_model),
-         courses      = COALESCE($4, courses),
-         visibility   = COALESCE($5, visibility),
-         start_date   = COALESCE($6, start_date),
-         end_date     = COALESCE($7, end_date)
-       WHERE id = $8 RETURNING *`,
-      [max_teams, budget_limit, scoring_model, courses, visibility, start_date, end_date, req.params.leagueId]
+         max_roster_size = COALESCE($2, max_roster_size),
+         budget_limit = COALESCE($3, budget_limit),
+         scoring_model = COALESCE($4, scoring_model),
+         courses      = COALESCE($5, courses),
+         visibility   = COALESCE($6, visibility),
+         start_date   = COALESCE($7, start_date),
+         end_date     = COALESCE($8, end_date)
+       WHERE id = $9 RETURNING *`,
+      [max_teams, max_roster_size, budget_limit, scoring_model, courses, visibility, start_date, end_date, req.params.leagueId]
     );
+
+    const updatedBudgetLimit = Number(result.rows[0]?.budget_limit ?? budget_limit ?? 0);
+    await syncLeagueBudgetToTeams(pool, req.params.leagueId, updatedBudgetLimit);
     res.json({ league: result.rows[0] });
   } catch (err) {
     console.error(err);
@@ -696,6 +719,7 @@ router.patch('/:leagueId', verifyToken, async (req, res) => {
       name,
       description,
       max_teams,
+      max_roster_size,
       budget_limit,
       start_date,
       end_date,
@@ -713,16 +737,19 @@ router.patch('/:leagueId', verifyToken, async (req, res) => {
          name          = COALESCE($1, name),
          description   = COALESCE($2, description),
          max_teams     = COALESCE($3, max_teams),
-         budget_limit  = COALESCE($4, budget_limit),
-         start_date    = COALESCE($5, start_date),
-         end_date      = COALESCE($6, end_date),
-         courses       = COALESCE($7, courses),
-         visibility    = COALESCE($8, visibility),
-         scoring_model = COALESCE($9, scoring_model)
-       WHERE id = $10 RETURNING *`,
-      [name, description, max_teams, budget_limit, start_date, end_date, courses, visibility, scoring_model, req.params.leagueId]
+         max_roster_size = COALESCE($4, max_roster_size),
+         budget_limit  = COALESCE($5, budget_limit),
+         start_date    = COALESCE($6, start_date),
+         end_date      = COALESCE($7, end_date),
+         courses       = COALESCE($8, courses),
+         visibility    = COALESCE($9, visibility),
+         scoring_model = COALESCE($10, scoring_model)
+       WHERE id = $11 RETURNING *`,
+      [name, description, max_teams, max_roster_size, budget_limit, start_date, end_date, courses, visibility, scoring_model, req.params.leagueId]
     );
     if (result.rows.length === 0) return res.status(404).json({ error: 'League not found' });
+
+    await syncLeagueBudgetToTeams(pool, req.params.leagueId, Number(result.rows[0].budget_limit || budget_limit || 0));
 
     res.json({ league: result.rows[0] });
   } catch (err) {

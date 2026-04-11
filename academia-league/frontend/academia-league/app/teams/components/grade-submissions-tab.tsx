@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Eye, FileUp, Paperclip, Upload } from "lucide-react";
+import { FileUp, Paperclip, Upload } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/app/leagues/components/ui/badge";
@@ -171,10 +171,10 @@ function renderWorthImpact(submission: SubmissionRecord) {
   return (
     <div className="space-y-1">
       <p className="font-semibold text-slate-900">
-        {formatCurrency(submission.netWorthBefore)} → {formatCurrency(submission.netWorthAfter)}
+        {formatSignedNumber(delta)}
       </p>
       <p className="text-xs text-slate-500">
-        {formatSignedNumber(delta)} worth · {previousWorthLabel}
+        {formatCurrency(submission.netWorthBefore)} · {formatCurrency(submission.netWorthAfter)} · {previousWorthLabel}
       </p>
     </div>
   );
@@ -523,19 +523,16 @@ export function GradeSubmissionsTab({
               <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
                 Submitted
               </TableHead>
-              <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Actions
-              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableStateRow colSpan={8} message="Loading submissions..." />
+              <TableStateRow colSpan={7} message="Loading submissions..." />
             ) : error ? (
-              <TableStateRow colSpan={8} message={error} tone="error" />
+              <TableStateRow colSpan={7} message={error} tone="error" />
             ) : mySubmissions.length === 0 ? (
               <TableStateRow
-                colSpan={8}
+                colSpan={7}
                 message="No grade submissions have been recorded for your account in this league yet."
               />
             ) : (
@@ -558,17 +555,6 @@ export function GradeSubmissionsTab({
                   <TableCell>{getStatusBadge(submission.status)}</TableCell>
                   <TableCell className="text-slate-500">
                     {formatSubmissionDate(submission.submittedAt)}
-                  </TableCell>
-                  <TableCell className="pr-6">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => void handleOpenEvidence(submission.evidenceUrl)}
-                      disabled={!submission.evidenceUrl}
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Button>
                   </TableCell>
                 </TableRow>
               ))
@@ -661,19 +647,16 @@ export function GradeSubmissionsTab({
               <TableHead className="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
                 Submitted
               </TableHead>
-              <TableHead className="pr-6 text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">
-                Actions
-              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
-              <TableStateRow colSpan={8} message="Loading team submissions..." />
+              <TableStateRow colSpan={7} message="Loading team submissions..." />
             ) : error ? (
-              <TableStateRow colSpan={8} message={error} tone="error" />
+              <TableStateRow colSpan={7} message={error} tone="error" />
             ) : teamSubmissions.length === 0 ? (
               <TableStateRow
-                colSpan={8}
+                colSpan={7}
                 message="No grade submissions have been recorded for this team yet."
               />
             ) : (
@@ -711,17 +694,6 @@ export function GradeSubmissionsTab({
                   <TableCell>{getStatusBadge(submission.status)}</TableCell>
                   <TableCell className="text-slate-500">
                     {formatSubmissionDate(submission.submittedAt)}
-                  </TableCell>
-                  <TableCell className="pr-6">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
-                      onClick={() => void handleOpenEvidence(submission.evidenceUrl)}
-                      disabled={!submission.evidenceUrl}
-                    >
-                      <Eye className="h-4 w-4" />
-                    </Button>
                   </TableCell>
                 </TableRow>
               ))

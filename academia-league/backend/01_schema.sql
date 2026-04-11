@@ -1,3 +1,7 @@
+DROP INDEX  IF EXISTS uix_team_pick_active_team_player;
+DROP INDEX  IF EXISTS uix_player_one_team_active;
+DROP INDEX  IF EXISTS idx_team_picks_active_team;
+DROP INDEX  IF EXISTS idx_points_team_scored_at;
 DROP INDEX  IF EXISTS uix_player_one_team;
 DROP TABLE  IF EXISTS password_reset_tokens CASCADE;
 DROP TABLE  IF EXISTS refresh_tokens        CASCADE;
@@ -59,6 +63,7 @@ CREATE TABLE leagues (
   admin_id       INTEGER       NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
   description    TEXT,
   max_teams      INTEGER       NOT NULL DEFAULT 20,
+  max_roster_size INTEGER       NOT NULL DEFAULT 5,
   budget_limit   NUMERIC(10,2) NOT NULL DEFAULT 1000.00,
   start_date     DATE,
   end_date       DATE,
@@ -119,9 +124,17 @@ CREATE TABLE team_picks (
   player_id      INTEGER       NOT NULL REFERENCES players(id) ON DELETE CASCADE,
   cost_at_draft  NUMERIC(10,2) NOT NULL,
   drafted_at     TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
-  UNIQUE (team_id, player_id)
+  released_at    TIMESTAMPTZ
 );
-CREATE UNIQUE INDEX uix_player_one_team ON team_picks (player_id);
+CREATE UNIQUE INDEX uix_team_pick_active_team_player
+  ON team_picks (team_id, player_id)
+  WHERE released_at IS NULL;
+CREATE UNIQUE INDEX uix_player_one_team_active
+  ON team_picks (player_id)
+  WHERE released_at IS NULL;
+CREATE INDEX idx_team_picks_active_team
+  ON team_picks (team_id)
+  WHERE released_at IS NULL;
 
 CREATE TABLE assignments (
   id          SERIAL        PRIMARY KEY,
@@ -137,6 +150,7 @@ CREATE TABLE assignments (
 
 CREATE TABLE points (
   id             SERIAL        PRIMARY KEY,
+  team_id        INTEGER       REFERENCES teams(id)       ON DELETE SET NULL,
   player_id      INTEGER       NOT NULL REFERENCES players(id)     ON DELETE CASCADE,
   assignment_id  INTEGER       NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
   raw_score      NUMERIC(10,2),
@@ -145,6 +159,7 @@ CREATE TABLE points (
   points_earned  NUMERIC(10,2) NOT NULL DEFAULT 0.00,
   UNIQUE (player_id, assignment_id)
 );
+CREATE INDEX idx_points_team_scored_at ON points (team_id, scored_at);
 
 CREATE TABLE submissions (
   id             SERIAL        PRIMARY KEY,

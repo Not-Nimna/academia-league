@@ -7,8 +7,6 @@ export default async function TeamProfileRoute({
   params: Promise<{ ownerId: string }>;
   searchParams?: Promise<{
     leagueId?: string;
-    points?: string;
-    rank?: string;
     teamId?: string;
     teamName?: string;
   }>;
@@ -20,8 +18,6 @@ export default async function TeamProfileRoute({
     <TeamProfilePage
       ownerId={ownerId}
       leagueId={resolvedSearchParams?.leagueId ?? ""}
-      points={Number(resolvedSearchParams?.points ?? 0)}
-      rank={Number(resolvedSearchParams?.rank ?? 0)}
       teamId={resolvedSearchParams?.teamId ?? ""}
       teamName={resolvedSearchParams?.teamName ?? "Team Profile"}
     />

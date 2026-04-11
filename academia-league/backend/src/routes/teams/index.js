@@ -12,7 +12,7 @@ async function getTeam(teamId) {
   if (!normalizedTeamId) return null;
 
   const result = await pool.query(
-    `SELECT t.*, l.name AS league_name, l.budget_limit, l.status AS league_status
+    `SELECT t.*, l.name AS league_name, l.budget_limit, l.max_roster_size, l.status AS league_status
        FROM teams t
        JOIN leagues l ON l.id = t.league_id
       WHERE t.id = $1`,
@@ -50,13 +50,35 @@ function canManageTeam(team, membership, userId) {
   );
 }
 
+async function getTeamTotalPoints(teamId, db = pool) {
+  const result = await db.query(
+    `SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points
+       FROM points
+      WHERE team_id = $1`,
+    [teamId]
+  );
+
+  return Number(result.rows[0]?.total_points || 0);
+}
+
+async function getTeamActiveRosterCount(teamId, db = pool) {
+  const result = await db.query(
+    `SELECT COUNT(DISTINCT player_id)::integer AS player_count
+       FROM team_picks
+      WHERE team_id = $1
+        AND released_at IS NULL`,
+    [teamId]
+  );
+
+  return Number(result.rows[0]?.player_count || 0);
+}
+
 async function fetchWorthTrend(teamId, budgetRemaining) {
   const result = await pool.query(
     `SELECT DATE_TRUNC('week', p.scored_at)::date AS week_start,
             COALESCE(SUM(p.points_earned), 0)::numeric AS points_earned
-       FROM team_picks tp
-       JOIN points p ON p.player_id = tp.player_id
-      WHERE tp.team_id = $1
+       FROM points p
+      WHERE p.team_id = $1
         AND p.scored_at IS NOT NULL
       GROUP BY DATE_TRUNC('week', p.scored_at)::date
       ORDER BY week_start ASC`,
@@ -92,16 +114,17 @@ async function fetchTopPerformers(teamId) {
   const result = await pool.query(
     `SELECT p.id,
             p.user_id,
-            p.display_name,
+            COALESCE(NULLIF(u.display_name, ''), u.username, p.display_name, 'Participant') AS display_name,
             p.course,
-            p.total_points,
-            COALESCE(MAX(pt.net_worth), p.valuation) AS worth
-       FROM team_picks tp
-       JOIN players p ON p.id = tp.player_id
-       LEFT JOIN points pt ON pt.player_id = p.id
-      WHERE tp.team_id = $1
-      GROUP BY p.id
-      ORDER BY p.total_points DESC`,
+            COALESCE(SUM(pt.points_earned), 0)::numeric AS total_points,
+            COALESCE(MAX(pt.net_worth), p.valuation) AS worth,
+            MAX(pt.scored_at) AS last_scored_at
+       FROM points pt
+       JOIN players p ON p.id = pt.player_id
+       JOIN users u ON u.id = p.user_id
+      WHERE pt.team_id = $1
+      GROUP BY p.id, u.id, u.display_name, u.username
+      ORDER BY total_points DESC, display_name ASC`,
     [teamId]
   );
 
@@ -112,10 +135,9 @@ async function fetchPointsByCourse(teamId) {
   const result = await pool.query(
     `SELECT COALESCE(p.course, 'General') AS course,
             COALESCE(SUM(pt.points_earned), 0)::numeric AS points
-       FROM team_picks tp
-       JOIN players p ON p.id = tp.player_id
-       LEFT JOIN points pt ON pt.player_id = p.id
-      WHERE tp.team_id = $1
+       FROM points pt
+       JOIN players p ON p.id = pt.player_id
+      WHERE pt.team_id = $1
       GROUP BY COALESCE(p.course, 'General')
       ORDER BY points DESC, course ASC`,
     [teamId]
@@ -132,7 +154,9 @@ async function fetchUpcomingDeadlines(leagueId, teamId) {
             COALESCE(p.course, 'Course') AS code,
             a.due_date
        FROM assignments a
-       LEFT JOIN team_picks tp ON tp.team_id = $2
+       LEFT JOIN team_picks tp
+         ON tp.team_id = $2
+        AND tp.released_at IS NULL
        LEFT JOIN players p ON p.id = tp.player_id
       WHERE a.league_id = $1
         AND a.due_date >= CURRENT_DATE
@@ -166,14 +190,23 @@ router.get('/', verifyToken, async (req, res) => {
                 WHEN $2::integer IS NOT NULL AND t.id = $2::integer THEN TRUE
                 ELSE FALSE
               END AS is_current_user_team,
-              COALESCE(SUM(p.points_earned), 0)::numeric AS total_points,
-              RANK() OVER (ORDER BY COALESCE(SUM(p.points_earned), 0) DESC) AS rank
+              COALESCE(team_points.total_points, 0)::numeric AS total_points,
+              COALESCE(active_roster.player_count, 0)::integer AS player_count,
+              RANK() OVER (ORDER BY COALESCE(team_points.total_points, 0) DESC) AS rank
          FROM teams t
          JOIN users u ON u.id = t.owner_id
-         LEFT JOIN team_picks tp ON tp.team_id = t.id
-         LEFT JOIN points p ON p.player_id = tp.player_id
+         LEFT JOIN LATERAL (
+           SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points
+             FROM points p
+            WHERE p.team_id = t.id
+         ) team_points ON TRUE
+         LEFT JOIN LATERAL (
+           SELECT COUNT(DISTINCT tp.player_id) AS player_count
+             FROM team_picks tp
+            WHERE tp.team_id = t.id
+              AND tp.released_at IS NULL
+         ) active_roster ON TRUE
         WHERE t.league_id = $1
-        GROUP BY t.id, u.display_name
         ORDER BY rank ASC, t.created_at ASC`,
       [req.params.leagueId, membership.team_id || null]
     );
@@ -245,11 +278,11 @@ router.get('/:teamId', verifyToken, async (req, res) => {
     if (!membership) return res.status(403).json({ error: 'Forbidden' });
 
     const summary = await pool.query(
-      `SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points,
-              COUNT(DISTINCT tp.player_id) AS player_count
+      `SELECT COALESCE(SUM(points_earned), 0)::numeric AS total_points,
+              COUNT(DISTINCT player_id) AS player_count
          FROM team_picks tp
-         LEFT JOIN points p ON p.player_id = tp.player_id
-        WHERE tp.team_id = $1`,
+        WHERE tp.team_id = $1
+          AND tp.released_at IS NULL`,
       [team.id]
     );
 
@@ -309,7 +342,6 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
     const [summaryResult, topTeamsResult, deadlinesResult, topPerformers] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points,
-                COUNT(DISTINCT tp.player_id) AS roster_count,
                 COALESCE(
                   SUM(
                     CASE
@@ -328,21 +360,22 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
                   ),
                   0
                 )::numeric AS points_this_month
-           FROM team_picks tp
-           LEFT JOIN points p ON p.player_id = tp.player_id
-          WHERE tp.team_id = $1`,
+           FROM points p
+          WHERE p.team_id = $1`,
         [team.id]
       ),
       pool.query(
         `SELECT t.id, t.name,
-                COALESCE(SUM(p.points_earned), 0)::numeric AS points,
-                RANK() OVER (ORDER BY COALESCE(SUM(p.points_earned), 0) DESC) AS rank
+                COALESCE(team_points.points, 0)::numeric AS points,
+                RANK() OVER (ORDER BY COALESCE(team_points.points, 0) DESC) AS rank
            FROM teams t
-           LEFT JOIN team_picks tp ON tp.team_id = t.id
-           LEFT JOIN points p ON p.player_id = tp.player_id
+           LEFT JOIN LATERAL (
+             SELECT COALESCE(SUM(points_earned), 0)::numeric AS points
+               FROM points p
+              WHERE p.team_id = t.id
+           ) team_points ON TRUE
           WHERE t.league_id = $1
-          GROUP BY t.id
-          ORDER BY rank ASC
+          ORDER BY rank ASC, t.created_at ASC
           LIMIT 5`,
         [team.league_id]
       ),
@@ -351,7 +384,7 @@ router.get('/:teamId/dashboard', verifyToken, async (req, res) => {
     ]);
 
     const totalPoints = Number(summaryResult.rows[0]?.total_points || 0);
-    const rosterCount = Number(summaryResult.rows[0]?.roster_count || 0);
+    const rosterCount = await getTeamActiveRosterCount(team.id);
     const pointsThisWeek = Number(summaryResult.rows[0]?.points_this_week || 0);
     const pointsThisMonth = Number(summaryResult.rows[0]?.points_this_month || 0);
 
@@ -388,9 +421,8 @@ router.get('/:teamId/analytics', verifyToken, async (req, res) => {
     const [summaryResult, performers, pointsByCourse, deadlines, worthTrend] = await Promise.all([
       pool.query(
         `SELECT COALESCE(SUM(p.points_earned), 0)::numeric AS total_points
-           FROM team_picks tp
-           LEFT JOIN points p ON p.player_id = tp.player_id
-          WHERE tp.team_id = $1`,
+           FROM points p
+          WHERE p.team_id = $1`,
         [team.id]
       ),
       fetchTopPerformers(team.id),
@@ -400,6 +432,7 @@ router.get('/:teamId/analytics', verifyToken, async (req, res) => {
     ]);
 
     const totalPoints = Number(summaryResult.rows[0]?.total_points || 0);
+    const rosterCount = await getTeamActiveRosterCount(team.id);
     const topPerformer = performers[0] || null;
     const bottomPerformer = performers[performers.length - 1] || null;
 

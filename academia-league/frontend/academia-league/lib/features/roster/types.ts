@@ -22,6 +22,7 @@ export interface FindPlayerCandidate {
 
 export interface TeamRosterDashboard {
   rosterSize: number;
+  rosterLimit: number;
   budgetRemaining: number;
   bestPerformer: string | null;
   pointsThisWeek: number;
