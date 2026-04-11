@@ -9,7 +9,7 @@ variables:
   NPM_CONFIG_CACHE: $CI_PROJECT_DIR/.npm
 
 default:
-  image: node:20
+  image: public.ecr.aws/docker/library/node:20
   cache:
     key: ${CI_COMMIT_REF_SLUG}
     paths:
