@@ -11,6 +11,7 @@ import {
 } from "@/lib/features/auth/constants";
 import { MAJOR_OPTIONS } from "@/lib/features/auth/major-options";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
+import { getParticipantEntryPath, isMobileViewport } from "@/lib/mobile-routing";
 import {
   Select,
   SelectContent,
@@ -48,6 +49,7 @@ export function RegisterForm() {
     setIsSubmitting(true);
 
     try {
+      const shouldUseMobileFlow = isMobileViewport();
       const authenticatedUser = await registerUser({
         username,
         displayName,
@@ -57,13 +59,17 @@ export function RegisterForm() {
       });
 
       persistLeaguesSession({
-        mode: authenticatedUser.mode,
+        mode: shouldUseMobileFlow ? "participant" : authenticatedUser.mode,
         user: authenticatedUser.user,
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
       });
       setErrorMessage("");
-      router.push(authenticatedUser.redirectTo);
+      router.push(
+        shouldUseMobileFlow
+          ? getParticipantEntryPath(authenticatedUser.needsParticipantOnboarding)
+          : authenticatedUser.redirectTo,
+      );
     } catch (error) {
       setErrorMessage(
         error instanceof Error

@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowRight, ShieldCheck, Users } from "lucide-react";
 
 import { updateSelectedMode } from "@/lib/features/auth/api";
 import { readLeaguesAuthSession } from "@/lib/features/leagues/api";
+import { getParticipantEntryPath, isMobileViewport } from "@/lib/mobile-routing";
 
 const homeEntryOptions = [
   {
@@ -39,6 +40,37 @@ export default function HomePage() {
   const [pendingMode, setPendingMode] = useState<"participant" | "admin" | null>(null);
   const [errorMessage, setErrorMessage] = useState("");
   const session = readLeaguesAuthSession();
+
+  useEffect(() => {
+    if (!isMobileViewport()) {
+      return;
+    }
+
+    const activeSession = readLeaguesAuthSession();
+
+    if (!activeSession) {
+      router.replace("/login?mode=participant");
+      return;
+    }
+
+    setPendingMode("participant");
+
+    void updateSelectedMode("participant")
+      .then((profileState) => {
+        setErrorMessage("");
+        router.replace(getParticipantEntryPath(profileState.needsParticipantOnboarding));
+      })
+      .catch((error) => {
+        setErrorMessage(
+          error instanceof Error
+            ? error.message
+            : "Could not update your access mode right now.",
+        );
+      })
+      .finally(() => {
+        setPendingMode(null);
+      });
+  }, [router]);
 
   const handleContinue = async (mode: "participant" | "admin", href: string) => {
     if (!session) {
