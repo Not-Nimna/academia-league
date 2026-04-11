@@ -258,6 +258,10 @@ router.get('/search', verifyToken, async (req, res) => {
            ON uc.user_id = u.id
          JOIN leagues l
            ON l.id = $1
+         JOIN league_memberships lm
+           ON lm.league_id = l.id
+          AND lm.user_id = u.id
+          AND lm.status = 'active'
          LEFT JOIN players p
            ON p.user_id = u.id
           AND p.league_id = $1
@@ -265,9 +269,6 @@ router.get('/search', verifyToken, async (req, res) => {
          LEFT JOIN team_picks existing_pick
            ON existing_pick.player_id = p.id
           AND existing_pick.released_at IS NULL
-         LEFT JOIN league_memberships lm
-           ON lm.league_id = $1
-          AND lm.user_id = u.id
         WHERE (
             l.courses IS NULL
             OR array_length(l.courses, 1) IS NULL
