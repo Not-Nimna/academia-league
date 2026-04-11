@@ -1,20 +1,50 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+This frontend is a [Next.js](https://nextjs.org) web app first. Electron is optional and only runs when you explicitly use the Electron scripts.
 
 ## Getting Started
 
-First, run the development server:
+Install dependencies first:
+
+```bash
+npm install
+```
+
+Start the normal web frontend in development mode:
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+That is the default local workflow and matches the web app flow used by Docker.
+
+If you want the browser-only alias explicitly, you can also run:
+
+```bash
+npm run dev:web
+```
+
+## Optional Electron Run
+
+Start the desktop app in development mode only when you want the Electron shell:
+
+```bash
+npm run electron:dev
+```
+
+That command starts a separate Next dev server and launches Electron against `http://127.0.0.1:3002` by default, so it does not collide with the normal web frontend on `3000`.
+
+## Production Desktop Run
+
+Build the Next app:
+
+```bash
+npm run electron:build
+```
+
+Then start Electron against the production Next server:
+
+```bash
+npm run electron:start
+```
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
@@ -25,7 +55,18 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 By default the app calls **`/api/v1/...` on the same host as the Next server**; `next.config.ts` rewrites those requests to the Express API (local default **`http://127.0.0.1:5001`**). Ensure the backend is running (e.g. Compose maps it to host port **5001**). Only set **`NEXT_PUBLIC_API_BASE_URL`** in [`.env.example`](.env.example) if you need the browser to talk to the API directly instead of through that proxy.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Web vs Electron
+
+- `npm run dev`, `npm run build`, and `npm run start` are the normal web frontend commands.
+- Docker uses the normal web frontend path, not Electron.
+- Electron is opt-in through `npm run electron:dev` or `npm run electron:start`.
+
+## Electron Structure
+
+- `electron/main.cjs` creates the native desktop window.
+- `electron/preload.cjs` exposes a small safe bridge to the renderer.
+- `scripts/electron-dev.mjs` runs Next and Electron together for local development.
+- `scripts/electron-start.mjs` runs the production Next server and Electron together.
 
 ## Learn More
 
