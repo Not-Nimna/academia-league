@@ -1,23 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { authenticateUser } from "@/lib/features/auth/api";
 import { AUTH_ROUTES } from "@/lib/features/auth/constants";
 import { persistLeaguesSession } from "@/lib/features/leagues/api";
-
-function safeInternalPath(next: string | null): string | null {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) {
-    return null;
-  }
-  return next;
-}
+import { getParticipantEntryPath, isMobileViewport } from "@/lib/mobile-routing";
 
 export function LoginForm() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -28,15 +21,24 @@ export function LoginForm() {
     setIsSubmitting(true);
 
     try {
-      const authenticatedUser = await authenticateUser(identifier, password);
+      const shouldUseMobileFlow = isMobileViewport();
+      const authenticatedUser = await authenticateUser(
+        identifier,
+        password,
+        shouldUseMobileFlow ? "participant" : undefined,
+      );
       setErrorMessage("");
       persistLeaguesSession({
-        mode: authenticatedUser.mode,
+        mode: shouldUseMobileFlow ? "participant" : authenticatedUser.mode,
         user: authenticatedUser.user,
         token: authenticatedUser.token,
         refreshToken: authenticatedUser.refreshToken,
       });
-      router.push(authenticatedUser.redirectTo);
+      router.push(
+        shouldUseMobileFlow
+          ? getParticipantEntryPath(authenticatedUser.needsParticipantOnboarding)
+          : authenticatedUser.redirectTo,
+      );
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Sign in failed. Please try again.");
     } finally {

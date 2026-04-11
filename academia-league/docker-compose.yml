@@ -73,6 +73,24 @@ services:
     ports:
       - "3000:3000"
 
+  ngrok:
+    image: ngrok/ngrok:latest
+    container_name: academia-ngrok
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:-}
+    command:
+      - http
+      - --log=stdout
+      - frontend:3000
+    ports:
+      - "4040:4040"
+
   metabase:
     image: metabase/metabase:latest
     container_name: academia-metabase
